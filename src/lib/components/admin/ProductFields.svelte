@@ -145,7 +145,7 @@
       {#if errors.video_url}<span class="field-error">{errors.video_url}</span>{/if}
     </div>
   </div>
-  <p class="hint note">“Mix designs · Min. ₹5,000” is shown on every product automatically.</p>
+  <p class="hint note">Minimum order is ₹5,000 for the whole order, any mix of designs. It is shown on every product automatically.</p>
 </section>
 
 <section class="sec">
@@ -180,11 +180,6 @@
   {/if}
   <button type="button" class="btn btn--sm btn--outline addc" onclick={addRow}>+ Add colour</button>
   {#if errors.color_stock}<span class="field-error">{errors.color_stock}</span>{/if}
-  <div class="field moq">
-    <label for="p-moq">MOQ (pieces / sets) *</label>
-    <input id="p-moq" name="moq" type="number" inputmode="numeric" min="1" required value={v.moq ?? 1} aria-invalid={!!errors.moq} />
-    {#if errors.moq}<span class="field-error">{errors.moq}</span>{/if}
-  </div>
 </section>
 
 <section class="sec">
@@ -313,10 +308,6 @@
   }
   .addc {
     margin-top: 6px;
-  }
-  .moq {
-    margin-top: 14px;
-    max-width: 260px;
   }
   .toggles {
     display: grid;

@@ -56,7 +56,7 @@ await check('guest product page shows login prompt', async () => {
   const r = await get('/products/royal-kundan-bridal-set');
   assert.match(r.body, /Login to see price/);
   assert.match(r.body, /MJ-BR-001/);
-  assert.match(r.body, /MOQ|Minimum order/);
+  assert.match(r.body, /Min\. ₹5,000/);
 });
 await check('pending product page shows awaiting-approval message', async () => {
   const r = await get('/products/royal-kundan-bridal-set', 'pending-token');
@@ -219,6 +219,15 @@ await check('no payment gateway / checkout code', async () => {
     const r = await get(p, 'approved-token');
     assert.doesNotMatch(r.body, /razorpay|stripe|paypal|checkout|pay now|cash on delivery/i, `${p} must not have payment/checkout`);
   }
+});
+
+await check('admin dashboard shows a low stock alert', async () => {
+  const r = await get('/admin', 'admin-token');
+  assert.equal(r.status, 200);
+  assert.match(r.body, /Low stock/);
+  assert.match(r.body, /AD Jhumka Earrings/);
+  assert.match(r.body, /only 4 left/);
+  assert.ok(!r.body.includes('Royal Kundan Bridal Set') || !/Royal Kundan Bridal Set[^<]*<\/strong>[^]*?issues/.test(r.body.split('Low stock')[1]?.split('Awaiting approval')[0] ?? ''), 'well-stocked product must not be listed');
 });
 
 await check('enquiry cart: page works, product page offers it, no prices on the cart page', async () => {

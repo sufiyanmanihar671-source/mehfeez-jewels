@@ -50,7 +50,7 @@
     'Wholesale only',
     'Direct from the manufacturer',
     'Bulk orders welcome',
-    'MOQ per design',
+    'Mix designs · min. order ₹5,000',
     'New designs added regularly',
     'Approved buyers see wholesale prices',
     'Shipping across India & worldwide',

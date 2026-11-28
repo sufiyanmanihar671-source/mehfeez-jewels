@@ -137,7 +137,6 @@ export const productSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : null)),
-  moq: z.coerce.number().int().min(1, 'MOQ must be at least 1').max(100000),
   stock_status: stock,
   stock_quantity: optionalInt,
   is_published: z.boolean(),

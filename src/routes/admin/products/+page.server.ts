@@ -27,7 +27,6 @@ const quickSchema = z.object({
   id: z.string().uuid(),
   price: z.string().trim().optional(),
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).default('INR'),
-  moq: z.coerce.number().int().min(1).max(100000),
   stock_status: z.enum(['in_stock', 'low_stock', 'out_of_stock', 'made_to_order']),
   stock_quantity: z.string().trim().optional()
 });
@@ -36,12 +35,12 @@ export const actions: Actions = {
   quick: async ({ locals, request }) => {
     const supabase = requireAdmin(locals);
     const parsed = quickSchema.safeParse(Object.fromEntries(await request.formData()));
-    if (!parsed.success) return fail(400, { message: 'Check the price, MOQ and stock values.' });
+    if (!parsed.success) return fail(400, { message: 'Check the price and stock values.' });
     const d = parsed.data;
     const qty = d.stock_quantity ? Number(d.stock_quantity) : null;
     if (qty !== null && (!Number.isInteger(qty) || qty < 0)) return fail(400, { message: 'Stock quantity must be a whole number.' });
 
-    const { error } = await supabase.from('products').update({ moq: d.moq, stock_status: d.stock_status, stock_quantity: qty }).eq('id', d.id);
+    const { error } = await supabase.from('products').update({ stock_status: d.stock_status, stock_quantity: qty }).eq('id', d.id);
     if (error) return fail(400, { message: error.message });
 
     const price = d.price ? Number(d.price) : null;

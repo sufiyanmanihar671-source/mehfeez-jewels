@@ -34,12 +34,12 @@
   </select>
   <button class="btn btn--sm" type="submit">Filter</button>
 </form>
-<p class="muted small">{data.total} product{data.total === 1 ? '' : 's'} · Change price, MOQ or stock here and tap <b>Save</b> on that product. Tap the name to edit photos and details.</p>
+<p class="muted small">{data.total} product{data.total === 1 ? '' : 's'} · Change price or stock here and tap <b>Save</b> on that product. Tap the name to edit photos and details.</p>
 
 <div class="table-wrap">
   <table class="rt">
     <thead>
-      <tr><th>Product</th><th>Category</th><th>Wholesale price</th><th>MOQ</th><th>Stock</th><th>Status</th><th></th></tr>
+      <tr><th>Product</th><th>Category</th><th>Wholesale price</th><th>Stock</th><th>Status</th><th></th></tr>
     </thead>
     <tbody>
       {#each data.products as p (p.id)}
@@ -57,7 +57,6 @@
             <input form={fid} name="price" type="number" step="0.01" min="0" value={bp?.price ?? ''} aria-label="Wholesale price" placeholder="—" />
             <input form={fid} name="currency" type="text" maxlength="3" value={bp?.currency ?? 'INR'} aria-label="Currency" class="cur" />
           </td>
-          <td data-label="MOQ"><input form={fid} name="moq" type="number" min="1" value={p.moq} aria-label="MOQ" class="num" /></td>
           <td class="stock" data-label="Stock">
             <select form={fid} name="stock_status" aria-label="Stock status">
               {#each Object.entries(STOCK_LABELS) as [k, label]}<option value={k} selected={p.stock_status === (k as StockStatus)}>{label}</option>{/each}
@@ -76,7 +75,7 @@
           </td>
         </tr>
       {:else}
-        <tr><td colspan="7" class="muted">No products yet. <a href="/admin/products/new">Add your first product</a>.</td></tr>
+        <tr><td colspan="6" class="muted">No products yet. <a href="/admin/products/new">Add your first product</a>.</td></tr>
       {/each}
     </tbody>
   </table>

@@ -27,7 +27,7 @@
     },
     {
       data: 'Enquiry details: name, business name, email, WhatsApp number, country, categories, estimated quantity, message, design you asked about',
-      purpose: 'Reply to your wholesale enquiry and discuss pricing, MOQ and availability',
+      purpose: 'Reply to your wholesale enquiry and discuss pricing and availability',
       basis: 'Your consent / data you voluntarily provide for this purpose'
     },
     {

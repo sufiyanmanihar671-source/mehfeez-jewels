@@ -26,7 +26,7 @@
       }),
       '',
       note.trim() ? `Note: ${note.trim()}\n` : '',
-      'Please share wholesale prices, MOQ and availability.'
+      'Please share wholesale prices and availability.'
     ]
       .filter((l, idx, a) => !(l === '' && a[idx - 1] === ''))
       .join('\n')
@@ -40,7 +40,7 @@
     <header class="head">
       <span class="eb">Wholesale enquiry</span>
       <h1>Enquiry Cart</h1>
-      <p>Add designs while you browse, then send the whole list to us on WhatsApp in one message. No payment online — we confirm prices, MOQ and availability with you.</p>
+      <p>Add designs while you browse, then send the whole list to us on WhatsApp in one message. No payment online — we confirm prices and availability with you. Minimum order ₹5,000, any mix of designs.</p>
     </header>
 
     {#if !cart.ready}

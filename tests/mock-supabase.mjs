@@ -14,7 +14,7 @@ const product = {
   category: { id: cat.id, name: cat.name, slug: cat.slug }, images: [],
   variants: [{ id: 'v1111111-1111-4111-8111-111111111111', name: 'Ruby', sku: 'MJ-BR-001-R', stock_status: 'in_stock', sort_order: 0 }]
 };
-const product2 = { ...product, id: 'p2222222-2222-4222-8222-222222222222', name: 'AD Jhumka Earrings', slug: 'ad-jhumka-earrings', sku: 'MJ-ER-014', category_id: cat2.id, category: { id: cat2.id, name: cat2.name, slug: cat2.slug }, variants: [], is_bestseller: false };
+const product2 = { ...product, id: 'p2222222-2222-4222-8222-222222222222', name: 'AD Jhumka Earrings', slug: 'ad-jhumka-earrings', sku: 'MJ-ER-014', category_id: cat2.id, category: { id: cat2.id, name: cat2.name, slug: cat2.slug }, variants: [], is_bestseller: false, stock_status: 'low_stock', stock_quantity: 4 };
 const prices = [
   { product_id: product.id, variant_id: null, price: 4850, currency: 'INR', price_note: 'per set' },
   { product_id: product.id, variant_id: product.variants[0].id, price: 5100, currency: 'INR', price_note: null },

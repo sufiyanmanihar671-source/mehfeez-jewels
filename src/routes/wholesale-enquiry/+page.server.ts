@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const catalogue = url.searchParams.get('type') === 'catalogue';
   if (catalogue) {
     defaults.message =
-      'Please share your latest wholesale catalogue with designs, MOQs and wholesale pricing. My business details are above.';
+      'Please share your latest wholesale catalogue with designs and wholesale pricing. My business details are above.';
   }
   return { defaults, product, catalogue };
 };

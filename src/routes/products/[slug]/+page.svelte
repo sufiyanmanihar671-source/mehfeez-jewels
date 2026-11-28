@@ -66,7 +66,7 @@
   const chatLink = $derived(
     waLink(
       s.whatsapp_number,
-      `Hello Mehfeez Jewels, I am interested in this design for wholesale:\nProduct: ${p.name}\nSKU: ${sku}\n${selection}\nLink: ${productUrl}\nPlease share wholesale price, MOQ and availability.`
+      `Hello Mehfeez Jewels, I am interested in this design for wholesale:\nProduct: ${p.name}\nSKU: ${sku}\n${selection}\nLink: ${productUrl}\nPlease share wholesale price and availability.`
     )
   );
   const videoLink = $derived(
@@ -95,7 +95,7 @@
 
 <Seo
   title={p.meta_title || `${p.name} (${p.sku}) — Wholesale`}
-  description={p.meta_description || p.description || `Wholesale ${p.name} from Mehfeez Jewels. MOQ ${p.moq}.`}
+  description={p.meta_description || p.description || `Wholesale ${p.name} from Mehfeez Jewels. Minimum order ₹5,000, mix designs allowed.`}
   image={images[0]?.url ?? null}
   type="product"
   jsonld={ld}

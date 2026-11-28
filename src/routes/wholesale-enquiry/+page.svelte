@@ -18,7 +18,7 @@
     <h1>{data.catalogue ? 'Request Wholesale Catalogue' : 'B2B Wholesale Enquiry'}</h1>
     <p>
       {data.catalogue
-        ? 'Share your business details and we will send our latest catalogue with designs, MOQs and wholesale pricing.'
+        ? 'Share your business details and we will send our latest catalogue with designs and wholesale pricing.'
         : 'Tell us what you are looking for — categories, quantities and destination country — and our team will get back to you.'}
     </p>
   </div>

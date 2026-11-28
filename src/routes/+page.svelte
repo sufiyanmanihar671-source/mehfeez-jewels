@@ -49,7 +49,7 @@
     { icon: 'gem', title: 'Manufacturer Direct', text: 'Made in our Mumbai unit — no middlemen.' },
     { icon: 'sparkle', title: 'Exclusive Designs', text: 'Our own designs, added regularly.' },
     { icon: 'designs', title: 'Wide Variety', text: 'AD, Victorian, South Indian & bridal.' },
-    { icon: 'boxes', title: 'Wholesale Support', text: 'Help with MOQs, assortments & reorders.' },
+    { icon: 'boxes', title: 'Wholesale Support', text: 'Help with assortments & reorders.' },
     { icon: 'plane', title: 'Worldwide Shipping', text: 'Supplying buyers in India & abroad.' },
     { icon: 'headset', title: 'Personal Assistance', text: 'Talk to us on WhatsApp or video call.' }
   ] as const;

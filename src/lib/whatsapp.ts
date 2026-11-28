@@ -13,7 +13,7 @@ export function productEnquiryMessage(product: { name: string; sku: string }, ur
     `Product: ${product.name}`,
     `SKU: ${product.sku}`,
     url ? `Link: ${url}` : '',
-    'Please share wholesale pricing, MOQ and availability.'
+    'Please share wholesale pricing and availability.'
   ]
     .filter(Boolean)
     .join('\n');

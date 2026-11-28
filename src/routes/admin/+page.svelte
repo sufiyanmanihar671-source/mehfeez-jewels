@@ -19,6 +19,25 @@
 
 <h1>Dashboard</h1>
 
+{#if data.lowStock.length}
+  <section class="alert-box" aria-label="Low stock alert">
+    <div class="toolbar">
+      <h2>⚠ Low stock ({data.lowStock.length})</h2>
+      <a href="/admin/products">All products</a>
+    </div>
+    <p class="muted small">Out of stock, “Limited stock”, or {data.lowStockQty} or fewer pieces left.</p>
+    <ul class="list">
+      {#each data.lowStock.slice(0, 8) as p (p.id)}
+        <li>
+          <a href={`/admin/products/${p.id}`}><strong>{p.name}</strong> <span class="muted">{p.sku}</span></a>
+          <span class="issues" class:out={p.out}>{p.issues.join(' · ')}</span>
+        </li>
+      {/each}
+    </ul>
+    {#if data.lowStock.length > 8}<p class="muted small">+ {data.lowStock.length - 8} more. Open Products to see all.</p>{/if}
+  </section>
+{/if}
+
 <div class="quick">
   <a class="btn" href="/admin/products/new">+ Add product</a>
   <a class="btn btn--outline" href="/admin/customers?status=pending">Approve customers{#if s.customers_pending} ({s.customers_pending}){/if}</a>
@@ -62,6 +81,33 @@
 </div>
 
 <style>
+  .alert-box {
+    margin-bottom: 20px;
+    padding: 14px 16px;
+    background: #fff7ee;
+    border: 1px solid #ecc9a0;
+    border-left: 4px solid #c26a14;
+  }
+  .alert-box h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    color: #8a4a0c;
+  }
+  .alert-box .toolbar {
+    margin-bottom: 4px;
+  }
+  .small {
+    font-size: 0.82rem;
+    margin: 0 0 6px;
+  }
+  .issues {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #8a4a0c;
+  }
+  .issues.out {
+    color: var(--burgundy);
+  }
   .quick {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

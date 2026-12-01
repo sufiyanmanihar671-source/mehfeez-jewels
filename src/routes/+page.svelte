@@ -84,9 +84,9 @@
 </section>
 
 <!-- Latest Designs: always shown above Shop by Category -->
-<section class="dark" id="latest-designs">
+<section class="white" id="latest-designs">
   <div class="container">
-    <SectionHead eyebrow="Wholesale catalogue" title="Latest" accent="Designs" light />
+    <SectionHead eyebrow="Wholesale catalogue" title="Latest" accent="Designs" />
     <div class="six six--products">
       {#each data.arrivals as p (p.id)}
         <ProductCard product={p} price={data.prices[p.id]} {loggedIn} {status} />
@@ -103,7 +103,7 @@
         </a>
       {/each}
     </div>
-    <div class="center"><a class="btn btn--light" href="/collections">View All Designs</a></div>
+    <div class="center"><a class="btn" href="/collections">View All Designs</a></div>
   </div>
 </section>
 
@@ -194,7 +194,7 @@
   .soon-card {
     display: flex;
     flex-direction: column;
-    background: var(--white);
+    background: var(--ivory);
     border: 1px solid var(--burgundy-15);
     padding: 8px;
     text-decoration: none !important;
@@ -209,7 +209,7 @@
     align-items: center;
     justify-content: center;
     aspect-ratio: 4 / 5;
-    background: var(--ivory);
+    background: var(--white);
     color: var(--burgundy-30);
     outline: 1px solid var(--burgundy-15);
     outline-offset: -10px;

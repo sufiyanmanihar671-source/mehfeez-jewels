@@ -253,6 +253,15 @@ await check('colours: swatches, own photos, one SKU, out-of-stock colour cannot 
   assert.match(green.body, /MJ-BR-001/);
 });
 
+await check('Add product form: colours with photos, price and stock; no video/reel field', async () => {
+  const r = await get('/admin/products/new', 'admin-token');
+  assert.equal(r.status, 200);
+  assert.match(r.body, /Add colour/);
+  assert.match(r.body, /Colours &amp; photos/);
+  assert.ok(!/video link|Instagram reel|name="video_url"/i.test(r.body), 'video/reel field must be gone');
+  assert.match(r.body, /One SKU for all colours/);
+});
+
 await check('admin product page lists colours with stock and history sections', async () => {
   const r = await get('/admin/products/p1111111-1111-4111-8111-111111111111', 'admin-token');
   assert.equal(r.status, 200);

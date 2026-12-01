@@ -10,7 +10,7 @@
 
 <p><a href="/admin/products">← All products</a></p>
 <h1>Add product</h1>
-<p class="muted">Add photos and details, then tap <b>Save product</b>.</p>
+<p class="muted lead">Fill in the design, add its colours with photos, then tap <b>Save product</b>.</p>
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
 
 <form class="card" method="POST" enctype="multipart/form-data" novalidate use:enhance={() => {
@@ -25,6 +25,7 @@
 </form>
 
 <style>
+  .lead { margin-bottom: 18px; }
   .savebar { display: flex; justify-content: flex-end; margin-top: 18px; }
   @media (max-width: 959px) {
     .savebar { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 5; margin: 18px -16px -16px; padding: 10px 16px; background: var(--white); border-top: 1px solid var(--burgundy-15); box-shadow: 0 -8px 20px -14px rgba(0,0,0,0.35); }

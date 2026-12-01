@@ -3,10 +3,12 @@
   import { page } from '$app/state';
   import Seo from '$lib/components/Seo.svelte';
   import ProductFields from '$lib/components/admin/ProductFields.svelte';
+  import ColourVariants from '$lib/components/admin/ColourVariants.svelte';
   import { compressImages } from '$lib/compress';
   import { STOCK_LABELS } from '$lib/format';
   let { data, form } = $props();
   const p = $derived(data.product);
+  const shared = $derived((p.images ?? []).filter((i) => !i.variant_id));
   const base = $derived(data.prices.find((x) => x.variant_id === null) ?? null);
   const vPrice = (id: string) => data.prices.find((x) => x.variant_id === id);
   let uploading = $state(false);
@@ -23,13 +25,15 @@
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
 {#if form?.saved}<div class="alert alert--success">Product details saved.</div>{/if}
 
+<ColourVariants product={p} prices={data.prices} movements={data.movements} {form} threshold={data.settings?.low_stock_threshold ?? 10} ready={data.colourColumns} />
+
   <section class="card photos">
-    <h2>Photos</h2>
-    <p class="muted small">First photo is the cover. Add 2–5 clear photos on a plain background.</p>
+    <h2>Shared photos</h2>
+    <p class="muted small">Used for any colour that has no photos of its own. Put each colour's photos inside that colour (above).</p>
     {#if form?.imageMessage}<div class="alert alert--error">{form.imageMessage}</div>{/if}
-    {#if p.images?.length}
+    {#if shared.length}
       <div class="imgs">
-        {#each p.images as img, i (img.id)}
+        {#each shared as img, i (img.id)}
           <div class="img">
             <img src={img.url} alt={img.alt ?? ''} loading="lazy" width="120" height="150" />
             {#if i === 0}<span class="badge badge--solid cover">Cover</span>{/if}
@@ -72,6 +76,7 @@
     </form>
   </section>
 
+
 <div class="layout">
   <form class="card" method="POST" action="?/save" novalidate use:enhance={keep}>
     <h2>Product details</h2>
@@ -84,38 +89,6 @@
 
   <div class="side">
 
-    <section class="card">
-      <h2>Variations</h2>
-      <p class="muted small">Only for options with a <b>different price</b> (e.g. “With nath”). For simple colours or sizes use section 3 instead.</p>
-      {#each p.variants ?? [] as v (v.id)}
-        {@const vp = vPrice(v.id)}
-        <form class="variant" method="POST" action="?/updateVariant" use:enhance={keep}>
-          <input type="hidden" name="variant_id" value={v.id} />
-          <input name="name" value={v.name} aria-label="Variant name" required />
-          <input name="sku" value={v.sku ?? ''} placeholder="SKU" aria-label="Variant SKU" />
-          <select name="stock_status" aria-label="Variant stock">
-            {#each Object.entries(STOCK_LABELS) as [k, l]}<option value={k} selected={v.stock_status === k}>{l}</option>{/each}
-          </select>
-          <input name="price" type="number" step="0.01" min="0" value={vp?.price ?? ''} placeholder="Price" aria-label="Variant price" />
-          <input name="currency" value={vp?.currency ?? base?.currency ?? 'INR'} maxlength="3" aria-label="Currency" class="cur" />
-          <div class="vacts">
-            <button class="btn btn--sm" type="submit">Save</button>
-            <button class="btn btn--sm btn--outline" type="submit" formaction="?/deleteVariant">Delete</button>
-          </div>
-        </form>
-      {/each}
-      <form class="variant new" method="POST" action="?/addVariant" use:enhance>
-        <input name="name" placeholder="New variant name" aria-label="New variant name" required value={(form?.variantValues as Record<string, string>)?.name ?? ''} />
-        <input name="sku" placeholder="SKU (optional)" aria-label="New variant SKU" />
-        <select name="stock_status" aria-label="New variant stock">
-          {#each Object.entries(STOCK_LABELS) as [k, l]}<option value={k}>{l}</option>{/each}
-        </select>
-        <input name="price" type="number" step="0.01" min="0" placeholder="Price (optional)" aria-label="New variant price" />
-        <input name="currency" value={base?.currency ?? 'INR'} maxlength="3" aria-label="Currency" class="cur" />
-        <div class="vacts"><button class="btn btn--sm" type="submit">Add variation</button></div>
-        {#if form?.variantErrors}<span class="field-error">{Object.values(form.variantErrors)[0]}</span>{/if}
-      </form>
-    </section>
 
     <section class="card">
       <h2>Delete product</h2>
@@ -137,8 +110,7 @@
   @media (max-width: 959px) {
     .savebar { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 5; margin: 18px -16px -16px; padding: 10px 16px; background: var(--white); border-top: 1px solid var(--burgundy-15); box-shadow: 0 -8px 20px -14px rgba(0,0,0,0.35); }
     .savebar .btn { flex: 1; }
-    .variant { grid-template-columns: 1fr 1fr; }
-  }
+    }
   .img-acts button { min-height: 30px; }
   @media (min-width: 1200px) { .layout { grid-template-columns: 1.3fr 1fr; align-items: start; } }
   .side { display: grid; gap: 20px; }
@@ -150,9 +122,4 @@
   .cover { position: absolute; top: 6px; left: 6px; }
   .img-acts { display: flex; justify-content: space-between; padding: 4px; }
   .img-acts button { background: none; border: 0; color: var(--burgundy); font: inherit; font-size: 0.75rem; cursor: pointer; padding: 2px 4px; }
-  .variant { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--charcoal-08); }
-  .variant input, .variant select { min-height: 38px; padding: 6px 10px; font-size: 0.9rem; }
-  .variant .cur { text-transform: uppercase; }
-  .vacts { grid-column: span 2; display: flex; gap: 6px; }
-  .new { border-bottom: 0; }
 </style>

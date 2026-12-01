@@ -13,7 +13,7 @@
   let note = $state('');
 
   const options = (i: (typeof cart.items)[number]) =>
-    [i.variant && `Variation: ${i.variant}`, i.color && `Colour: ${i.color}`, i.size && `Size: ${i.size}`].filter(Boolean).join(', ');
+    [i.variant && `Colour: ${i.variant}`, i.color && `Colour: ${i.color}`, i.size && `Size: ${i.size}`].filter(Boolean).join(', ');
 
   // One WhatsApp message with every design in the cart (no prices, no totals).
   const message = $derived(

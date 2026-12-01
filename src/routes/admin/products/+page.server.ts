@@ -10,17 +10,24 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const q = (url.searchParams.get('q') ?? '').replace(/[%_,()*\\]/g, ' ').trim().slice(0, 60);
   const category = url.searchParams.get('category') ?? '';
   const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+  const status = ['live', 'draft'].includes(url.searchParams.get('status') ?? '') ? (url.searchParams.get('status') as string) : '';
+  const sort = url.searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
 
-  let query = supabase
-    .from('products')
-    .select('id, name, slug, sku, moq, stock_status, stock_quantity, is_published, is_featured, is_new_arrival, is_bestseller, category:categories(name), images:product_images(url, sort_order), prices:product_prices(price, currency, variant_id)', { count: 'exact' });
-  if (q) query = query.or(`name.ilike.%${q}%,sku.ilike.%${q}%`);
-  if (category === 'none') query = query.is('category_id', null);
-  else if (/^[0-9a-f-]{36}$/i.test(category)) query = query.eq('category_id', category);
-  const { data, count } = await query.order('created_at', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
+  const build = (cols: string) => {
+    let query = supabase.from('products').select(cols, { count: 'exact' });
+    if (q) query = query.or(`name.ilike.%${q}%,sku.ilike.%${q}%`);
+    if (category === 'none') query = query.is('category_id', null);
+    else if (/^[0-9a-f-]{36}$/i.test(category)) query = query.eq('category_id', category);
+    if (status) query = query.eq('is_published', status === 'live');
+    return query.order('created_at', { ascending: sort === 'oldest' }).range((page - 1) * PAGE, page * PAGE - 1);
+  };
+  const BASE = 'id, name, slug, sku, stock_status, stock_quantity, is_published, is_featured, created_at, category:categories(name), images:product_images(url, sort_order, variant_id), prices:product_prices(price, currency, variant_id)';
+  let { data, count, error } = await build(`${BASE}, variants:product_variants(id, name, stock_quantity, stock_status, is_active)`);
+  // Colour columns not created yet: list without them.
+  if (error) ({ data, count } = await build(BASE.replace(', variant_id)', ')')));
   const { data: categories } = await supabase.from('categories').select('id, name').order('sort_order');
 
-  return { products: data ?? [], total: count ?? 0, q, category, page, pages: Math.max(1, Math.ceil((count ?? 0) / PAGE)), allCategories: categories ?? [] };
+  return { products: (data ?? []) as unknown as Record<string, any>[], total: count ?? 0, q, category, status, sort, page, pages: Math.max(1, Math.ceil((count ?? 0) / PAGE)), allCategories: categories ?? [] };
 };
 
 const quickSchema = z.object({

@@ -1,12 +1,5 @@
 export type CustomerStatus = 'pending' | 'approved' | 'rejected';
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock' | 'made_to_order';
-/** Stock of one colour of a product (products.color_stock). */
-export interface ColorStock {
-  name: string;
-  status: StockStatus;
-  qty: number | null;
-}
-
 export type EnquiryStatus = 'new' | 'in_progress' | 'responded' | 'closed';
 
 export interface Profile {
@@ -65,14 +58,39 @@ export interface ProductImage {
   alt: string | null;
   sort_order: number;
   storage_path?: string | null;
+  /** null = shared photo of the whole design; otherwise the colour it belongs to */
+  variant_id?: string | null;
 }
 
+/** One colour of a design. All colours share the design's SKU (Product.sku). */
 export interface ProductVariant {
   id: string;
   name: string;
-  sku: string | null;
+  /** not used any more: the SKU is common to the whole design */
+  sku?: string | null;
   stock_status: StockStatus;
   sort_order: number;
+  colour_slug?: string | null;
+  colour_hex?: string | null;
+  /** null = quantity not tracked; stock_status is used instead */
+  stock_quantity?: number | null;
+  material?: string | null;
+  size?: string | null;
+  description?: string | null;
+  is_active?: boolean;
+}
+
+export interface StockMovement {
+  id: string;
+  variant_id: string | null;
+  colour_name: string;
+  movement_type: 'initial' | 'add' | 'remove' | 'set';
+  quantity: number;
+  previous_stock: number;
+  new_stock: number;
+  reason: string;
+  reference_id: string | null;
+  created_at: string;
 }
 
 export interface Product {
@@ -103,7 +121,6 @@ export interface Product {
   set_includes?: string | null;
   dimensions?: string | null;
   video_url?: string | null;
-  color_stock?: ColorStock[];
   category?: Pick<Category, 'id' | 'name' | 'slug'> | null;
   images?: ProductImage[];
   variants?: ProductVariant[];
@@ -133,6 +150,8 @@ export interface SiteSettings {
   hero_title: string;
   hero_subtitle: string;
   hero_image_url: string | null;
+  /** colours with this many pieces or fewer count as low stock */
+  low_stock_threshold?: number;
 }
 
 export interface Enquiry {

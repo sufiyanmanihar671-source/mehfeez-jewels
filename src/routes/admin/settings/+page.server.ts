@@ -21,7 +21,12 @@ export const actions: Actions = {
       whatsapp_number: waDigits(parsed.data.whatsapp_number),
       video_call_number: waDigits(parsed.data.video_call_number)
     };
-    const { error } = await supabase.from('site_settings').update(row).eq('id', 1);
+    let { error } = await supabase.from('site_settings').update(row).eq('id', 1);
+    if (error && /low_stock_threshold/.test(error.message)) {
+      // Column not created yet (run supabase/setup/run-this-now.sql): save everything else.
+      const { low_stock_threshold: _skip, ...rest } = row as Record<string, unknown>;
+      ({ error } = await supabase.from('site_settings').update(rest).eq('id', 1));
+    }
     if (error) return fail(400, { values: raw, message: error.message });
     return { saved: true };
   },

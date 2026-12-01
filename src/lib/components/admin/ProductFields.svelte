@@ -1,7 +1,7 @@
 <script lang="ts">
   import { STOCK_LABELS, slugify } from '$lib/format';
   import { compressImages } from '$lib/compress';
-  import type { ColorStock, Price, Product, StockStatus } from '$lib/types';
+  import type { Price, Product } from '$lib/types';
 
   /**
    * Product form, grouped the way the website shows a product:
@@ -37,20 +37,6 @@
     slug = v.slug ?? '';
     slugTouched = !!v.slug;
   });
-
-  // Colours with their own stock. Older products only have a colour list: start those
-  // colours with the product's overall availability.
-  type Row = { name: string; status: StockStatus; qty: string };
-  let rows = $state<Row[]>([]);
-  $effect.pre(() => {
-    const cs = (v.color_stock ?? []) as ColorStock[];
-    const legacy: string[] = Array.isArray(v.colors) ? v.colors : typeof v.colors === 'string' && v.colors ? v.colors.split(',') : [];
-    rows = cs.length
-      ? cs.map((c) => ({ name: c.name, status: c.status, qty: c.qty === null || c.qty === undefined ? '' : String(c.qty) }))
-      : legacy.map((n) => ({ name: n.trim(), status: (v.stock_status ?? 'in_stock') as StockStatus, qty: '' })).filter((r) => r.name);
-  });
-  const addRow = () => (rows = [...rows, { name: '', status: 'in_stock', qty: '' }]);
-  const removeRow = (i: number) => (rows = rows.filter((_, j) => j !== i));
 
   // Photo picker previews (Add product page)
   let previews = $state<string[]>([]);
@@ -149,37 +135,21 @@
 </section>
 
 <section class="sec">
-  <h3><span>{withPhotos ? 5 : 4}</span> Colours &amp; stock</h3>
-  {#if rows.length}
-    <div class="crow chead" aria-hidden="true"><span>Colour</span><span>Availability</span><span>Qty</span><span></span></div>
-    {#each rows as r, i (i)}
-      <div class="crow">
-        <input name="cs_name" bind:value={r.name} placeholder="e.g. Ruby" aria-label={`Colour ${i + 1} name`} maxlength="40" />
-        <select name="cs_status" bind:value={r.status} aria-label={`Colour ${i + 1} availability`}>
-          {#each Object.entries(STOCK_LABELS) as [k, label]}<option value={k}>{label}</option>{/each}
-        </select>
-        <input name="cs_qty" type="number" inputmode="numeric" min="0" bind:value={r.qty} placeholder="—" aria-label={`Colour ${i + 1} quantity`} />
-        <button type="button" class="rm" onclick={() => removeRow(i)} aria-label={`Remove colour ${r.name || i + 1}`}>✕</button>
-      </div>
-    {/each}
-    <p class="hint">Overall stock is worked out from the colours. Buyers see the stock of the colour they choose.</p>
-  {:else}
-    <div class="form-grid form-grid--2">
-      <div class="field">
-        <label for="p-stock">Availability</label>
-        <select id="p-stock" name="stock_status">
-          {#each Object.entries(STOCK_LABELS) as [k, label]}<option value={k} selected={(v.stock_status ?? 'in_stock') === k}>{label}</option>{/each}
-        </select>
-      </div>
-      <div class="field">
-        <label for="p-qty">Quantity in stock (optional)</label>
-        <input id="p-qty" name="stock_quantity" type="number" inputmode="numeric" min="0" value={v.stock_quantity ?? ''} aria-invalid={!!errors.stock_quantity} />
-        {#if errors.stock_quantity}<span class="field-error">{errors.stock_quantity}</span>{/if}
-      </div>
+  <h3><span>{withPhotos ? 5 : 4}</span> Stock</h3>
+  <div class="form-grid form-grid--2">
+    <div class="field">
+      <label for="p-stock">Availability</label>
+      <select id="p-stock" name="stock_status">
+        {#each Object.entries(STOCK_LABELS) as [k, label]}<option value={k} selected={(v.stock_status ?? 'in_stock') === k}>{label}</option>{/each}
+      </select>
     </div>
-  {/if}
-  <button type="button" class="btn btn--sm btn--outline addc" onclick={addRow}>+ Add colour</button>
-  {#if errors.color_stock}<span class="field-error">{errors.color_stock}</span>{/if}
+    <div class="field">
+      <label for="p-qty">Quantity in stock (optional)</label>
+      <input id="p-qty" name="stock_quantity" type="number" inputmode="numeric" min="0" value={v.stock_quantity ?? ''} aria-invalid={!!errors.stock_quantity} />
+      {#if errors.stock_quantity}<span class="field-error">{errors.stock_quantity}</span>{/if}
+    </div>
+  </div>
+  <p class="hint note">Designs with several colours: add each colour (with its own photos, price and stock) in <b>Colour variants</b> after saving. When a design has colours, stock is tracked per colour there.</p>
 </section>
 
 <section class="sec">
@@ -276,38 +246,6 @@
   .pv img:first-child {
     outline: 2px solid var(--burgundy);
     outline-offset: -2px;
-  }
-  .crow {
-    display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) 74px 36px;
-    gap: 6px;
-    align-items: center;
-    margin-bottom: 6px;
-  }
-  .crow input,
-  .crow select {
-    min-height: 44px;
-    padding: 6px 10px;
-    font-size: 0.92rem;
-  }
-  .chead {
-    margin-bottom: 4px;
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .rm {
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--burgundy-15);
-    background: var(--white);
-    color: var(--burgundy);
-    cursor: pointer;
-  }
-  .addc {
-    margin-top: 6px;
   }
   .toggles {
     display: grid;

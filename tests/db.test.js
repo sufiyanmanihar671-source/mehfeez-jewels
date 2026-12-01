@@ -206,6 +206,56 @@ test('stock per colour: saved as a list, public-readable, must be an array of ma
   await assert.rejects(db.query(`update public.products set color_stock = $1 where sku = 'MJ-001'`, [many]), /check constraint/);
 });
 
+test('colours: one common SKU, own stock/photos, inactive hidden, unique per design', async () => {
+  const P = '11111111-1111-1111-1111-111111111111';
+  await db.query(`insert into public.product_variants (product_id, name, colour_slug, colour_hex, stock_quantity) values
+    ('${P}', 'Ruby Red', 'ruby-red', '#9B111E', 25), ('${P}', 'Emerald', 'emerald', '#046307', 12)`);
+  await db.query(`update public.product_variants set is_active = false where product_id = '${P}' and name = 'Emerald'`);
+  const pub = await as('anon', null, `select name from public.product_variants where product_id = '${P}' and colour_slug is not null`);
+  assert.deepEqual(pub.rows.map((x) => x.name), ['Ruby Red'], 'visitors see active colours only');
+  const adm = await as('authenticated', ADMIN, `select count(*)::int n from public.product_variants where product_id = '${P}' and colour_slug is not null`);
+  assert.equal(adm.rows[0].n, 2);
+  await assert.rejects(db.query(`insert into public.product_variants (product_id, name) values ('${P}', 'ruby red')`), /unique|duplicate/);
+  await assert.rejects(db.query(`insert into public.product_variants (product_id, name, colour_hex) values ('${P}', 'Bad', 'red')`), /check constraint/);
+  await assert.rejects(db.query(`update public.product_variants set stock_quantity = -1 where name = 'Ruby Red'`), /check constraint/);
+  // photo must belong to the same design as its colour
+  const ruby = (await db.query(`select id from public.product_variants where name = 'Ruby Red'`)).rows[0].id;
+  await db.query(`insert into public.product_images (product_id, variant_id, url) values ('${P}', '${ruby}', 'https://x/ruby.webp')`);
+  await assert.rejects(
+    db.query(`insert into public.product_images (product_id, variant_id, url) values ('22222222-2222-2222-2222-222222222222', '${ruby}', 'https://x/bad.webp')`),
+    /different designs/
+  );
+});
+
+test('stock: only admins adjust it, atomically, never negative, history kept per colour', async () => {
+  const P = '11111111-1111-1111-1111-111111111111';
+  const ids = Object.fromEntries((await db.query(`select name, id from public.product_variants where product_id = '${P}' and colour_slug is not null`)).rows.map((r) => [r.name, r.id]));
+  // customers and guests cannot change stock
+  await assert.rejects(as('authenticated', APPROVED, `select public.admin_adjust_stock($1, 'add', 5, 'x')`, [ids['Ruby Red']]), /forbidden/);
+  await assert.rejects(as('anon', null, `select public.admin_adjust_stock($1, 'add', 5, 'x')`, [ids['Ruby Red']]), /permission denied/);
+  const u = await as('authenticated', APPROVED, `update public.product_variants set stock_quantity = 999 where id = $1 returning id`, [ids['Ruby Red']]);
+  assert.equal(u.rows.length, 0, 'customers cannot write variants');
+  // admin: remove 2 from Ruby only
+  const r1 = await as('authenticated', ADMIN, `select public.admin_adjust_stock($1, 'remove', 2, 'Sold on WhatsApp', 'ENQ-1') n`, [ids['Ruby Red']]);
+  assert.equal(r1.rows[0].n, 23);
+  const emerald = await as('authenticated', ADMIN, `select stock_quantity from public.product_variants where id = $1`, [ids['Emerald']]);
+  assert.equal(emerald.rows[0].stock_quantity, 12, 'other colours untouched');
+  // cannot oversell
+  await assert.rejects(as('authenticated', ADMIN, `select public.admin_adjust_stock($1, 'remove', 24, 'too many')`, [ids['Ruby Red']]), /not enough stock/);
+  // restore (cancelled) and set
+  await as('authenticated', ADMIN, `select public.admin_adjust_stock($1, 'add', 2, 'Order cancelled', 'ENQ-1')`, [ids['Ruby Red']]);
+  await as('authenticated', ADMIN, `select public.admin_adjust_stock($1, 'set', 0, 'Count')`, [ids['Emerald']]);
+  const st = await as('authenticated', ADMIN, `select stock_status from public.product_variants where id = $1`, [ids['Emerald']]);
+  assert.equal(st.rows[0].stock_status, 'out_of_stock');
+  const hist = await as('authenticated', ADMIN, `select movement_type, previous_stock, new_stock from public.stock_movements where variant_id = $1 order by created_at, id`, [ids['Ruby Red']]);
+  assert.deepEqual(hist.rows.map((h) => [h.movement_type, h.previous_stock, h.new_stock]), [['remove', 25, 23], ['add', 23, 25]]);
+  // history is admin-read-only and cannot be edited
+  await assert.rejects(as('anon', null, `select * from public.stock_movements`), /permission denied/);
+  const none = await as('authenticated', APPROVED, `select * from public.stock_movements`);
+  assert.equal(none.rows.length, 0);
+  await assert.rejects(as('authenticated', ADMIN, `delete from public.stock_movements`), /permission denied/);
+});
+
 test('hero slides: public sees active only, only admins can write', async () => {
   await as('authenticated', ADMIN, `insert into public.hero_slides (image_url, title, is_active) values ('https://x.supabase.co/a.webp', 'Live', true), ('https://x.supabase.co/b.webp', 'Draft', false)`);
   const pub = await as('anon', null, `select title from public.hero_slides`);

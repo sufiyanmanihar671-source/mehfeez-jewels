@@ -8,7 +8,15 @@
 
   type Row = (typeof data.products)[number] & { prices?: { price: number; currency: string; variant_id: string | null }[] };
   const base = (p: Row) => p.prices?.find((x) => x.variant_id === null) ?? null;
-  const thumb = (p: Row) => [...((p.images as { url: string; sort_order: number }[]) ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]?.url;
+  const thumb = (p: Row) => [...((p.images as { url: string; sort_order: number; variant_id?: string | null }[]) ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]?.url;
+  type Colour = { id: string; name: string; stock_quantity: number | null; stock_status: StockStatus; is_active?: boolean };
+  const colours = (p: Row) => (((p as unknown as { variants?: Colour[] }).variants ?? []) as Colour[]).filter((c) => c.is_active !== false);
+  const total = (p: Row) => colours(p).reduce((t, c) => t + (c.stock_quantity ?? 0), 0);
+  const start = (p: Row) => {
+    const all = (p.prices ?? []).map((x) => x.price);
+    return all.length ? Math.min(...all) : null;
+  };
+  const low = (p: Row) => colours(p).some((c) => c.stock_status === 'out_of_stock' || c.stock_quantity === 0 || (c.stock_quantity != null && c.stock_quantity <= (data.settings?.low_stock_threshold ?? 10)));
   function pageHref(n: number) {
     const u = new URL(page.url);
     u.searchParams.set('page', String(n));
@@ -32,14 +40,23 @@
     <option value="none" selected={data.category === 'none'}>Uncategorised</option>
     {#each data.allCategories as c}<option value={c.id} selected={data.category === c.id}>{c.name}</option>{/each}
   </select>
+  <select name="status" aria-label="Status">
+    <option value="">Live &amp; draft</option>
+    <option value="live" selected={data.status === 'live'}>Live only</option>
+    <option value="draft" selected={data.status === 'draft'}>Draft only</option>
+  </select>
+  <select name="sort" aria-label="Order">
+    <option value="newest">Newest first</option>
+    <option value="oldest" selected={data.sort === 'oldest'}>Oldest first</option>
+  </select>
   <button class="btn btn--sm" type="submit">Filter</button>
 </form>
-<p class="muted small">{data.total} product{data.total === 1 ? '' : 's'} · Change price or stock here and tap <b>Save</b> on that product. Tap the name to edit photos and details.</p>
+<p class="muted small">{data.total} product{data.total === 1 ? '' : 's'} · Designs with colours show totals — tap <b>Manage</b> to edit each colour. Single designs can be edited here. Tap the name to edit photos and details.</p>
 
 <div class="table-wrap">
   <table class="rt">
     <thead>
-      <tr><th>Product</th><th>Category</th><th>Wholesale price</th><th>Stock</th><th>Status</th><th></th></tr>
+      <tr><th>Product</th><th>Category</th><th>Wholesale price</th><th>Stock</th><th>Status</th><th>Colours</th><th></th></tr>
     </thead>
     <tbody>
       {#each data.products as p (p.id)}
@@ -53,6 +70,10 @@
             </a>
           </td>
           <td class="hide-sm">{(p.category as unknown as { name: string } | null)?.name ?? '—'}</td>
+          {#if colours(p as Row).length}
+            <td data-label="Starting price">{start(p as Row) != null ? `From ${bp?.currency ?? 'INR'} ${start(p as Row)}` : '—'}</td>
+            <td data-label="Total stock">{total(p as Row)} pcs{#if low(p as Row)} <span class="badge badge--dark">Low / out</span>{/if}</td>
+          {:else}
           <td class="price" data-label="Wholesale price">
             <input form={fid} name="price" type="number" step="0.01" min="0" value={bp?.price ?? ''} aria-label="Wholesale price" placeholder="—" />
             <input form={fid} name="currency" type="text" maxlength="3" value={bp?.currency ?? 'INR'} aria-label="Currency" class="cur" />
@@ -63,19 +84,23 @@
             </select>
             <input form={fid} name="stock_quantity" type="number" min="0" value={p.stock_quantity ?? ''} aria-label="Stock quantity" placeholder="qty" class="num" />
           </td>
+          {/if}
           <td data-label="Status">
             {#if p.is_published}<span class="badge badge--solid">Live</span>{:else}<span class="badge badge--muted">Draft</span>{/if}
             {#if p.is_featured}<span class="badge">Featured</span>{/if}
           </td>
+          <td data-label="Colours"><a href={`/admin/products/${p.id}`}>{colours(p as Row).length ? `${colours(p as Row).length} colour${colours(p as Row).length === 1 ? '' : 's'}` : 'Add colours'}</a></td>
           <td class="save">
-            <form id={fid} method="POST" action="?/quick" use:enhance={() => async ({ update }) => update({ reset: false })}>
-              <input type="hidden" name="id" value={p.id} />
-              <button class="btn btn--sm" type="submit">Save</button>
-            </form>
+            {#if !colours(p as Row).length}
+              <form id={fid} method="POST" action="?/quick" use:enhance={() => async ({ update }) => update({ reset: false })}>
+                <input type="hidden" name="id" value={p.id} />
+                <button class="btn btn--sm" type="submit">Save</button>
+              </form>
+            {:else}<a class="btn btn--sm btn--outline" href={`/admin/products/${p.id}`}>Manage</a>{/if}
           </td>
         </tr>
       {:else}
-        <tr><td colspan="6" class="muted">No products yet. <a href="/admin/products/new">Add your first product</a>.</td></tr>
+        <tr><td colspan="7" class="muted">No products yet. <a href="/admin/products/new">Add your first product</a>.</td></tr>
       {/each}
     </tbody>
   </table>

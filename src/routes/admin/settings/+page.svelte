@@ -80,6 +80,14 @@
       </div>
     </div>
 
+    <h2>Stock alert</h2>
+    <div class="field">
+      <label for="lst">Low stock alert when a colour has this many pieces or fewer</label>
+      <input id="lst" name="low_stock_threshold" type="number" inputmode="numeric" min="0" value={v.low_stock_threshold ?? 10} aria-invalid={!!e.low_stock_threshold} />
+      <span class="hint">Shown on the Dashboard and as “Low stock” on the product page. Out of stock colours are always flagged.</span>
+      {#if e.low_stock_threshold}<span class="field-error">{e.low_stock_threshold}</span>{/if}
+    </div>
+
     <h2>Homepage text</h2>
     <p class="muted small">The heading shown on the homepage over the bridal photo (when no homepage slides are added).</p>
     <div class="form-grid">

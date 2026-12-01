@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { page } from '$app/state';
+  import { replaceState } from '$app/navigation';
   import { env } from '$env/dynamic/public';
   import Seo from '$lib/components/Seo.svelte';
   import Icon from '$lib/components/Icon.svelte';
@@ -9,42 +11,75 @@
   import { STOCK_LABELS, formatPrice } from '$lib/format';
   import { waLink } from '$lib/whatsapp';
   import { cart, itemKey } from '$lib/cart.svelte';
+  import type { StockStatus } from '$lib/types';
 
   let { data } = $props();
   const p = $derived(data.product);
   const s = $derived(data.settings);
-  const images = $derived(p.images ?? []);
+  const variants = $derived(p.variants ?? []);
+  const threshold = $derived(s.low_stock_threshold ?? 10);
   const loggedIn = $derived(!!data.user);
   const status = $derived(data.profile?.status);
 
   let active = $state(0);
   let variantId = $state<string | null>(null);
-  let color = $state<string | null>(null);
   let size = $state<string | null>(null);
   let touchX = 0;
 
-  $effect(() => {
+  const hexOk = (h: string | null | undefined) => !!h && /^#[0-9A-Fa-f]{6}$/.test(h);
+  // Quantity wins when the admin tracks it; otherwise the status they set.
+  const vStatus = (v: { stock_quantity?: number | null; stock_status: StockStatus }): StockStatus =>
+    v.stock_quantity == null ? v.stock_status : v.stock_quantity === 0 ? 'out_of_stock' : v.stock_quantity <= threshold ? 'low_stock' : 'in_stock';
+
+  // Start on the colour in the link (?variant=ruby-red or an id), else the first colour that is in stock.
+  const startColour = () => {
+    const wanted = page.url.searchParams.get('variant');
+    const list = p.variants ?? [];
+    const hit = wanted ? list.find((v) => v.colour_slug === wanted || v.id === wanted) : null;
+    return (hit ?? list.find((v) => vStatus(v) !== 'out_of_stock') ?? list[0])?.id ?? null;
+  };
+  // Set right away (also while rendering on the server), and again when another design is opened.
+  variantId = untrack(startColour);
+  size = untrack(() => p.sizes?.[0] ?? null);
+  $effect.pre(() => {
     p.id;
-    active = 0;
-    variantId = null;
-    color = p.colors?.[0] ?? null;
-    size = p.sizes?.[0] ?? null;
+    untrack(() => {
+      variantId = startColour();
+      active = 0;
+      size = p.sizes?.[0] ?? null;
+    });
   });
 
+  function pick(v: { id: string; colour_slug?: string | null }) {
+    variantId = v.id;
+    active = 0;
+    const u = new URL(page.url);
+    u.searchParams.set('variant', v.colour_slug || v.id);
+    replaceState(u, page.state);
+  }
+
+  const variant = $derived(variants.find((v) => v.id === variantId) ?? null);
+  // A colour shows its OWN photos, or the design's shared photos. Colours never borrow each other's.
+  const images = $derived.by(() => {
+    const all = p.images ?? [];
+    const own = variantId ? all.filter((i) => i.variant_id === variantId) : [];
+    return own.length ? own : all.filter((i) => !i.variant_id);
+  });
   const go = (i: number) => (active = (i + images.length) % images.length);
-  const variant = $derived(p.variants?.find((v) => v.id === variantId) ?? null);
 
   // Enquiry cart (browser-only list sent on WhatsApp from /cart; never holds prices).
-  const inCart = $derived(cart.has(itemKey(p.id, variant?.name ?? null, color, size)));
+  const inCart = $derived(cart.has(itemKey(p.id, variantId, null, size)));
   function addToCart() {
+    if (outOfStock) return;
     cart.add({
       productId: p.id,
       slug: p.slug,
       name: p.name,
-      sku: variant?.sku || p.sku,
+      sku: p.sku,
       image: images[0]?.url ?? null,
       variant: variant?.name ?? null,
-      color,
+      variantId,
+      color: null,
       size
     });
   }
@@ -53,15 +88,14 @@
   );
   const site = $derived((env.PUBLIC_SITE_URL || page.url.origin).replace(/\/$/, ''));
   const productUrl = $derived(`${site}/products/${p.slug}`);
-  const sku = $derived(variant?.sku || p.sku);
-  // Stock follows the chosen variation, else the chosen colour (if colours have their own stock).
-  const colorStock = (c: string | null) => p.color_stock?.find((x) => x.name === c) ?? null;
-  const stockStatus = $derived(variant?.stock_status ?? colorStock(color)?.status ?? p.stock_status);
+  const sku = $derived(p.sku); // one common SKU for every colour of the design
+  const stockStatus = $derived<StockStatus>(variant ? vStatus(variant) : p.stock_status);
+  const outOfStock = $derived(stockStatus === 'out_of_stock');
   const stock = $derived(STOCK_LABELS[stockStatus]);
 
   // Selection summary sent with every enquiry.
   const selection = $derived(
-    [variant && `Variation: ${variant.name}`, color && `Colour: ${color}`, size && `Size: ${size}`].filter(Boolean).join('\n')
+    [variant && `Colour: ${variant.name}`, size && `Size: ${size}`].filter(Boolean).join('\n')
   );
   const chatLink = $derived(
     waLink(
@@ -89,7 +123,7 @@
     image: images.map((i) => i.url),
     brand: { '@type': 'Brand', name: 'Mehfeez Jewels' },
     category: p.category?.name,
-    color: p.colors?.join(', ') || undefined
+    color: variants.map((v) => v.name).join(', ') || undefined
   });
 </script>
 
@@ -161,8 +195,8 @@
         </div>
         <h1>{p.name}</h1>
         <ul class="facts">
-          <li class="stock" class:out={stockStatus === 'out_of_stock'}><span class="dot"></span>{stock}</li>
-          {#if p.material}<li><Icon name="gem" size={15} stroke={2} /><span class="fl">Material:</span>{p.material}</li>{/if}
+          <li class="stock" class:out={outOfStock}><span class="dot"></span>{stock}</li>
+          {#if variant?.material || p.material}<li><Icon name="gem" size={15} stroke={2} /><span class="fl">Material:</span>{variant?.material || p.material}</li>{/if}
           <li><Icon name="boxes" size={15} stroke={2} />Mix designs · Min. {MIN_ORDER}</li>
         </ul>
         {#if p.video_url}
@@ -188,24 +222,25 @@
         </div>
 
         <!-- Options -->
-        {#if p.variants?.length}
+        {#if variants.length}
           <div class="opt">
-            <span class="ol">Variation <b>{variant?.name ?? 'Standard'}</b></span>
-            <div class="chips">
-              <button type="button" class:on={!variantId} onclick={() => (variantId = null)}>Standard</button>
-              {#each p.variants as v (v.id)}
-                <button type="button" class:on={variantId === v.id} onclick={() => (variantId = v.id)}>{v.name}</button>
-              {/each}
-            </div>
-          </div>
-        {/if}
-        {#if p.colors?.length}
-          <div class="opt">
-            <span class="ol">Colour <b>{color}</b></span>
-            <div class="chips">
-              {#each p.colors as c}
-                {@const na = colorStock(c)?.status === 'out_of_stock'}
-                <button type="button" class:on={color === c} class:na onclick={() => (color = c)} title={na ? 'Out of stock' : undefined}>{c}</button>
+            <span class="ol">Colour <b>{variant?.name}</b></span>
+            <div class="swatches" role="radiogroup" aria-label="Colour">
+              {#each variants as v (v.id)}
+                {@const out = vStatus(v) === 'out_of_stock'}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={variantId === v.id}
+                  class="swatch"
+                  class:on={variantId === v.id}
+                  class:out
+                  aria-label={v.name + (out ? ' (out of stock)' : '')}
+                  onclick={() => pick(v)}
+                >
+                  <span class="dot" style:background={hexOk(v.colour_hex) ? v.colour_hex : undefined} class:plain={!hexOk(v.colour_hex)}></span>
+                  <span class="sn">{v.name}</span>
+                </button>
               {/each}
             </div>
           </div>
@@ -224,6 +259,8 @@
         <!-- Actions -->
         {#if inCart}
           <a class="btn btn--block cartbtn added" href="/cart"><Icon name="check" size={17} /> Added — View Enquiry Cart ({cart.count})</a>
+        {:else if outOfStock}
+          <button class="btn btn--block cartbtn" type="button" disabled><Icon name="close" size={17} /> This colour is out of stock</button>
         {:else}
           <button class="btn btn--block cartbtn" type="button" onclick={addToCart}><Icon name="bag" size={17} /> Add to Enquiry Cart</button>
         {/if}
@@ -527,10 +564,50 @@
   .chips button:hover {
     border-color: var(--burgundy);
   }
-  .chips button.na {
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 14px 0 8px;
+    border: 1px solid var(--burgundy-30);
+    border-radius: 999px;
+    background: var(--white);
+    color: var(--charcoal);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .swatch .dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.18);
+  }
+  .swatch .dot.plain {
+    background: repeating-linear-gradient(45deg, var(--ivory), var(--ivory) 4px, var(--white) 4px, var(--white) 8px);
+  }
+  .swatch.on {
+    border-color: var(--burgundy);
+    box-shadow: 0 0 0 2px var(--burgundy);
+    font-weight: 600;
+  }
+  .swatch.out {
     color: var(--muted);
-    text-decoration: line-through;
     border-style: dashed;
+  }
+  .swatch.out .sn {
+    text-decoration: line-through;
+  }
+  .cartbtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
   .chips button.on {
     background: var(--burgundy);

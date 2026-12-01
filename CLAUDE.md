@@ -17,4 +17,5 @@ B2B wholesale catalogue for an artificial jewellery manufacturer. SvelteKit 2 (S
 2. For changes to pricing, auth or caching, also run the end-to-end check: start the `mock-supabase` and `site` launch configs, then `node tests/e2e-price.mjs`.
 3. Ship with `node scripts/ship.mjs "<type>: <meaningful message>"` — it re-validates, refuses secret files, commits and pushes to `main` without force. Cloudflare Pages deploys the pushed commit.
 4. Never force-push, never commit `.env`/`.dev.vars`, never overwrite unrelated work.
+- Products: ONE design = ONE common SKU (`products.sku`) = many colours (`product_variants`, never a SKU per colour). Each colour has its own price (`product_prices.variant_id`), photos (`product_images.variant_id`), `stock_quantity`, order and `is_active`. Stock changes ONLY through the `admin_adjust_stock` RPC (row lock, never negative, writes `stock_movements` history) — never update `stock_quantity` directly. There is no order system (orders happen on WhatsApp), so stock is adjusted by an admin.
 - Database changes go in a new file in `supabase/migrations/` (never edit an applied migration) plus tests in `tests/db.test.js`.

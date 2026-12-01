@@ -12,6 +12,8 @@ export interface CartItem {
   sku: string;
   image: string | null;
   variant: string | null;
+  /** the colour's database id: it tells colours of one design (same SKU) apart */
+  variantId?: string | null;
   color: string | null;
   size: string | null;
 }
@@ -62,7 +64,7 @@ class EnquiryCart {
   }
 
   add(item: Omit<CartItem, 'key'>) {
-    const key = [item.productId, item.variant ?? '', item.color ?? '', item.size ?? ''].join('|');
+    const key = [item.productId, item.variantId ?? item.variant ?? '', item.color ?? '', item.size ?? ''].join('|');
     if (this.has(key)) return key;
     this.items = [...this.items, { ...item, key }].slice(-MAX_ITEMS);
     save(this.items);

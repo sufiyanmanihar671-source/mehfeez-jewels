@@ -5,6 +5,14 @@ import type { PageServerLoad } from './$types';
 
 const BASE =
   'id, name, slug, sku, description, category_id, moq, stock_status, stock_quantity, is_published, is_featured, is_new_arrival, is_bestseller, meta_title, meta_description, sort_order, created_at, category:categories(id, name, slug), images:product_images(id, url, alt, sort_order), variants:product_variants(id, name, sku, stock_status, sort_order)';
+// Colour data (migration 20261201): per-colour photos, stock quantity, colour code, material.
+const BASE_COLOURS = BASE.replace(
+  'images:product_images(id, url, alt, sort_order)',
+  'images:product_images(id, url, alt, sort_order, variant_id)'
+).replace(
+  'variants:product_variants(id, name, sku, stock_status, sort_order)',
+  'variants:product_variants(id, name, stock_status, sort_order, colour_slug, colour_hex, stock_quantity, material, size, is_active)'
+);
 const DETAILS = 'colors, sizes, material, finish, stone, weight, set_includes, dimensions, video_url';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -13,7 +21,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     locals.supabase.from('products').select(cols).eq('slug', params.slug).eq('is_published', true).maybeSingle();
 
   // Newest columns first; fall back if a migration (supabase/setup/run-this-now.sql) is not applied yet.
-  let { data, error: err } = await find(`${BASE}, ${DETAILS}, color_stock`);
+  let { data, error: err } = await find(`${BASE_COLOURS}, ${DETAILS}`);
   if (err) ({ data, error: err } = await find(`${BASE}, ${DETAILS}`));
   if (err) ({ data, error: err } = await find(BASE));
   if (err) console.error('product', err.message);
@@ -23,7 +31,10 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   product.variants = [...(product.variants ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   product.colors ??= [];
   product.sizes ??= [];
-  product.color_stock ??= [];
+  // Visitors only get ACTIVE colours (also enforced by RLS), in the admin's order.
+  product.variants = (product.variants ?? []).filter((v) => v.is_active !== false);
+  // Colour photos stay with their colour: only that colour's photos, or the shared ones.
+  product.images = (product.images ?? []).sort((a, b) => a.sort_order - b.sort_order);
 
   // Prices are requested with the visitor's own session: RLS returns rows only for approved customers.
   const prices = (await getPrices(locals.supabase, locals.canSeePrices, [product.id]))[product.id] ?? [];

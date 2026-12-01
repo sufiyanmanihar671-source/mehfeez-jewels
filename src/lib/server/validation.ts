@@ -163,17 +163,6 @@ export const productSchema = z.object({
     .optional()
     .transform((v) => (v ? v : null))
     .refine((v) => v === null || /^https:\/\/[^\s]+$/.test(v), 'Video link must start with https://'),
-  // Stock per colour (built from the colour rows in the admin form; see productForm.ts)
-  color_stock: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1).max(40, 'Colour names: up to 40 characters'),
-        status: stock,
-        qty: z.number().int().min(0).max(1_000_000).nullable()
-      })
-    )
-    .max(20, 'Up to 20 colours')
-    .default([])
 });
 
 export const priceSchema = z.object({
@@ -191,16 +180,27 @@ export const priceSchema = z.object({
   price_note: optionalText(200)
 });
 
+// One colour of a design (the SKU is the design's, never per colour).
+const hex = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v ? v.toUpperCase() : null))
+  .refine((v) => v === null || /^#[0-9A-F]{6}$/.test(v), 'Colour code looks like #9B111E');
+
 export const variantSchema = z.object({
-  name: trimmed(1, 120, 'Variant name'),
-  sku: optionalText(64),
-  stock_status: stock,
+  name: trimmed(1, 60, 'Colour name'),
+  colour_hex: hex,
+  material: optionalText(120),
+  size: optionalText(60),
+  description: optionalText(600),
+  is_active: z.boolean().default(true),
   price: z
     .string()
     .trim()
     .optional()
     .transform((v) => (v ? Number(v) : null))
-    .refine((v) => v === null || (Number.isFinite(v) && v >= 0), 'Variant price must be a positive number')
+    .refine((v) => v === null || (Number.isFinite(v) && v >= 0), 'Price must be a positive number')
 });
 
 const optionalUrl = z
@@ -229,6 +229,7 @@ export const settingsSchema = z.object({
   business_hours: optionalText(200),
   instagram_url: optionalUrl,
   facebook_url: optionalUrl,
+  low_stock_threshold: z.coerce.number().int().min(0).max(100000).default(10),
   hero_title: trimmed(3, 120, 'Hero title'),
   hero_subtitle: trimmed(3, 400, 'Hero subtitle')
 });

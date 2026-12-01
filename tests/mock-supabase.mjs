@@ -11,10 +11,18 @@ const product = {
   description: 'Statement bridal necklace set with matching earrings.\n\nHand-finished stone setting.', category_id: cat.id, moq: 6,
   stock_status: 'in_stock', stock_quantity: 120, is_published: true, is_featured: true, is_new_arrival: true, is_bestseller: true,
   meta_title: null, meta_description: null, sort_order: 0, created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-01T00:00:00Z',
-  category: { id: cat.id, name: cat.name, slug: cat.slug }, images: [],
-  variants: [{ id: 'v1111111-1111-4111-8111-111111111111', name: 'Ruby', sku: 'MJ-BR-001-R', stock_status: 'in_stock', sort_order: 0 }]
+  category: { id: cat.id, name: cat.name, slug: cat.slug },
+  // ONE design, ONE common SKU, two colours with their own photos and stock (Emerald is sold out).
+  images: [
+    { id: 'i1111111-1111-4111-8111-111111111111', url: '/samples/kundan-bridal-set.webp', alt: 'Ruby Red', sort_order: 0, variant_id: 'v1111111-1111-4111-8111-111111111111' },
+    { id: 'i2222222-2222-4222-8222-222222222222', url: '/samples/ad-choker.webp', alt: 'Emerald', sort_order: 0, variant_id: 'v2222222-2222-4222-8222-222222222222' }
+  ],
+  variants: [
+    { id: 'v1111111-1111-4111-8111-111111111111', name: 'Ruby Red', stock_status: 'in_stock', sort_order: 0, colour_slug: 'ruby-red', colour_hex: '#9B111E', stock_quantity: 25, is_active: true, material: 'Brass' },
+    { id: 'v2222222-2222-4222-8222-222222222222', name: 'Emerald', stock_status: 'out_of_stock', sort_order: 1, colour_slug: 'emerald', colour_hex: '#046307', stock_quantity: 0, is_active: true }
+  ]
 };
-const product2 = { ...product, id: 'p2222222-2222-4222-8222-222222222222', name: 'AD Jhumka Earrings', slug: 'ad-jhumka-earrings', sku: 'MJ-ER-014', category_id: cat2.id, category: { id: cat2.id, name: cat2.name, slug: cat2.slug }, variants: [], is_bestseller: false, stock_status: 'low_stock', stock_quantity: 4 };
+const product2 = { ...product, id: 'p2222222-2222-4222-8222-222222222222', name: 'AD Jhumka Earrings', slug: 'ad-jhumka-earrings', sku: 'MJ-ER-014', category_id: cat2.id, category: { id: cat2.id, name: cat2.name, slug: cat2.slug }, variants: [], images: [], is_bestseller: false, stock_status: 'low_stock', stock_quantity: 4 };
 const prices = [
   { product_id: product.id, variant_id: null, price: 4850, currency: 'INR', price_note: 'per set' },
   { product_id: product.id, variant_id: product.variants[0].id, price: 5100, currency: 'INR', price_note: null },
@@ -57,13 +65,14 @@ createServer(async (req, res) => {
   else if (table === 'products') {
     rows = [product, product2];
     if (q.slug) rows = rows.filter((r) => r.slug === q.slug.replace('eq.', ''));
+    if (q.id) rows = rows.filter((r) => r.id === q.id.replace('eq.', ''));
     if (q.category_id) rows = rows.filter((r) => r.category_id === q.category_id.replace('eq.', ''));
   } else if (table === 'product_prices') {
     // Simulates RLS: anon -> permission denied, non-approved -> zero rows.
     if (!user) return send(res, 401, { code: '42501', message: 'permission denied for table product_prices' });
     rows = user.status === 'approved' ? prices : [];
   } else if (table === 'profiles') rows = user ? [profile(user)] : [];
-  else if (table === 'enquiries') rows = [];
+  else if (table === 'enquiries' || table === 'stock_movements' || table === 'product_variants') rows = [];
   else if (table === 'rpc/submit_enquiry') {
     enquiries.push(JSON.parse(body));
     return send(res, 200, 'e-1');

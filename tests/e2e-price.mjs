@@ -62,10 +62,12 @@ await check('pending product page shows awaiting-approval message', async () => 
   const r = await get('/products/royal-kundan-bridal-set', 'pending-token');
   assert.match(r.body, /Prices visible after account approval/);
 });
-await check('approved customer sees wholesale price', async () => {
+await check('approved customer sees wholesale price (per colour)', async () => {
   const r = await get('/products/royal-kundan-bridal-set', 'approved-token');
-  assert.match(r.body, /4,850/);
+  assert.match(r.body, /5,100/); // Ruby Red has its own price
   assert.equal(r.headers.get('cache-control'), 'private, no-store');
+  const e = await get('/products/royal-kundan-bridal-set?variant=emerald', 'approved-token');
+  assert.match(e.body, /4,850/); // Emerald uses the design's base price
 });
 await check('approved customer sees card prices on listing', async () => {
   const r = await get('/collections', 'approved-token');
@@ -121,7 +123,7 @@ await check('dynamic pages are never shared-cacheable at the edge', async () => 
 await check('approved customer still sees prices after a guest visited the same URL', async () => {
   await get('/products/royal-kundan-bridal-set');
   const r = await get('/products/royal-kundan-bridal-set', 'approved-token');
-  assert.match(r.body, /4,850/);
+  assert.match(r.body, /5,100/);
 });
 for (const p of ['/admin', '/admin/customers', '/admin/products', '/admin/products/new', '/admin/categories', '/admin/hero', '/admin/enquiries', '/admin/settings']) {
   await check(`admin can open ${p}`, async () => {
@@ -221,13 +223,44 @@ await check('no payment gateway / checkout code', async () => {
   }
 });
 
-await check('admin dashboard shows a low stock alert', async () => {
+await check('admin dashboard shows a low stock alert (per colour)', async () => {
   const r = await get('/admin', 'admin-token');
   assert.equal(r.status, 200);
   assert.match(r.body, /Low stock/);
   assert.match(r.body, /AD Jhumka Earrings/);
   assert.match(r.body, /only 4 left/);
-  assert.ok(!r.body.includes('Royal Kundan Bridal Set') || !/Royal Kundan Bridal Set[^<]*<\/strong>[^]*?issues/.test(r.body.split('Low stock')[1]?.split('Awaiting approval')[0] ?? ''), 'well-stocked product must not be listed');
+  assert.match(r.body, /Emerald: out of stock/);
+  assert.ok(!/Ruby Red: (out|only)/.test(r.body), 'a well-stocked colour must not be flagged');
+});
+
+await check('colours: swatches, own photos, one SKU, out-of-stock colour cannot be added', async () => {
+  const ruby = await get('/products/royal-kundan-bridal-set');
+  assert.match(ruby.body, /role="radiogroup"/);
+  assert.match(ruby.body, /Ruby Red/);
+  assert.match(ruby.body, /Emerald/);
+  // Only the photos actually shown (<img src>), not the page's hidden data.
+  const shown = (html) => [...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]).join(' ');
+  assert.match(shown(ruby.body), /kundan-bridal-set\.webp/);
+  assert.ok(!/ad-choker\.webp/.test(shown(ruby.body)), "Ruby Red must not show Emerald's photo");
+  assert.match(ruby.body, /Add to Enquiry Cart/);
+  const green = await get('/products/royal-kundan-bridal-set?variant=emerald');
+  assert.match(shown(green.body), /ad-choker\.webp/);
+  assert.ok(!/kundan-bridal-set\.webp/.test(shown(green.body)), "Emerald must not show Ruby's photo");
+  assert.match(green.body, /This colour is out of stock/);
+  assert.ok(!/Add to Enquiry Cart/.test(green.body), 'out-of-stock colour must not be addable');
+  // the SKU is common: it never changes with the colour
+  assert.match(ruby.body, /MJ-BR-001/);
+  assert.match(green.body, /MJ-BR-001/);
+});
+
+await check('admin product page lists colours with stock and history sections', async () => {
+  const r = await get('/admin/products/p1111111-1111-4111-8111-111111111111', 'admin-token');
+  assert.equal(r.status, 200);
+  assert.match(r.body, /Colour variants/);
+  assert.match(r.body, /Ruby Red/);
+  assert.match(r.body, /Update stock/);
+  const guest = await get('/admin/products/p1111111-1111-4111-8111-111111111111');
+  assert.notEqual(guest.status, 200);
 });
 
 await check('enquiry cart: page works, product page offers it, no prices on the cart page', async () => {

@@ -209,7 +209,7 @@
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(90deg, rgba(46, 4, 16, 0.82) 0%, rgba(46, 4, 16, 0.55) 30%, rgba(46, 4, 16, 0) 52%);
+      background: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.55) 30%, rgba(0, 0, 0, 0) 52%);
       pointer-events: none;
     }
     .slide--brand .copy.copy {
@@ -238,7 +238,7 @@
     align-items: center;
     justify-content: center;
     border: 1px solid var(--ivory-20);
-    background: rgba(69, 16, 32, 0.6);
+    background: rgba(0, 0, 0, 0.6);
     color: var(--ivory);
     cursor: pointer;
   }

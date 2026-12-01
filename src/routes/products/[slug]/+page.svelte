@@ -391,7 +391,7 @@
     bottom: 12px;
     padding: 3px 10px;
     font-size: 0.72rem;
-    background: rgba(69, 16, 32, 0.75);
+    background: rgba(0, 0, 0, 0.75);
     color: var(--white);
   }
   .thumbs {
@@ -487,7 +487,7 @@
     background: currentColor;
   }
   .facts .stock.out {
-    background: #F8F1E9;
+    background: #f2f2f2;
     border-color: var(--burgundy-30);
     color: var(--burgundy);
   }

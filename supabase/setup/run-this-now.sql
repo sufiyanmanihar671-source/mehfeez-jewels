@@ -1,5 +1,14 @@
 -- MEHFEEZ JEWELS: run ONCE in Supabase > SQL Editor > New query > Run. Safe to re-run.
 -- 1 Dec 2026 update: colour variants (one SKU, own photos/price/stock per colour), stock history, low-stock setting.
+--
+-- STEP 0 - BACKUP (private schema, not reachable from the website or its API):
+create schema if not exists backup_20261201;
+create table if not exists backup_20261201.products as table public.products;
+create table if not exists backup_20261201.product_variants as table public.product_variants;
+create table if not exists backup_20261201.product_images as table public.product_images;
+create table if not exists backup_20261201.product_prices as table public.product_prices;
+create table if not exists backup_20261201.site_settings as table public.site_settings;
+revoke all on schema backup_20261201 from anon, authenticated;
 
 -- ===== supabase/migrations/20261201000001_colour_variants.sql =====
 -- =====================================================================

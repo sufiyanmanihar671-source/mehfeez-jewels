@@ -65,6 +65,12 @@
         {#if e.address}<span class="field-error">{e.address}</span>{/if}
       </div>
       <div class="field span-2">
+        <label for="gst">GST number (GSTIN, optional)</label>
+        <input id="gst" name="gstin" value={v.gstin ?? ''} maxlength="15" placeholder="27ABCDE1234F1Z5" style="text-transform: uppercase" aria-invalid={!!e.gstin} />
+        <span class="hint">Shown in the website footer and on the Contact page. Leave empty to hide it.</span>
+        {#if e.gstin}<span class="field-error">{e.gstin}</span>{/if}
+      </div>
+      <div class="field span-2">
         <label for="bh">Business hours (optional)</label>
         <input id="bh" name="business_hours" value={v.business_hours ?? ''} placeholder="Mon–Sat, 10:00–19:00 IST" />
       </div>
@@ -78,6 +84,14 @@
         <input id="fb" name="facebook_url" value={v.facebook_url ?? ''} placeholder="https://facebook.com/…" aria-invalid={!!e.facebook_url} />
         {#if e.facebook_url}<span class="field-error">{e.facebook_url}</span>{/if}
       </div>
+    </div>
+
+    <h2>GST on prices</h2>
+    <div class="field">
+      <label for="gstr">GST % added to prices</label>
+      <input id="gstr" name="gst_rate" type="number" inputmode="decimal" step="0.01" min="0" max="28" value={v.gst_rate ?? 3} aria-invalid={!!e.gst_rate} />
+      <span class="hint">Enter product prices <b>before GST</b>. Customers see the price with this GST added (for example ₹450 shows as ₹463.50 at 3%). Set 0 to show prices as entered.</span>
+      {#if e.gst_rate}<span class="field-error">{e.gst_rate}</span>{/if}
     </div>
 
     <h2>Stock alert</h2>

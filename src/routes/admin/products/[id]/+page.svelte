@@ -25,7 +25,7 @@
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
 {#if form?.saved}<div class="alert alert--success">Product details saved.</div>{/if}
 
-<ColourVariants product={p} prices={data.prices} movements={data.movements} {form} threshold={data.settings?.low_stock_threshold ?? 10} ready={data.colourColumns} />
+<ColourVariants product={p} prices={data.prices} movements={data.movements} {form} threshold={data.settings?.low_stock_threshold ?? 10} ready={data.colourColumns} gstRate={data.settings?.gst_rate ?? 3} />
 
   <section class="card photos">
     <h2>Shared photos</h2>
@@ -80,7 +80,7 @@
 <div class="layout">
   <form class="card" method="POST" action="?/save" novalidate use:enhance={keep}>
     <h2>Product details</h2>
-    <ProductFields product={p} price={base} categories={data.allCategories} values={(form?.values as Record<string, unknown>) ?? null} errors={form?.errors ?? {}} />
+    <ProductFields product={p} price={base} categories={data.allCategories} values={(form?.values as Record<string, unknown>) ?? null} errors={form?.errors ?? {}} gstRate={data.settings?.gst_rate ?? 3} />
     <div class="savebar">
       {#if form?.saved}<span class="ok">✓ Saved</span>{/if}
       <button class="btn" type="submit">Save product</button>

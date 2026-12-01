@@ -230,6 +230,14 @@ export const settingsSchema = z.object({
   instagram_url: optionalUrl,
   facebook_url: optionalUrl,
   low_stock_threshold: z.coerce.number().int().min(0).max(100000).default(10),
+  gst_rate: z.coerce.number().min(0, 'GST % must be 0 or more').max(28, 'GST % cannot be more than 28').default(3),
+  gstin: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v), 'GST number must be 15 characters, like 27ABCDE1234F1Z5'),
   hero_title: trimmed(3, 120, 'Hero title'),
   hero_subtitle: trimmed(3, 400, 'Hero subtitle')
 });

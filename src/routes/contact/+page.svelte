@@ -41,6 +41,15 @@
           <p><a href={waLink(s.whatsapp_number, s.whatsapp_message)} target="_blank" rel="noopener noreferrer">{s.contact_phone}</a></p>
         </div>
       </div>
+      {#if s.gstin}
+        <div class="item">
+          <span class="ic"><Icon name="seal" /></span>
+          <div>
+            <h3>GST number</h3>
+            <p>{s.gstin}</p>
+          </div>
+        </div>
+      {/if}
       {#if s.contact_email}
         <div class="item">
           <span class="ic"><Icon name="mail" /></span>

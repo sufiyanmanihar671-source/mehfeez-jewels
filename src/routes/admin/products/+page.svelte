@@ -51,7 +51,7 @@
   </select>
   <button class="btn btn--sm" type="submit">Filter</button>
 </form>
-<p class="muted small">{data.total} product{data.total === 1 ? '' : 's'} · Designs with colours show totals — tap <b>Manage</b> to edit each colour. Single designs can be edited here. Tap the name to edit photos and details.</p>
+<p class="muted small">{data.total} product{data.total === 1 ? '' : 's'} · Prices here are <b>before GST</b> (the website adds {data.settings?.gst_rate ?? 3}% GST). Designs with colours show totals — tap <b>Manage</b> to edit each colour. Single designs can be edited here. Tap the name to edit photos and details.</p>
 
 <div class="table-wrap">
   <table class="rt">

@@ -20,7 +20,7 @@
     busy = false;
   };
 }}>
-  <ProductFields categories={data.allCategories} values={(form?.values as Record<string, unknown>) ?? null} errors={form?.errors ?? {}} withPhotos />
+  <ProductFields categories={data.allCategories} values={(form?.values as Record<string, unknown>) ?? null} errors={form?.errors ?? {}} withPhotos gstRate={data.settings?.gst_rate ?? 3} />
   <div class="savebar"><button class="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save product'}</button></div>
 </form>
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { STOCK_LABELS, slugify } from '$lib/format';
+  import { STOCK_LABELS, formatPrice, slugify, withGst } from '$lib/format';
   import { compressImages } from '$lib/compress';
   import type { Price, Product } from '$lib/types';
 
@@ -14,7 +14,8 @@
     categories,
     values = null,
     errors = {},
-    withPhotos = false
+    withPhotos = false,
+    gstRate = 3
   }: {
     product?: Partial<Product> | null;
     price?: Price | null;
@@ -23,11 +24,18 @@
     errors?: Record<string, string>;
     /** "Add product" page: colours and photos are entered together with the design. */
     withPhotos?: boolean;
+    /** GST % the website adds to prices (Admin > Settings) */
+    gstRate?: number;
   } = $props();
 
   const v = $derived(values ?? { ...(product ?? {}), price: price?.price ?? '', currency: price?.currency ?? 'INR', price_note: price?.price_note ?? '' });
   const list = (x: unknown) => (Array.isArray(x) ? x.join(', ') : typeof x === 'string' ? x : '');
   const flag = (k: string, def = false) => (values ? !!values[k] : ((product as Record<string, unknown> | null)?.[k] as boolean | undefined) ?? def);
+  let priceTyped = $state('');
+  $effect.pre(() => {
+    priceTyped = v.price === null || v.price === undefined ? '' : String(v.price);
+  });
+  const shown = (x: string) => (Number(x) > 0 && gstRate > 0 ? `Customers see ${formatPrice(withGst(Number(x), gstRate), 'INR')} (price + ${gstRate}% GST)` : '');
   let name = $state('');
   let slug = $state('');
   let slugTouched = $state(false);
@@ -107,6 +115,7 @@
           <div class="field">
             <label for={`cp-${r.id}`}>Wholesale price</label>
             <input id={`cp-${r.id}`} name="col_price" bind:value={r.price} type="number" inputmode="decimal" step="0.01" min="0" placeholder="Empty = design price" />
+            {#if shown(r.price)}<span class="hint">{shown(r.price)}</span>{/if}
           </div>
           <div class="field">
             <label for={`cq-${r.id}`}>Stock (pieces)</label>
@@ -140,8 +149,8 @@
   <div class="grid2">
     <div class="field">
       <label for="p-price">Price per piece / set</label>
-      <input id="p-price" name="price" type="number" inputmode="decimal" step="0.01" min="0" value={v.price ?? ''} placeholder="Empty = price on request" aria-invalid={!!errors.price} />
-      <span class="hint">Only approved buyers see prices. A colour can have its own price.</span>
+      <input id="p-price" name="price" type="number" inputmode="decimal" step="0.01" min="0" bind:value={priceTyped} placeholder="Price before GST" aria-invalid={!!errors.price} />
+      <span class="hint">{shown(priceTyped) || 'Enter the price before GST. GST is added automatically.'}</span>
       {#if errors.price}<span class="field-error">{errors.price}</span>{/if}
     </div>
     <div class="field">

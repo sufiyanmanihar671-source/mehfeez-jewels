@@ -256,6 +256,19 @@ test('stock: only admins adjust it, atomically, never negative, history kept per
   await assert.rejects(as('authenticated', ADMIN, `delete from public.stock_movements`), /permission denied/);
 });
 
+test('GSTIN: public can read it, only a valid 15-character number is stored, only admins write', async () => {
+  await as('authenticated', ADMIN, `update public.site_settings set gstin = '27ABCDE1234F1Z5' where id = 1`);
+  const r = await as('anon', null, `select gstin from public.site_settings where id = 1`);
+  assert.equal(r.rows[0].gstin, '27ABCDE1234F1Z5');
+  await assert.rejects(db.query(`update public.site_settings set gstin = 'bad' where id = 1`), /check constraint/);
+  const w = await as('authenticated', APPROVED, `update public.site_settings set gstin = '99ZZZZZ9999Z1Z1' where id = 1 returning id`);
+  assert.equal(w.rows.length, 0, 'customers cannot change settings');
+  // GST percent added to prices: defaults to 3, must stay between 0 and 28
+  const g = await as('anon', null, `select gst_rate::float8 r from public.site_settings where id = 1`);
+  assert.equal(g.rows[0].r, 3);
+  await assert.rejects(db.query(`update public.site_settings set gst_rate = 40 where id = 1`), /check constraint/);
+});
+
 test('hero slides: public sees active only, only admins can write', async () => {
   await as('authenticated', ADMIN, `insert into public.hero_slides (image_url, title, is_active) values ('https://x.supabase.co/a.webp', 'Live', true), ('https://x.supabase.co/b.webp', 'Draft', false)`);
   const pub = await as('anon', null, `select title from public.hero_slides`);

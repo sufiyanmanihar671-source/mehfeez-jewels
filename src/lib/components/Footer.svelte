@@ -59,6 +59,9 @@
       <ul class="contact">
         <li><Icon name="pin" size={17} /><span>{settings.address}<br /><a class="maplink" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(settings.address)}`} target="_blank" rel="noopener noreferrer">View on map ↗</a></span></li>
         <li><Icon name="whatsapp" size={17} /><a href={wa} target="_blank" rel="noopener noreferrer">{settings.contact_phone}</a></li>
+        {#if settings.gstin}
+          <li><Icon name="seal" size={17} /><span>GSTIN: {settings.gstin}</span></li>
+        {/if}
         {#if settings.contact_email}
           <li><Icon name="mail" size={17} /><a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a></li>
         {/if}

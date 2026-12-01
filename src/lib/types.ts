@@ -152,6 +152,10 @@ export interface SiteSettings {
   hero_image_url: string | null;
   /** colours with this many pieces or fewer count as low stock */
   low_stock_threshold?: number;
+  /** GST number shown in the footer and on the Contact page (optional) */
+  gstin?: string | null;
+  /** percent added to the admin's price when customers see it (prices are stored before GST) */
+  gst_rate?: number;
 }
 
 export interface Enquiry {

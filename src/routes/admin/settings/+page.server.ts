@@ -22,9 +22,9 @@ export const actions: Actions = {
       video_call_number: waDigits(parsed.data.video_call_number)
     };
     let { error } = await supabase.from('site_settings').update(row).eq('id', 1);
-    if (error && /low_stock_threshold/.test(error.message)) {
-      // Column not created yet (run supabase/setup/run-this-now.sql): save everything else.
-      const { low_stock_threshold: _skip, ...rest } = row as Record<string, unknown>;
+    if (error && /low_stock_threshold|gstin|gst_rate/.test(error.message)) {
+      // A newer column is not created yet (run supabase/setup/run-this-now.sql): save everything else.
+      const { low_stock_threshold: _a, gstin: _b, gst_rate: _c, ...rest } = row as Record<string, unknown>;
       ({ error } = await supabase.from('site_settings').update(rest).eq('id', 1));
     }
     if (error) return fail(400, { values: raw, message: error.message });

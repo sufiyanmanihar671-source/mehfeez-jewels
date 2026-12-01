@@ -24,7 +24,7 @@ async function get(path, token) {
   return { status: res.status, headers: res.headers, body: await res.text() };
 }
 
-const PRICE_PATTERNS = [/4,850/, /4850/, /5,100/, /5100/, /690\.00|₹690|"price":690/];
+const PRICE_PATTERNS = [/4,850/, /4850/, /5,100/, /5100/, /690\.00|₹690|"price":690/, /4,995/, /5,253/, /710\.7/];
 const leaks = (body) => PRICE_PATTERNS.filter((re) => re.test(body)).map(String);
 
 const pages = ['/', '/collections', '/categories/bridal-jewellery', '/products/royal-kundan-bridal-set', '/products/royal-kundan-bridal-set/__data.json', '/__data.json'];
@@ -64,15 +64,16 @@ await check('pending product page shows awaiting-approval message', async () => 
 });
 await check('approved customer sees wholesale price (per colour)', async () => {
   const r = await get('/products/royal-kundan-bridal-set', 'approved-token');
-  assert.match(r.body, /5,100/); // Ruby Red has its own price
+  assert.match(r.body, /5,253/); // Ruby Red: 5,100 + 3% GST
   assert.equal(r.headers.get('cache-control'), 'private, no-store');
   const e = await get('/products/royal-kundan-bridal-set?variant=emerald', 'approved-token');
-  assert.match(e.body, /4,850/); // Emerald uses the design's base price
+  assert.match(e.body, /4,995/); // Emerald uses the design's base price 4,850 + 3% GST
+  assert.match(e.body, /Incl\. 3% GST/);
 });
 await check('approved customer sees card prices on listing', async () => {
   const r = await get('/collections', 'approved-token');
-  assert.match(r.body, /4,850/);
-  assert.match(r.body, /690/);
+  assert.match(r.body, /4,995/); // 4,850 + 3% GST
+  assert.match(r.body, /710/);   // 690 + 3% GST
 });
 await check('product WhatsApp link includes name and SKU', async () => {
   const r = await get('/products/royal-kundan-bridal-set');
@@ -123,7 +124,7 @@ await check('dynamic pages are never shared-cacheable at the edge', async () => 
 await check('approved customer still sees prices after a guest visited the same URL', async () => {
   await get('/products/royal-kundan-bridal-set');
   const r = await get('/products/royal-kundan-bridal-set', 'approved-token');
-  assert.match(r.body, /5,100/);
+  assert.match(r.body, /5,253/);
 });
 for (const p of ['/admin', '/admin/customers', '/admin/products', '/admin/products/new', '/admin/categories', '/admin/hero', '/admin/enquiries', '/admin/settings']) {
   await check(`admin can open ${p}`, async () => {

@@ -8,7 +8,7 @@
   import ProductCard from '$lib/components/ProductCard.svelte';
   import JewelleryArt from '$lib/components/home/JewelleryArt.svelte';
   import { imageUrl, srcset } from '$lib/image';
-  import { STOCK_LABELS, formatPrice, withGst } from '$lib/format';
+  import { STOCK_LABELS, formatPrice } from '$lib/format';
   import { waLink } from '$lib/whatsapp';
   import { cart, itemKey } from '$lib/cart.svelte';
   import type { StockStatus } from '$lib/types';
@@ -18,7 +18,6 @@
   const s = $derived(data.settings);
   const variants = $derived(p.variants ?? []);
   const threshold = $derived(s.low_stock_threshold ?? 10);
-  const gst = $derived(s.gst_rate ?? 3);
   const loggedIn = $derived(!!data.user);
   const status = $derived(data.profile?.status);
 
@@ -208,8 +207,7 @@
         <div class="pricebox">
           {#if price}
             <span class="pl">Wholesale price</span>
-            <span class="amount">{formatPrice(withGst(price.price, gst), price.currency)}</span>
-            {#if gst > 0}<span class="pnote">Incl. {gst}% GST (price {formatPrice(price.price, price.currency)} + GST)</span>{/if}
+            <span class="amount">{formatPrice(price.price, price.currency)}</span>
             {#if price.price_note}<span class="pnote">{price.price_note}</span>{/if}
           {:else if loggedIn && status === 'approved'}
             <span class="pl">Wholesale price</span>

@@ -263,10 +263,6 @@ test('GSTIN: public can read it, only a valid 15-character number is stored, onl
   await assert.rejects(db.query(`update public.site_settings set gstin = 'bad' where id = 1`), /check constraint/);
   const w = await as('authenticated', APPROVED, `update public.site_settings set gstin = '99ZZZZZ9999Z1Z1' where id = 1 returning id`);
   assert.equal(w.rows.length, 0, 'customers cannot change settings');
-  // GST percent added to prices: defaults to 3, must stay between 0 and 28
-  const g = await as('anon', null, `select gst_rate::float8 r from public.site_settings where id = 1`);
-  assert.equal(g.rows[0].r, 3);
-  await assert.rejects(db.query(`update public.site_settings set gst_rate = 40 where id = 1`), /check constraint/);
 });
 
 test('hero slides: public sees active only, only admins can write', async () => {

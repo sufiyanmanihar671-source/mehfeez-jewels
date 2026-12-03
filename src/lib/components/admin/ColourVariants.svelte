@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { compressImages } from '$lib/compress';
-  import { STOCK_LABELS, formatPrice, withGst } from '$lib/format';
+  import { STOCK_LABELS } from '$lib/format';
   import type { Price, Product, ProductImage, ProductVariant, StockMovement, StockStatus } from '$lib/types';
 
   /**
@@ -14,8 +14,7 @@
     movements,
     form,
     threshold = 10,
-    ready = true,
-    gstRate = 3
+    ready = true
   }: {
     product: Product;
     prices: Price[];
@@ -23,7 +22,6 @@
     form: Record<string, any> | null;
     threshold?: number;
     ready?: boolean;
-    gstRate?: number;
   } = $props();
 
   const variants = $derived<ProductVariant[]>(product.variants ?? []);
@@ -36,11 +34,6 @@
   const total = $derived(variants.reduce((t, v) => t + (v.stock_quantity ?? 0), 0));
   const REASONS = ['Stock received', 'Sold on WhatsApp', 'Order cancelled / returned', 'Damaged or lost', 'Stock count correction', 'Other'];
 
-  let typed = $state<Record<string, string>>({});
-  const hint = (id: string, saved: number | null | undefined) => {
-    const n = Number(typed[id] ?? saved ?? 0);
-    return n > 0 && gstRate > 0 ? `Customers see ${formatPrice(withGst(n, gstRate), 'INR')} (price + ${gstRate}% GST)` : '';
-  };
   let opened = $state<Record<string, boolean>>({});
   let busy = $state('');
   const keep = () => async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => update({ reset: false });
@@ -98,7 +91,7 @@
               <label for={`h-${v.id}`}>Colour code (optional)</label>
               <div class="hx"><input id={`h-${v.id}`} name="colour_hex" value={v.colour_hex ?? ''} placeholder="#9B111E" maxlength="7" /><input type="color" aria-label="Pick colour" value={hexOk(v.colour_hex) ? v.colour_hex : '#9B111E'} oninput={pickHex} /></div>
             </div>
-            <div class="field"><label for={`p-${v.id}`}>Wholesale price</label><input id={`p-${v.id}`} name="price" type="number" inputmode="decimal" step="0.01" min="0" value={p?.price ?? ''} placeholder={base ? `Empty = ${base.price}` : 'Price'} oninput={(e) => (typed[v.id] = e.currentTarget.value)} />{#if hint(v.id, p?.price)}<span class="hint">{hint(v.id, p?.price)}</span>{/if}</div>
+            <div class="field"><label for={`p-${v.id}`}>Wholesale price</label><input id={`p-${v.id}`} name="price" type="number" inputmode="decimal" step="0.01" min="0" value={p?.price ?? ''} placeholder={base ? `Empty = ${base.price}` : 'Price'} /></div>
             <div class="field"><label for={`c-${v.id}`}>Currency</label><input id={`c-${v.id}`} name="currency" maxlength="3" value={p?.currency ?? base?.currency ?? 'INR'} style="text-transform: uppercase" /></div>
             <div class="field"><label for={`m-${v.id}`}>Material (optional)</label><input id={`m-${v.id}`} name="material" value={v.material ?? ''} /></div>
             <div class="field"><label for={`s-${v.id}`}>Size (optional)</label><input id={`s-${v.id}`} name="size" value={v.size ?? ''} /></div>

@@ -154,8 +154,6 @@ export interface SiteSettings {
   low_stock_threshold?: number;
   /** GST number shown in the footer and on the Contact page (optional) */
   gstin?: string | null;
-  /** percent added to the admin's price when customers see it (prices are stored before GST) */
-  gst_rate?: number;
 }
 
 export interface Enquiry {

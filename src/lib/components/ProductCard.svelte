@@ -3,7 +3,7 @@
   import JewelPlaceholder from './JewelPlaceholder.svelte';
   import Icon from './Icon.svelte';
   import { imageUrl, srcset } from '$lib/image';
-  import { formatPrice, withGst } from '$lib/format';
+  import { formatPrice } from '$lib/format';
   import type { Price, Product } from '$lib/types';
 
   let {
@@ -18,7 +18,6 @@
     status: 'pending' | 'approved' | 'rejected' | null | undefined;
   } = $props();
 
-  const gst = $derived(((page.data.settings as { gst_rate?: number } | undefined)?.gst_rate) ?? 3);
   const img = $derived(product.images?.[0]);
   const img2 = $derived(product.images?.[1]);
 </script>
@@ -45,7 +44,7 @@
   <div class="body">
     <h3><a href={`/products/${product.slug}`}>{product.name}</a></h3>
     {#if price}
-      <p class="price">{formatPrice(withGst(price.price, gst), price.currency)} <span>{gst > 0 ? `incl. ${gst}% GST` : 'wholesale'}</span></p>
+      <p class="price">{formatPrice(price.price, price.currency)} <span>wholesale</span></p>
     {:else if loggedIn && status === 'approved'}
       <p class="note">Price on request</p>
     {:else if loggedIn}

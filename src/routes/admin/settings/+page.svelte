@@ -86,14 +86,6 @@
       </div>
     </div>
 
-    <h2>GST on prices</h2>
-    <div class="field">
-      <label for="gstr">GST % added to prices</label>
-      <input id="gstr" name="gst_rate" type="number" inputmode="decimal" step="0.01" min="0" max="28" value={v.gst_rate ?? 3} aria-invalid={!!e.gst_rate} />
-      <span class="hint">Enter product prices <b>before GST</b>. Customers see the price with this GST added (for example ₹450 shows as ₹463.50 at 3%). Set 0 to show prices as entered.</span>
-      {#if e.gst_rate}<span class="field-error">{e.gst_rate}</span>{/if}
-    </div>
-
     <h2>Stock alert</h2>
     <div class="field">
       <label for="lst">Low stock alert when a colour has this many pieces or fewer</label>

@@ -349,6 +349,11 @@
       max-width: 1020px;
       margin: 0 auto;
     }
+    /* Latest Designs: medium cards (about 330px), not full-width giants */
+    .six--products {
+      max-width: 1060px;
+      margin: 0 auto;
+    }
   }
   .catcard {
     display: flex;

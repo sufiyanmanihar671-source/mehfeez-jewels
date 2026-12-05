@@ -73,10 +73,6 @@
         {#each categories as c}<option value={c.id} selected={v.category_id === c.id}>{c.name}</option>{/each}
       </select>
     </div>
-    <div class="field wide">
-      <label for="p-desc">Description</label>
-      <textarea id="p-desc" name="description" rows="3" placeholder="Short description buyers see on the product page">{v.description ?? ''}</textarea>
-    </div>
   </div>
 </section>
 
@@ -201,6 +197,7 @@
 
 <!-- Not shown (kept simple). Hidden inputs keep existing values when a product is saved. -->
 <input type="hidden" name="slug" value={slug} />
+<input type="hidden" name="description" value={v.description ?? ''} />
 <input type="hidden" name="sort_order" value={v.sort_order ?? 0} />
 {#each ['finish', 'stone', 'weight', 'dimensions', 'set_includes', 'meta_title', 'meta_description'] as k}
   <input type="hidden" name={k} value={v[k] ?? ''} />

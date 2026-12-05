@@ -119,7 +119,7 @@
     '@type': 'Product',
     name: p.name,
     sku: p.sku,
-    description: p.meta_description || p.description.slice(0, 300),
+    description: p.meta_description || `Wholesale ${p.name} from Mehfeez Jewels. Minimum order ₹5,000, mix designs allowed.`,
     image: images.map((i) => i.url),
     brand: { '@type': 'Brand', name: 'Mehfeez Jewels' },
     category: p.category?.name,
@@ -129,7 +129,7 @@
 
 <Seo
   title={p.meta_title || `${p.name} (${p.sku}) — Wholesale`}
-  description={p.meta_description || p.description || `Wholesale ${p.name} from Mehfeez Jewels. Minimum order ₹5,000, mix designs allowed.`}
+  description={p.meta_description || `Wholesale ${p.name} from Mehfeez Jewels. Minimum order ₹5,000, mix designs allowed.`}
   image={images[0]?.url ?? null}
   type="product"
   jsonld={ld}
@@ -276,13 +276,6 @@
           <li><Icon name="boxes" size={17} stroke={1.3} /> Wholesale pricing</li>
           <li><Icon name="plane" size={17} stroke={1.3} /> India &amp; worldwide</li>
         </ul>
-
-        {#if p.description}
-          <div class="desc">
-            <h2>Description</h2>
-            {#each p.description.split(/\n{2,}/) as para}<p>{para}</p>{/each}
-          </div>
-        {/if}
       </div>
     </div>
   </div>
@@ -663,10 +656,6 @@
   .trust li :global(svg) {
     color: var(--burgundy);
   }
-  .desc h2 {
-    font-size: 1.4rem;
-    margin: 0 0 10px;
-  }
   .video {
     display: inline-flex;
     align-items: center;
@@ -674,13 +663,6 @@
     margin: -8px 0 14px;
     font-size: 0.85rem;
     font-weight: 500;
-  }
-  .desc {
-    margin-top: 26px;
-  }
-  .desc p {
-    color: var(--muted);
-    white-space: pre-line;
   }
 
   .related {
@@ -722,8 +704,5 @@
     .actions .btn { min-height: 38px; padding: 0 10px; font-size: 0.66rem; letter-spacing: 0.1em; }
       .trust { margin: 14px 0; padding: 10px 0; }
     .trust li { font-size: 0.58rem; gap: 4px; }
-    .desc h2 { font-size: 1.15rem; margin-bottom: 4px; }
-    .desc { margin-top: 16px; }
-    .desc p { font-size: 0.88rem; }
-  }
+        }
 </style>

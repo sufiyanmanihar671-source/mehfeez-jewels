@@ -1,0 +1,374 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import { onMount } from 'svelte';
+  import Seo from '$lib/components/Seo.svelte';
+  import { amountInWords, inr, stateName } from '$lib/gst';
+  import { waDigits, waLink } from '$lib/whatsapp';
+  let { data, form } = $props();
+
+  const i = $derived(data.invoice);
+  const bill = $derived(data.bill);
+  const intra = $derived(i.supply_type === 'intra');
+  const date = $derived(new Date(i.invoice_date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }));
+  const fileName = $derived(`Invoice-${i.invoice_no.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf`);
+  const totalQty = $derived(data.items.reduce((a, it) => a + Number(it.qty), 0));
+  const hasBank = $derived(!!(bill && (bill.bank_account_no || bill.bank_name || bill.upi_id || bill.upi_qr_url)));
+  const summary = $derived(
+    Object.values(
+      data.items.reduce<Record<string, { rate: number; taxable: number; cgst: number; sgst: number; igst: number }>>((acc, it) => {
+        const k = String(it.gst_rate);
+        acc[k] ??= { rate: Number(it.gst_rate), taxable: 0, cgst: 0, sgst: 0, igst: 0 };
+        acc[k].taxable += Number(it.amount);
+        acc[k].cgst += Number(it.cgst);
+        acc[k].sgst += Number(it.sgst);
+        acc[k].igst += Number(it.igst);
+        return acc;
+      }, {})
+    )
+  );
+
+  // ---- fit the A4 sheet to the screen (phones) ----
+  const SHEET_W = 794;
+  let boxW = $state(SHEET_W);
+  let sheetH = $state(1123);
+  const scale = $derived(Math.min(1, boxW / SHEET_W));
+
+  // ---- UPI QR made from the UPI ID (no QR photo needed) ----
+  let qr = $state('');
+  onMount(async () => {
+    if (bill?.upi_qr_url || !bill?.upi_id) return;
+    const QRCode = (await import('qrcode')).default;
+    qr = await QRCode.toDataURL(`upi://pay?pa=${bill.upi_id}&pn=${encodeURIComponent('Mehfeez Jewels')}&cu=INR`, { margin: 1, width: 240 });
+  });
+  const qrSrc = $derived(bill?.upi_qr_url || qr);
+
+  // ---- PDF ----
+  let sheetEl: HTMLElement;
+  let busy = $state<'' | 'download' | 'send'>('');
+  let note = $state('');
+  let waHref = $state('');
+
+  async function makePdf(): Promise<Blob> {
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas-pro'), import('jspdf')]);
+    // Draw an un-scaled copy of the sheet, so the PDF looks the same on a phone and a computer.
+    const holder = document.createElement('div');
+    holder.style.cssText = `position:fixed;left:-10000px;top:0;width:${SHEET_W}px;background:#fff`;
+    const clone = sheetEl.cloneNode(true) as HTMLElement;
+    clone.style.margin = '0';
+    holder.appendChild(clone);
+    document.body.appendChild(holder);
+    try {
+      await Promise.all([...clone.querySelectorAll('img')].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = () => r(0); }))));
+      const canvas = await html2canvas(clone, { scale: 2, backgroundColor: '#ffffff', useCORS: true, width: SHEET_W, windowWidth: SHEET_W });
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+      const w = 210;
+      const h = (canvas.height * w) / canvas.width;
+      const img = canvas.toDataURL('image/jpeg', 0.92);
+      for (let y = 0, page = 0; y < h - 0.5; y += 297, page++) {
+        if (page) pdf.addPage();
+        pdf.addImage(img, 'JPEG', 0, -y, w, h);
+      }
+      return pdf.output('blob');
+    } finally {
+      holder.remove();
+    }
+  }
+
+  function save(blob: Blob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+
+  async function download() {
+    busy = 'download';
+    note = '';
+    try {
+      save(await makePdf());
+    } catch (err) {
+      console.error(err);
+      note = 'The PDF could not be made. Please try “Print / Save as PDF”.';
+    }
+    busy = '';
+  }
+
+  async function send() {
+    busy = 'send';
+    note = '';
+    waHref = '';
+    try {
+      const blob = await makePdf();
+      const file = new File([blob], fileName, { type: 'application/pdf' });
+      const text = `Invoice ${i.invoice_no} for ₹${inr(Number(i.total))} from Mehfeez Jewels`;
+      // Phone: the share sheet lets you pick WhatsApp with the PDF already attached.
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], text });
+          busy = '';
+          return;
+        } catch (err) {
+          if ((err as Error).name === 'AbortError') {
+            busy = '';
+            return;
+          }
+        }
+      }
+      // Computer: download the PDF and open WhatsApp (attach the downloaded PDF there).
+      save(blob);
+      let phone = waDigits(i.buyer_phone ?? '');
+      if (phone.length === 10) phone = '91' + phone;
+      waHref = waLink(phone, text);
+      const w = window.open(waHref, '_blank', 'noopener');
+      note = w ? 'PDF downloaded. Attach it in the WhatsApp chat that opened.' : 'PDF downloaded. Tap the green button to open WhatsApp, then attach the PDF.';
+    } catch (err) {
+      console.error(err);
+      note = 'The PDF could not be made. Please try “Print / Save as PDF”.';
+    }
+    busy = '';
+  }
+
+  let confirming = $state(false);
+</script>
+
+<Seo title={`${i.invoice_no} — Invoice`} noindex />
+
+<div class="bar no-print">
+  <a href="/admin/invoices">← All invoices</a>
+  <div class="btns">
+    <button class="btn" type="button" disabled={!!busy} onclick={send}>{busy === 'send' ? 'Preparing…' : 'Send on WhatsApp'}</button>
+    <button class="btn btn--outline" type="button" disabled={!!busy} onclick={download}>{busy === 'download' ? 'Preparing…' : 'Download PDF'}</button>
+    <button class="btn btn--outline" type="button" onclick={() => window.print()}>Print</button>
+    {#if i.status === 'issued'}
+      {#if !confirming}
+        <button class="btn btn--outline" type="button" onclick={() => (confirming = true)}>Cancel invoice</button>
+      {:else}
+        <form method="POST" action="?/cancel" use:enhance={() => async ({ update }) => { await update(); confirming = false; }}>
+          <button class="btn btn--danger" type="submit">Yes, cancel this invoice</button>
+          <button class="btn btn--outline" type="button" onclick={() => (confirming = false)}>No</button>
+        </form>
+      {/if}
+    {/if}
+  </div>
+</div>
+{#if form?.message}<div class="alert alert--error no-print">{form.message}</div>{/if}
+{#if note}
+  <div class="alert alert--success no-print">{note} {#if waHref}<a class="wa" href={waHref} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>{/if}</div>
+{/if}
+{#if !bill?.bank_account_no && !bill?.upi_id}
+  <p class="tip no-print">Bank details and signature are not added yet: <a href="/admin/invoices/settings">add them in Bill details</a>.</p>
+{/if}
+
+<div class="fit" bind:clientWidth={boxW} style:height={`${sheetH * scale}px`}>
+  <div class="scaler" style:transform={`scale(${scale})`}>
+    <article class="sheet" bind:this={sheetEl} bind:clientHeight={sheetH} class:is-cancelled={i.status === 'cancelled'}>
+      {#if i.status === 'cancelled'}<div class="stamp">CANCELLED</div>{/if}
+      <p class="title">Tax Invoice</p>
+
+      <div class="box">
+        <div class="co">
+          <img src={data.logo} alt="Mehfeez Jewels" crossorigin="anonymous" />
+          <div class="co-text">
+            <h1>{i.seller_name}</h1>
+            <p>{i.seller_address}</p>
+            <p>{#if i.seller_phone}Phone no.: {i.seller_phone} &nbsp;{/if}</p>
+            <p>GSTIN: {i.seller_gstin}, State: {i.seller_state_code}-{stateName(i.seller_state_code)}</p>
+          </div>
+        </div>
+
+        <div class="two">
+          <div class="cell">
+            <div class="bar-h">Bill To</div>
+            <div class="pad">
+              <p class="nm">{i.buyer_name}</p>
+              {#if i.buyer_address}<p>{i.buyer_address}</p>{/if}
+              {#if i.buyer_phone}<p>Contact No.: {i.buyer_phone}</p>{/if}
+              {#if i.buyer_gstin}<p>GSTIN Number: {i.buyer_gstin}</p>{/if}
+              <p>State: {i.buyer_state_code}-{i.buyer_state}</p>
+            </div>
+          </div>
+          <div class="cell">
+            <div class="bar-h r">Invoice Details</div>
+            <div class="pad r">
+              <p>Invoice No.: {i.invoice_no}</p>
+              <p>Date: {date}</p>
+              <p>Place of Supply: {i.buyer_state_code}-{i.buyer_state}</p>
+            </div>
+          </div>
+        </div>
+
+        <table class="lines">
+          <thead>
+            <tr>
+              <th class="c">#</th><th>Item Name</th><th>HSN/ SAC</th><th class="r">Quantity</th><th>Unit</th><th class="r">Price/ Unit</th><th class="r">Taxable Amount</th>
+              {#if intra}<th class="r">CGST</th><th class="r">SGST</th>{:else}<th class="r">IGST</th>{/if}
+              <th class="r">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each data.items as it, n (it.id)}
+              {@const half = Number(it.gst_rate) / 2}
+              <tr>
+                <td class="c">{n + 1}</td>
+                <td>{it.description}</td>
+                <td>{it.hsn ?? ''}</td>
+                <td class="r">{Number(it.qty)}</td>
+                <td>{it.unit}</td>
+                <td class="r">₹{inr(Number(it.rate))}</td>
+                <td class="r">₹{inr(Number(it.amount))}</td>
+                {#if intra}
+                  <td class="r">₹{inr(Number(it.cgst))}<small>({half}%)</small></td>
+                  <td class="r">₹{inr(Number(it.sgst))}<small>({half}%)</small></td>
+                {:else}
+                  <td class="r">₹{inr(Number(it.igst))}<small>({Number(it.gst_rate)}%)</small></td>
+                {/if}
+                <td class="r">₹{inr(Number(it.amount) + Number(it.cgst) + Number(it.sgst) + Number(it.igst))}</td>
+              </tr>
+            {/each}
+            <tr class="tot">
+              <td></td><td>Total</td><td></td><td class="r">{totalQty}</td><td></td><td></td>
+              <td class="r">₹{inr(Number(i.subtotal))}</td>
+              {#if intra}<td class="r">₹{inr(Number(i.cgst))}</td><td class="r">₹{inr(Number(i.sgst))}</td>{:else}<td class="r">₹{inr(Number(i.igst))}</td>{/if}
+              <td class="r">₹{inr(Number(i.subtotal) + Number(i.cgst) + Number(i.sgst) + Number(i.igst))}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="two tax">
+          <div class="cell">
+            <table class="mini">
+              <thead><tr><th>Tax type</th><th class="r">Taxable amount</th><th class="r">Rate</th><th class="r">Tax amount</th></tr></thead>
+              <tbody>
+                {#each summary as s}
+                  <tr><td>{intra ? 'CGST + SGST' : 'IGST'}</td><td class="r">₹{inr(s.taxable)}</td><td class="r">{s.rate}%</td><td class="r">₹{inr(s.cgst + s.sgst + s.igst)}</td></tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+          <div class="cell amounts">
+            <div class="bar-h">Amounts</div>
+            <dl>
+              <div><dt>Sub Total</dt><dd>₹{inr(Number(i.subtotal) + Number(i.cgst) + Number(i.sgst) + Number(i.igst))}</dd></div>
+              {#if Number(i.round_off)}<div><dt>Round off</dt><dd>{Number(i.round_off) > 0 ? '+' : '−'}₹{inr(Math.abs(Number(i.round_off)))}</dd></div>{/if}
+              <div class="grand"><dt>Total</dt><dd>₹{inr(Number(i.total))}</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="words">
+          <div class="bar-h">Invoice Amount In Words</div>
+          <p class="pad">{amountInWords(Number(i.total))}</p>
+        </div>
+
+        {#if i.notes}<p class="pad notes"><strong>Notes:</strong> {i.notes}</p>{/if}
+
+        <div class="foot" class:no-bank={!hasBank}>
+          {#if hasBank}
+            <div class="cell">
+              <div class="bar-h">Bank Details</div>
+              <div class="bank pad">
+                {#if qrSrc}<img class="qr" src={qrSrc} alt="UPI QR" crossorigin="anonymous" />{/if}
+                <div>
+                  {#if bill?.bank_name}<p>Name: {bill.bank_name}{bill.bank_branch ? `, ${bill.bank_branch}` : ''}</p>{/if}
+                  {#if bill?.bank_account_no}<p>Account No.: {bill.bank_account_no}</p>{/if}
+                  {#if bill?.bank_ifsc}<p>IFSC code: {bill.bank_ifsc}</p>{/if}
+                  {#if bill?.bank_account_holder}<p>Account Holder's Name: {bill.bank_account_holder}</p>{/if}
+                  {#if bill?.upi_id}<p>UPI ID: {bill.upi_id}</p>{/if}
+                </div>
+              </div>
+            </div>
+          {/if}
+          <div class="cell">
+            <div class="bar-h">Terms and conditions</div>
+            <p class="pad">{bill?.terms ?? 'Thank you for doing business with us.'}</p>
+            <p class="pad small">Goods once sold will not be taken back. Subject to Mumbai jurisdiction.</p>
+          </div>
+          <div class="cell sign">
+            <p>For: {i.seller_name}</p>
+            {#if bill?.signature_url}<img class="sig" src={bill.signature_url} alt="Signature" crossorigin="anonymous" />{:else}<div class="sig-gap"></div>{/if}
+            <strong>Authorized Signatory</strong>
+          </div>
+        </div>
+      </div>
+      <p class="gen">This is a computer-generated invoice.</p>
+    </article>
+  </div>
+</div>
+
+<style>
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .btns, .btns form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .tip { color: var(--text-muted, #756666); font-size: 0.9rem; margin: 6px 0 14px; }
+  .wa { display: inline-block; margin-left: 8px; font-weight: 700; color: #128c7e; }
+
+  .fit { width: 100%; max-width: 794px; overflow: hidden; margin-top: 10px; }
+  .scaler { width: 794px; transform-origin: top left; }
+
+  /* The bill: a fixed A4-width sheet, boxed like a standard tax invoice */
+  .sheet { position: relative; width: 794px; box-sizing: border-box; background: #fff; color: #302323; padding: 20px 24px 14px; font-size: 11.5px; line-height: 1.4; border: 1px solid #e8dccf; }
+  .sheet p { margin: 0; }
+  .title { text-align: center; font-weight: 700; font-size: 14px; margin-bottom: 6px !important; }
+  .box { border: 1px solid #302323; }
+  .stamp { position: absolute; inset: 42% 0 auto; text-align: center; font-size: 76px; font-weight: 700; letter-spacing: 0.2em; color: rgba(139, 25, 56, 0.16); transform: rotate(-18deg); pointer-events: none; z-index: 2; }
+  .is-cancelled .lines, .is-cancelled .tax { opacity: 0.6; }
+
+  .co { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-bottom: 1px solid #302323; }
+  .co img { height: 62px; width: auto; max-width: 150px; object-fit: contain; }
+  .co-text { flex: 1; text-align: center; }
+  .co-text h1 { margin: 0 0 2px; font-size: 19px; color: #650d26; }
+  .co-text p { font-size: 10.5px; }
+
+  .bar-h { background: #650d26; color: #fff; font-weight: 700; padding: 4px 8px; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar-h.r { text-align: right; }
+  .pad { padding: 6px 8px; }
+  .pad.r { text-align: right; }
+  .nm { font-weight: 700; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; }
+  .two > .cell + .cell { border-left: 1px solid #302323; }
+  .two + .lines, .lines + .two { border-top: 1px solid #302323; }
+  .two:first-of-type { border-bottom: 0; }
+
+  table { width: 100%; border-collapse: collapse; }
+  .lines { border-top: 1px solid #302323; }
+  .lines th { background: #650d26; color: #fff; text-align: left; font-size: 10px; padding: 5px 6px; border-left: 1px solid #fff3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lines td { padding: 6px; border-left: 1px solid #302323; border-top: 1px solid #d8cdc2; vertical-align: top; }
+  .lines td:first-child, .lines th:first-child { border-left: 0; }
+  .lines small { display: block; font-size: 9px; color: #756666; }
+  .lines .tot td { font-weight: 700; border-top: 1px solid #302323; background: #f8f1e9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .c { text-align: center; width: 24px; }
+  .r { text-align: right; white-space: nowrap; }
+
+  .tax { border-top: 1px solid #302323; }
+  .mini th { background: #f8f1e9; text-align: left; font-size: 10px; padding: 5px 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .mini td { padding: 5px 6px; border-top: 1px solid #d8cdc2; font-size: 10.5px; }
+  dl { margin: 0; padding: 4px 8px; display: grid; gap: 3px; }
+  dl div { display: flex; justify-content: space-between; }
+  dt, dd { margin: 0; }
+  dl .grand { font-weight: 700; font-size: 13px; border-top: 1px solid #302323; padding-top: 4px; margin-top: 2px; }
+
+  .words { border-top: 1px solid #302323; }
+  .notes { border-top: 1px solid #302323; }
+  .foot { display: grid; grid-template-columns: 1.35fr 1fr 1fr; border-top: 1px solid #302323; }
+  .foot.no-bank { grid-template-columns: 1.4fr 1fr; }
+  .foot > .cell + .cell { border-left: 1px solid #302323; }
+  .bank { display: flex; gap: 10px; align-items: flex-start; font-size: 10.5px; }
+  .qr { width: 82px; height: 82px; flex: none; }
+  .small { font-size: 9.5px; color: #756666; }
+  .sign { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px; text-align: center; }
+  .sig { max-height: 54px; max-width: 150px; object-fit: contain; }
+  .sig-gap { height: 54px; }
+  .gen { text-align: center; font-size: 9.5px; color: #756666; margin-top: 6px !important; }
+
+  @media print {
+    @page { size: A4; margin: 0; }
+    :global(body *) { visibility: hidden; }
+    .fit, .fit :global(*) { visibility: visible; }
+    .fit { position: absolute; inset: 0 auto auto 0; height: auto !important; max-width: none; overflow: visible; margin: 0; }
+    .scaler { transform: none !important; }
+    .sheet { border: 0; }
+    .no-print { display: none !important; }
+  }
+</style>

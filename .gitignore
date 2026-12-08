@@ -10,3 +10,6 @@ node_modules
 *.log
 /supabase/.temp
 /supabase/.branches
+
+# customer bills (private)
+bills/

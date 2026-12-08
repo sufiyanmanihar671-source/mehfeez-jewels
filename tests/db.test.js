@@ -280,3 +280,86 @@ test('hero slides: public sees active only, only admins can write', async () => 
     /check constraint/
   );
 });
+
+test('GST invoices: admin-only, gap-free numbers, CGST+SGST in-state / IGST out of state, never edited or deleted', async () => {
+  await as('authenticated', ADMIN, `update public.site_settings set gstin = '27KTWPM0334Q1ZM', address = 'Malad West, Mumbai' where id = 1`);
+  const items = [
+    { description: 'Bridal Set', hsn: '7117', qty: 60, rate: 300, gst_rate: 3 },
+    { description: 'Necklace', hsn: '7117', qty: 180, rate: 120, gst_rate: 3 }
+  ];
+  const make = (state, name) =>
+    as('authenticated', ADMIN, `select public.admin_create_invoice($1::jsonb) id`, [
+      JSON.stringify({ invoice_date: '2026-12-08', buyer_name: name, buyer_gstin: '09CBXPS9524H1ZN', buyer_state_code: state, buyer_state: 'x', items })
+    ]);
+
+  // other state (Uttar Pradesh 09): IGST 3% -> 39,600 + 1,188 = 40,788
+  const a = await make('09', 'Adbhut Sales');
+  const ia = (await as('authenticated', ADMIN, `select * from public.invoices where id = $1`, [a.rows[0].id])).rows[0];
+  assert.equal(ia.invoice_no, 'MJ/26-27/0001');
+  assert.equal(ia.supply_type, 'inter');
+  assert.equal(Number(ia.subtotal), 39600);
+  assert.equal(Number(ia.igst), 1188);
+  assert.equal(Number(ia.cgst) + Number(ia.sgst), 0);
+  assert.equal(Number(ia.total), 40788);
+
+  // same state (Maharashtra 27): tax split in half, next number, total identical
+  const b = await make('27', 'Local Shop');
+  const ib = (await as('authenticated', ADMIN, `select * from public.invoices where id = $1`, [b.rows[0].id])).rows[0];
+  assert.equal(ib.invoice_no, 'MJ/26-27/0002');
+  assert.equal(ib.supply_type, 'intra');
+  assert.equal(Number(ib.cgst), 594);
+  assert.equal(Number(ib.sgst), 594);
+  assert.equal(Number(ib.igst), 0);
+  assert.equal(Number(ib.total), 40788);
+
+  // a new financial year starts again at 0001 (April)
+  const c = await as('authenticated', ADMIN, `select public.admin_create_invoice($1::jsonb) id`, [
+    JSON.stringify({ invoice_date: '2027-04-02', buyer_name: 'Next Year', buyer_state_code: '27', buyer_state: 'Maharashtra', items: [items[0]] })
+  ]);
+  const ic = (await as('authenticated', ADMIN, `select invoice_no from public.invoices where id = $1`, [c.rows[0].id])).rows[0];
+  assert.equal(ic.invoice_no, 'MJ/27-28/0001');
+
+  // a failed invoice uses no number (rolled back)
+  await assert.rejects(as('authenticated', ADMIN, `select public.admin_create_invoice($1::jsonb)`, [JSON.stringify({ buyer_name: 'Bad', buyer_state_code: '27', buyer_state: 'Maharashtra', items: [] })]), /at least one item/);
+  const d = await make('27', 'After failure');
+  const idd = (await as('authenticated', ADMIN, `select invoice_no from public.invoices where id = $1`, [d.rows[0].id])).rows[0];
+  assert.equal(idd.invoice_no, 'MJ/26-27/0003');
+
+  // only admins: customers and visitors see nothing and cannot create
+  for (const [role, uid] of [['anon', null], ['authenticated', APPROVED]]) {
+    assert.equal((await as(role, uid, `select id from public.invoices`)).rows.length, 0);
+    assert.equal((await as(role, uid, `select id from public.invoice_items`)).rows.length, 0);
+  }
+  await assert.rejects(as('authenticated', APPROVED, `select public.admin_create_invoice('{}'::jsonb)`), /Admins only/);
+  await assert.rejects(as('anon', null, `select public.admin_create_invoice('{}'::jsonb)`), /permission denied/);
+  await assert.rejects(as('authenticated', APPROVED, `select public.admin_cancel_invoice($1)`, [ia.id]), /Admins only/);
+
+  // nobody edits or deletes an invoice directly, not even an admin
+  const upd = await as('authenticated', ADMIN, `update public.invoices set total = 1 where id = $1 returning id`, [ia.id]);
+  assert.equal(upd.rows.length, 0);
+  const del = await as('authenticated', ADMIN, `delete from public.invoices where id = $1 returning id`, [ia.id]);
+  assert.equal(del.rows.length, 0);
+  const updi = await as('authenticated', ADMIN, `update public.invoice_items set rate = 1 returning id`);
+  assert.equal(updi.rows.length, 0);
+
+  // cancelling keeps the invoice and its number
+  await as('authenticated', ADMIN, `select public.admin_cancel_invoice($1)`, [ia.id]);
+  const cx = (await as('authenticated', ADMIN, `select status, invoice_no from public.invoices where id = $1`, [ia.id])).rows[0];
+  assert.deepEqual(cx, { status: 'cancelled', invoice_no: 'MJ/26-27/0001' });
+
+  // the number counters are not readable by anyone directly
+  assert.equal((await as('authenticated', ADMIN, `select * from public.invoice_counters`)).rows.length, 0);
+});
+
+test('invoice bill details (bank, UPI, signature): admin-only, formats checked', async () => {
+  const upd = (set, uid = ADMIN) => as('authenticated', uid, `update public.invoice_settings set ${set} where id = 1 returning id`);
+  assert.equal((await upd(`bank_account_no = '101905002126', bank_ifsc = 'ICIC0001019', upi_id = 'mehfeez@icici'`)).rows.length, 1);
+  await assert.rejects(upd(`bank_ifsc = 'bad'`), /check constraint/);
+  await assert.rejects(upd(`bank_account_no = '12ab'`), /check constraint/);
+  await assert.rejects(upd(`upi_id = 'nope'`), /check constraint/);
+  await assert.rejects(upd(`signature_url = 'javascript:alert(1)'`), /check constraint/);
+  for (const [role, uid] of [['anon', null], ['authenticated', APPROVED]]) {
+    assert.equal((await as(role, uid, `select * from public.invoice_settings`)).rows.length, 0, 'bank details are not public');
+  }
+  assert.equal((await upd(`bank_name = 'x'`, APPROVED)).rows.length, 0, 'customers cannot change them');
+});

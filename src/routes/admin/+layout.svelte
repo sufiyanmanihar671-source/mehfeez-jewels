@@ -4,12 +4,13 @@
 
   let { data, children } = $props();
 
-  type Item = { href: string; label: string; short: string; icon: 'home' | 'user' | 'designs' | 'mail' | 'grid' | 'image' | 'settings'; exact?: boolean; count?: number };
+  type Item = { href: string; label: string; short: string; icon: 'home' | 'user' | 'designs' | 'mail' | 'grid' | 'image' | 'settings' | 'tag'; exact?: boolean; count?: number };
   const nav = $derived<Item[]>([
     { href: '/admin', label: 'Dashboard', short: 'Home', icon: 'home', exact: true },
     { href: '/admin/customers', label: 'Customers', short: 'Customers', icon: 'user', count: data.pendingCount },
     { href: '/admin/products', label: 'Products & Prices', short: 'Products', icon: 'designs' },
     { href: '/admin/enquiries', label: 'Enquiries', short: 'Enquiries', icon: 'mail', count: data.newEnquiries },
+    { href: '/admin/invoices', label: 'GST Invoices', short: 'Invoices', icon: 'tag' },
     { href: '/admin/categories', label: 'Categories', short: 'Categories', icon: 'grid' },
     { href: '/admin/hero', label: 'Homepage Slides', short: 'Slides', icon: 'image' },
     { href: '/admin/settings', label: 'Settings', short: 'Settings', icon: 'settings' }

@@ -282,5 +282,26 @@ await check('enquiry cart: page works, product page offers it, no prices on the 
   assert.match(p.body, /Add to Enquiry Cart/);
 });
 
+await check('GST invoices: admin sees the bill with GST split and bank details; everyone else is kept out', async () => {
+  const id = '33333333-3333-4333-8333-333333333333';
+  const r = await get(`/admin/invoices/${id}`, 'admin-token');
+  assert.equal(r.status, 200);
+  assert.match(r.body, /MJ\/26-27\/0001/);
+  assert.match(r.body, /IGST/);
+  assert.match(r.body, /Authorized Signatory/);
+  const list = await get('/admin/invoices', 'admin-token');
+  assert.equal(list.status, 200);
+  assert.match(list.body, /ADBHUT SALES/);
+  assert.equal((await get('/admin/invoices/new', 'admin-token')).status, 200);
+  assert.equal((await get('/admin/invoices/settings', 'admin-token')).status, 200);
+  for (const path of [`/admin/invoices/${id}`, '/admin/invoices', '/admin/invoices/new', '/admin/invoices/settings']) {
+    for (const token of [undefined, 'approved-token', 'pending-token']) {
+      const x = await get(path, token);
+      assert.notEqual(x.status, 200, `${path} must not open for ${token ?? 'guests'}`);
+      assert.ok(!x.body.includes('ADBHUT') && !x.body.includes('101905002126') && !x.body.includes('09CBXPS9524H1ZN'), `${path} leaked invoice data to ${token ?? 'guests'}`);
+    }
+  }
+});
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll end-to-end checks passed');
 process.exit(failures ? 1 : 0);

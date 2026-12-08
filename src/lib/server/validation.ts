@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { STATES } from '$lib/gst';
 
 const trimmed = (min: number, max: number, label: string) =>
   z
@@ -277,3 +278,45 @@ export function safeValues(obj: Record<string, unknown>): Record<string, unknown
   const { password: _p, confirm_password: _c, ...rest } = obj;
   return rest;
 }
+
+// ---------- GST invoices (Admin > Invoices) ----------
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+export const invoiceSchema = z
+  .object({
+    invoice_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the invoice date'),
+    buyer_name: trimmed(2, 160, 'Customer name'),
+    buyer_gstin: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .optional()
+      .transform((v) => (v ? v : ''))
+      .refine((v) => v === '' || GSTIN_PATTERN.test(v), 'GST number must be 15 characters, like 09ABCDE1234F1Z5'),
+    buyer_state_code: z.string().refine((v) => STATES.some(([c]) => c === v), 'Choose the customer’s state'),
+    buyer_address: z.string().trim().max(400, 'Address is too long').optional().transform((v) => v ?? ''),
+    buyer_phone: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => v ?? '')
+      .refine((v) => v === '' || phonePattern.test(v), 'Enter a valid phone number'),
+    notes: z.string().trim().max(1000, 'Notes are too long').optional().transform((v) => v ?? '')
+  })
+  .refine((d) => d.buyer_gstin === '' || d.buyer_gstin.slice(0, 2) === d.buyer_state_code, {
+    path: ['buyer_gstin'],
+    message: 'The first 2 digits of the GST number do not match the chosen state'
+  });
+
+export const invoiceItemSchema = z.object({
+  description: trimmed(1, 200, 'Item name'),
+  hsn: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => v ?? '')
+    .refine((v) => v === '' || /^[0-9]{4,8}$/.test(v), 'HSN code must be 4 to 8 digits'),
+  qty: z.coerce.number({ error: 'Enter the quantity' }).positive('Quantity must be more than 0').max(1_000_000, 'Quantity is too large'),
+  rate: z.coerce.number({ error: 'Enter the rate' }).min(0, 'Rate cannot be negative').max(100_000_000, 'Rate is too large'),
+  gst_rate: z.coerce.number({ error: 'Choose the GST %' }).min(0).max(28, 'GST % cannot be more than 28')
+});

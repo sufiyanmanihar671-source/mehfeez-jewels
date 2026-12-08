@@ -38,8 +38,22 @@ const users = {
 const profile = (u) => u.incomplete
   ? { id: u.id, email: u.email, full_name: 'Google Buyer', company_name: '', whatsapp: '', country: '', city: '', address: '', business_type: '', gst_number: null, website: null, additional_info: null, status: u.status, role: u.role, created_at: '2026-11-01T00:00:00Z' }
   : ({ id: u.id, email: u.email, full_name: 'Test Buyer', company_name: 'Test Traders', whatsapp: '+971501234567', country: 'United Arab Emirates', city: 'Dubai', address: 'Deira, Dubai', business_type: 'Wholesaler', gst_number: null, website: null, additional_info: null, status: u.status, role: u.role, created_at: '2026-11-01T00:00:00Z' });
-const settings = { id: 1, whatsapp_number: '919321245814', whatsapp_message: 'Hello Mehfeez Jewels, I am interested in your wholesale jewellery collections.', video_call_number: '919321245814', video_call_message: 'Hello Mehfeez Jewels, I would like to schedule a video call to discuss your jewellery collections, wholesale pricing and bulk order requirements.', video_call_enabled: true, contact_phone: '+91 93212 45814', contact_email: null, address: 'Room No. 4, Malad West, Chincholi Bunder Road, Opposite Vivanta Hospital, Mumbai – 400064, Maharashtra, India.', business_hours: null, instagram_url: null, facebook_url: null, logo_url: null, hero_title: 'Artificial Jewellery, Crafted for Wholesale', hero_subtitle: 'Manufacturer and wholesale supplier for retailers and distributors worldwide.', hero_image_url: null };
+const settings = { id: 1, gstin: '27KTWPM0334Q1ZM', whatsapp_number: '919321245814', whatsapp_message: 'Hello Mehfeez Jewels, I am interested in your wholesale jewellery collections.', video_call_number: '919321245814', video_call_message: 'Hello Mehfeez Jewels, I would like to schedule a video call to discuss your jewellery collections, wholesale pricing and bulk order requirements.', video_call_enabled: true, contact_phone: '+91 93212 45814', contact_email: null, address: 'Room No. 4, Malad West, Chincholi Bunder Road, Opposite Vivanta Hospital, Mumbai – 400064, Maharashtra, India.', business_hours: null, instagram_url: null, facebook_url: null, logo_url: null, hero_title: 'Artificial Jewellery, Crafted for Wholesale', hero_subtitle: 'Manufacturer and wholesale supplier for retailers and distributors worldwide.', hero_image_url: null };
 export const enquiries = [];
+
+// GST invoice (admin-only, like the RLS policies)
+const INVOICE_ID = '33333333-3333-4333-8333-333333333333';
+const invoice = {
+  id: INVOICE_ID, invoice_no: 'MJ/26-27/0001', fy: '26-27', invoice_date: '2026-12-08', status: 'issued',
+  seller_name: 'Mehfeez Jewels', seller_gstin: '27KTWPM0334Q1ZM', seller_address: 'Room No. 4, Moriya Niwas, Malad West, Mumbai - 400064', seller_phone: '+91 93212 45814', seller_state_code: '27',
+  buyer_name: 'ADBHUT SALES (KANPUR)', buyer_address: '33/117, Biharilal Purna Complex, Shop No 53, Topi Bazar, Kanpur', buyer_gstin: '09CBXPS9524H1ZN', buyer_phone: '6306529698', buyer_state_code: '09', buyer_state: 'Uttar Pradesh',
+  supply_type: 'inter', subtotal: 39600, cgst: 0, sgst: 0, igst: 1188, round_off: 0, total: 40788, notes: null, created_at: '2026-12-08T10:00:00Z'
+};
+const invoiceItems = [
+  { id: 'i1', invoice_id: INVOICE_ID, line_no: 1, description: 'Bridal Set', hsn: '7117', unit: 'pcs', qty: 60, rate: 300, gst_rate: 3, amount: 18000, cgst: 0, sgst: 0, igst: 540 },
+  { id: 'i2', invoice_id: INVOICE_ID, line_no: 2, description: 'Necklace', hsn: '7117', unit: 'pcs', qty: 180, rate: 120, gst_rate: 3, amount: 21600, cgst: 0, sgst: 0, igst: 648 }
+];
+const invoiceSettings = { id: 1, bank_name: 'Icici Bank Limited', bank_branch: 'Mumbai', bank_account_no: '101905002126', bank_ifsc: 'ICIC0001019', bank_account_holder: 'Mehfeez Jewels', upi_id: 'mehfeez@icici', signature_url: null, upi_qr_url: null, terms: 'Thank you for doing business with us.' };
 
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
@@ -72,6 +86,9 @@ createServer(async (req, res) => {
     if (!user) return send(res, 401, { code: '42501', message: 'permission denied for table product_prices' });
     rows = user.status === 'approved' ? prices : [];
   } else if (table === 'profiles') rows = user ? [profile(user)] : [];
+  else if (table === 'invoices') rows = user?.role === 'admin' ? [invoice] : [];
+  else if (table === 'invoice_items') rows = user?.role === 'admin' ? invoiceItems : [];
+  else if (table === 'invoice_settings') rows = user?.role === 'admin' ? [invoiceSettings] : [];
   else if (table === 'enquiries' || table === 'stock_movements' || table === 'product_variants') rows = [];
   else if (table === 'rpc/submit_enquiry') {
     enquiries.push(JSON.parse(body));

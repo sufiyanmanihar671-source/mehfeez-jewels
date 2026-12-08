@@ -22,6 +22,7 @@
   let address = $state(String(v.buyer_address ?? ''));
   let phone = $state(String(v.buyer_phone ?? ''));
   let busy = $state(false);
+  let filled = $state(false);
 
   const intra = $derived(stateCode !== '' && stateCode === data.sellerState);
   const calc = $derived(
@@ -35,6 +36,18 @@
     gstin = gstin.toUpperCase().replace(/\s/g, '');
     const s = stateFromGstin(gstin);
     if (gstin.length >= 2 && s) stateCode = s; // state is the first two digits of the GST number
+    // A customer billed before: fill everything else from the earlier bill.
+    filled = false;
+    if (gstin.length === 15) {
+      const b = data.buyers.find((x) => x.buyer_gstin === gstin);
+      if (b) {
+        name = b.buyer_name;
+        stateCode = b.buyer_state_code;
+        address = b.buyer_address ?? '';
+        phone = b.buyer_phone ?? '';
+        filled = true;
+      }
+    }
   }
   function pickBuyer() {
     const b = data.buyers.find((x) => x.buyer_name.toLowerCase() === name.trim().toLowerCase());
@@ -82,7 +95,8 @@
       <div class="field">
         <label for="g">Customer GST number <span class="opt">(if they have one)</span></label>
         <input id="g" name="buyer_gstin" bind:value={gstin} oninput={onGstin} maxlength="15" autocapitalize="characters" autocomplete="off" aria-invalid={!!e.buyer_gstin} />
-        {#if e.buyer_gstin}<span class="field-error">{e.buyer_gstin}</span>{/if}
+        {#if e.buyer_gstin}<span class="field-error">{e.buyer_gstin}</span>
+        {:else if filled}<span class="hint">Customer found from an earlier bill: details filled in.</span>{/if}
       </div>
       <div class="field">
         <label for="s">State</label>

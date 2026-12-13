@@ -174,7 +174,7 @@
           <div class="co-text">
             <h1>{i.seller_name}</h1>
             <p>{i.seller_address}</p>
-            <p>{#if i.seller_phone}Phone no.: {i.seller_phone} &nbsp;{/if}</p>
+            {#if i.seller_phone}<p>Phone no.: {i.seller_phone}</p>{/if}
             <p>GSTIN: {i.seller_gstin}, State: {i.seller_state_code}-{stateName(i.seller_state_code)}</p>
           </div>
         </div>
@@ -203,9 +203,9 @@
         <table class="lines">
           <thead>
             <tr>
-              <th class="c">#</th><th>Item Name</th><th>HSN/ SAC</th><th class="r">Quantity</th><th>Unit</th><th class="r">Price/ Unit</th><th class="r">Taxable Amount</th>
-              {#if intra}<th class="r">CGST</th><th class="r">SGST</th>{:else}<th class="r">IGST</th>{/if}
-              <th class="r">Amount</th>
+              <th class="c w-n">#</th><th>Item Name</th><th class="w-hsn">HSN</th><th class="r w-q">Quantity</th><th class="w-u">Unit</th><th class="r w-p">Price/ Unit</th><th class="r w-a">Taxable Amount</th>
+              {#if intra}<th class="r w-t">CGST</th><th class="r w-t">SGST</th>{:else}<th class="r w-t">IGST</th>{/if}
+              <th class="r w-a">Amount</th>
             </tr>
           </thead>
           <tbody>
@@ -243,7 +243,12 @@
               <thead><tr><th>Tax type</th><th class="r">Taxable amount</th><th class="r">Rate</th><th class="r">Tax amount</th></tr></thead>
               <tbody>
                 {#each summary as s}
-                  <tr><td>{intra ? 'CGST + SGST' : 'IGST'}</td><td class="r">₹{inr(s.taxable)}</td><td class="r">{s.rate}%</td><td class="r">₹{inr(s.cgst + s.sgst + s.igst)}</td></tr>
+                  {#if intra}
+                    <tr><td>CGST</td><td class="r">₹{inr(s.taxable)}</td><td class="r">{s.rate / 2}%</td><td class="r">₹{inr(s.cgst)}</td></tr>
+                    <tr><td>SGST</td><td class="r">₹{inr(s.taxable)}</td><td class="r">{s.rate / 2}%</td><td class="r">₹{inr(s.sgst)}</td></tr>
+                  {:else}
+                    <tr><td>IGST</td><td class="r">₹{inr(s.taxable)}</td><td class="r">{s.rate}%</td><td class="r">₹{inr(s.igst)}</td></tr>
+                  {/if}
                 {/each}
               </tbody>
             </table>
@@ -251,7 +256,13 @@
           <div class="cell amounts">
             <div class="bar-h">Amounts</div>
             <dl>
-              <div><dt>Sub Total</dt><dd>₹{inr(Number(i.subtotal) + Number(i.cgst) + Number(i.sgst) + Number(i.igst))}</dd></div>
+              <div><dt>Taxable Amount</dt><dd>₹{inr(Number(i.subtotal))}</dd></div>
+              {#if intra}
+                <div><dt>CGST</dt><dd>₹{inr(Number(i.cgst))}</dd></div>
+                <div><dt>SGST</dt><dd>₹{inr(Number(i.sgst))}</dd></div>
+              {:else}
+                <div><dt>IGST</dt><dd>₹{inr(Number(i.igst))}</dd></div>
+              {/if}
               {#if Number(i.round_off)}<div><dt>Round off</dt><dd>{Number(i.round_off) > 0 ? '+' : '−'}₹{inr(Math.abs(Number(i.round_off)))}</dd></div>{/if}
               <div class="grand"><dt>Total</dt><dd>₹{inr(Number(i.total))}</dd></div>
             </dl>
@@ -273,14 +284,22 @@
                 {#if qrSrc}
                   <figure class="pay">
                     <img class="qr" src={qrSrc} alt="UPI QR" crossorigin="anonymous" />
-                    <figcaption><b class="upi">UPI</b><span class="scan">SCAN TO PAY</span></figcaption>
+                    <figcaption>
+                      <svg class="upi" viewBox="0 0 52 20" role="img" aria-label="UPI">
+                        <text x="0" y="16" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="900" font-style="italic" fill="#686868" letter-spacing="-0.6">UPI</text>
+                        <polygon points="34,2.5 42,10 34,17.5" fill="#ED7D31" />
+                        <polygon points="39,2.5 47,10 39,17.5" fill="#0B8C3E" />
+                      </svg>
+                      <span class="scan">SCAN TO PAY</span>
+                    </figcaption>
                   </figure>
                 {/if}
                 <div>
                   {#if bill?.bank_name}<p>Name: {bill.bank_name}{bill.bank_branch ? `, ${bill.bank_branch}` : ''}</p>{/if}
                   {#if bill?.bank_account_no}<p>Account No.: {bill.bank_account_no}</p>{/if}
                   {#if bill?.bank_ifsc}<p>IFSC code: {bill.bank_ifsc}</p>{/if}
-                  {#if bill?.bank_account_holder}<p>Account Holder's Name: {bill.bank_account_holder}</p>{/if}                </div>
+                  {#if bill?.bank_account_holder}<p>Account Holder's Name: {bill.bank_account_holder}</p>{/if}
+                </div>
               </div>
             </div>
           {/if}
@@ -310,64 +329,79 @@
   .fit { width: 100%; max-width: 794px; overflow: hidden; margin-top: 10px; }
   .scaler { width: 794px; transform-origin: top left; }
 
-  /* The bill: a fixed A4-width sheet, boxed like a standard tax invoice */
-  .sheet { position: relative; width: 794px; box-sizing: border-box; background: #fff; color: #302323; padding: 20px 24px 14px; font-size: 11.5px; line-height: 1.4; border: 1px solid #e8dccf; }
+  /* The bill: a fixed A4-width sheet (794px = A4 at 96dpi), boxed like a standard tax invoice.
+     One spacing scale: cells 8px/10px, bars 5px/10px, table cells 7px/8px. */
+  .sheet { position: relative; width: 794px; box-sizing: border-box; background: #fff; color: #302323; padding: 24px 28px 18px; font-size: 11px; line-height: 1.45; border: 1px solid #e8dccf; }
   .sheet p { margin: 0; }
-  .title { text-align: center; font-weight: 700; font-size: 14px; margin-bottom: 6px !important; }
+  .title { text-align: center; font-weight: 700; font-size: 15px; letter-spacing: 0.02em; margin-bottom: 8px !important; }
   .box { border: 1px solid #302323; }
   .stamp { position: absolute; inset: 42% 0 auto; text-align: center; font-size: 76px; font-weight: 700; letter-spacing: 0.2em; color: rgba(139, 25, 56, 0.16); transform: rotate(-18deg); pointer-events: none; z-index: 2; }
   .is-cancelled .lines, .is-cancelled .tax { opacity: 0.6; }
 
-  .co { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-bottom: 1px solid #302323; }
-  .co img { height: 62px; width: auto; max-width: 150px; object-fit: contain; }
-  .co-text { flex: 1; text-align: center; }
-  .co-text h1 { margin: 0 0 2px; font-size: 19px; color: #650d26; }
-  .co-text p { font-size: 10.5px; }
+  .co { display: grid; grid-template-columns: 150px 1fr 150px; align-items: center; padding: 12px 14px; border-bottom: 1px solid #302323; }
+  .co img { height: 66px; width: auto; max-width: 150px; object-fit: contain; }
+  .co-text { text-align: center; display: grid; gap: 1px; }
+  .co-text h1 { margin: 0 0 3px; font-size: 21px; line-height: 1.15; color: #650d26; }
+  .co-text p { font-size: 10.5px; color: #4a3c3c; }
 
-  .bar-h { background: #650d26; color: #fff; font-weight: 700; padding: 4px 8px; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar-h { background: #650d26; color: #fff; font-weight: 700; padding: 5px 10px; font-size: 11px; line-height: 1.3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .bar-h.r { text-align: right; }
-  .pad { padding: 6px 8px; }
+  .pad { padding: 8px 10px; }
   .pad.r { text-align: right; }
-  .nm { font-weight: 700; }
+  .pad p + p { margin-top: 2px; }
+  .nm { font-weight: 700; font-size: 12px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; }
   .two > .cell + .cell { border-left: 1px solid #302323; }
-  .two + .lines, .lines + .two { border-top: 1px solid #302323; }
-  .two:first-of-type { border-bottom: 0; }
 
-  table { width: 100%; border-collapse: collapse; }
-  .lines { border-top: 1px solid #302323; }
-  .lines th { background: #650d26; color: #fff; text-align: left; font-size: 10px; padding: 5px 6px; border-left: 1px solid #fff3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .lines td { padding: 6px; border-left: 1px solid #302323; border-top: 1px solid #d8cdc2; vertical-align: top; }
+  /* website table styles must not leak into the bill */
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { letter-spacing: 0; text-transform: none; border-bottom: 0; line-height: 1.35; }
+  .lines { border-top: 1px solid #302323; table-layout: fixed; }
+  .lines th { background: #650d26; color: #fff; text-align: left; font-size: 10.5px; font-weight: 700; padding: 6px 8px; white-space: normal; border-left: 1px solid rgba(255, 255, 255, 0.25); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lines th.r { text-align: right; }
+  .lines th.c { text-align: center; }
+  .lines td { padding: 7px 8px; border-left: 1px solid #302323; border-top: 1px solid #ddd2c6; vertical-align: top; }
   .lines td:first-child, .lines th:first-child { border-left: 0; }
-  .lines small { display: block; font-size: 9px; color: #756666; }
+  .lines small { display: block; font-size: 9px; color: #756666; margin-top: 1px; }
   .lines .tot td { font-weight: 700; border-top: 1px solid #302323; background: #f8f1e9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .c { text-align: center; width: 24px; }
+  .w-n { width: 26px; }
+  .w-hsn { width: 62px; }
+  .w-q { width: 62px; }
+  .w-u { width: 40px; }
+  .w-p { width: 78px; }
+  .w-a { width: 92px; }
+  .w-t { width: 80px; }
+  .c { text-align: center; }
   .r { text-align: right; white-space: nowrap; }
 
   .tax { border-top: 1px solid #302323; }
-  .mini th { background: #f8f1e9; text-align: left; font-size: 10px; padding: 5px 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .mini td { padding: 5px 6px; border-top: 1px solid #d8cdc2; font-size: 10.5px; }
-  dl { margin: 0; padding: 4px 8px; display: grid; gap: 3px; }
-  dl div { display: flex; justify-content: space-between; }
+  .mini th { background: #f8f1e9; color: #302323; text-align: left; font-size: 10px; font-weight: 700; padding: 6px 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .mini th.r { text-align: right; }
+  .mini td { padding: 6px 10px; border-top: 1px solid #ddd2c6; font-size: 10.5px; }
+  dl { margin: 0; padding: 8px 10px; display: grid; gap: 4px; }
+  dl div { display: flex; justify-content: space-between; gap: 12px; }
   dt, dd { margin: 0; }
-  dl .grand { font-weight: 700; font-size: 13px; border-top: 1px solid #302323; padding-top: 4px; margin-top: 2px; }
+  dl .grand { font-weight: 700; font-size: 13.5px; border-top: 1px solid #302323; padding-top: 6px; margin-top: 2px; }
 
   .words { border-top: 1px solid #302323; }
+  .words .pad { font-weight: 600; }
   .notes { border-top: 1px solid #302323; }
-  .foot { display: grid; grid-template-columns: 1.35fr 1fr 1fr; border-top: 1px solid #302323; }
+  .foot { display: grid; grid-template-columns: 1.45fr 1fr 1fr; border-top: 1px solid #302323; }
   .foot.no-bank { grid-template-columns: 1.4fr 1fr; }
+  .foot > .cell { min-height: 150px; display: flex; flex-direction: column; }
   .foot > .cell + .cell { border-left: 1px solid #302323; }
-  .bank { display: flex; gap: 10px; align-items: flex-start; font-size: 10.5px; }
-  .pay { margin: 0; flex: none; display: grid; justify-items: center; gap: 4px; }
-  .qr { width: 120px; height: 120px; image-rendering: pixelated; }
-  .pay figcaption { display: flex; align-items: center; gap: 5px; }
-  .upi { font-size: 12px; font-style: italic; font-weight: 800; letter-spacing: 0.02em; color: #302323; }
-  .scan { background: #650d26; color: #fff; font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 3px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .small { font-size: 9.5px; color: #756666; }
-  .sign { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px; text-align: center; }
-  .sig { max-height: 54px; max-width: 150px; object-fit: contain; }
-  .sig-gap { height: 54px; }
-  .gen { text-align: center; font-size: 9.5px; color: #756666; margin-top: 6px !important; }
+  .bank { display: flex; gap: 12px; align-items: flex-start; font-size: 10.5px; }
+  .bank p + p { margin-top: 3px; }
+  .pay { margin: 0; flex: none; display: grid; justify-items: center; gap: 5px; }
+  .qr { width: 112px; height: 112px; image-rendering: pixelated; display: block; }
+  .pay figcaption { display: flex; align-items: center; gap: 6px; }
+  .upi { width: 40px; height: 15px; display: block; }
+  .scan { background: #650d26; color: #fff; font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; line-height: 1; padding: 4px 7px; border-radius: 4px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .small { font-size: 9.5px; color: #756666; margin-top: auto !important; }
+  .sign { align-items: center; justify-content: space-between; padding: 10px; text-align: center; }
+  .sig { max-height: 58px; max-width: 160px; object-fit: contain; }
+  .sig-gap { height: 58px; }
+  .gen { text-align: center; font-size: 9.5px; color: #756666; margin-top: 8px !important; }
 
   @media print {
     @page { size: A4; margin: 0; }

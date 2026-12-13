@@ -285,11 +285,7 @@
                   <figure class="pay">
                     <img class="qr" src={qrSrc} alt="UPI QR" crossorigin="anonymous" />
                     <figcaption>
-                      <svg class="upi" viewBox="0 0 52 20" role="img" aria-label="UPI">
-                        <text x="0" y="16" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="900" font-style="italic" fill="#686868" letter-spacing="-0.6">UPI</text>
-                        <polygon points="34,2.5 42,10 34,17.5" fill="#ED7D31" />
-                        <polygon points="39,2.5 47,10 39,17.5" fill="#0B8C3E" />
-                      </svg>
+                      <img class="upi" src="/brand/upi-logo.svg" alt="UPI" />
                       <span class="scan">SCAN TO PAY</span>
                     </figcaption>
                   </figure>
@@ -395,7 +391,7 @@
   .pay { margin: 0; flex: none; display: grid; justify-items: center; gap: 5px; }
   .qr { width: 112px; height: 112px; image-rendering: pixelated; display: block; }
   .pay figcaption { display: flex; align-items: center; gap: 6px; }
-  .upi { width: 40px; height: 15px; display: block; }
+  .upi { height: 16px; width: auto; display: block; }
   .scan { background: #650d26; color: #fff; font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; line-height: 1; padding: 4px 7px; border-radius: 4px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .small { font-size: 9.5px; color: #756666; margin-top: auto !important; }
   .sign { align-items: center; justify-content: space-between; padding: 10px; text-align: center; }

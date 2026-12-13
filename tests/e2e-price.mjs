@@ -298,7 +298,7 @@ await check('GST invoices: admin sees the bill with GST split and bank details; 
     for (const token of [undefined, 'approved-token', 'pending-token']) {
       const x = await get(path, token);
       assert.notEqual(x.status, 200, `${path} must not open for ${token ?? 'guests'}`);
-      assert.ok(!x.body.includes('ADBHUT') && !x.body.includes('101905002126') && !x.body.includes('09CBXPS9524H1ZN'), `${path} leaked invoice data to ${token ?? 'guests'}`);
+      assert.ok(!x.body.includes('ADBHUT') && !x.body.includes('1234567890') && !x.body.includes('09CBXPS9524H1ZN'), `${path} leaked invoice data to ${token ?? 'guests'}`);
     }
   }
 });

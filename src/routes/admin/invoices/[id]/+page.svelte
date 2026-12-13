@@ -270,7 +270,12 @@
             <div class="cell">
               <div class="bar-h">Bank Details</div>
               <div class="bank pad">
-                {#if qrSrc}<img class="qr" src={qrSrc} alt="UPI QR" crossorigin="anonymous" />{/if}
+                {#if qrSrc}
+                  <figure class="pay">
+                    <img class="qr" src={qrSrc} alt="UPI QR" crossorigin="anonymous" />
+                    <figcaption><b class="upi">UPI</b><span class="scan">SCAN TO PAY</span></figcaption>
+                  </figure>
+                {/if}
                 <div>
                   {#if bill?.bank_name}<p>Name: {bill.bank_name}{bill.bank_branch ? `, ${bill.bank_branch}` : ''}</p>{/if}
                   {#if bill?.bank_account_no}<p>Account No.: {bill.bank_account_no}</p>{/if}
@@ -353,7 +358,11 @@
   .foot.no-bank { grid-template-columns: 1.4fr 1fr; }
   .foot > .cell + .cell { border-left: 1px solid #302323; }
   .bank { display: flex; gap: 10px; align-items: flex-start; font-size: 10.5px; }
-  .qr { width: 120px; height: 120px; flex: none; image-rendering: pixelated; }
+  .pay { margin: 0; flex: none; display: grid; justify-items: center; gap: 4px; }
+  .qr { width: 120px; height: 120px; image-rendering: pixelated; }
+  .pay figcaption { display: flex; align-items: center; gap: 5px; }
+  .upi { font-size: 12px; font-style: italic; font-weight: 800; letter-spacing: 0.02em; color: #302323; }
+  .scan { background: #650d26; color: #fff; font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 3px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .small { font-size: 9.5px; color: #756666; }
   .sign { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px; text-align: center; }
   .sig { max-height: 54px; max-width: 150px; object-fit: contain; }

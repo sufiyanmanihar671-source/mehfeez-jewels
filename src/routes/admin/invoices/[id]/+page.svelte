@@ -275,9 +275,7 @@
                   {#if bill?.bank_name}<p>Name: {bill.bank_name}{bill.bank_branch ? `, ${bill.bank_branch}` : ''}</p>{/if}
                   {#if bill?.bank_account_no}<p>Account No.: {bill.bank_account_no}</p>{/if}
                   {#if bill?.bank_ifsc}<p>IFSC code: {bill.bank_ifsc}</p>{/if}
-                  {#if bill?.bank_account_holder}<p>Account Holder's Name: {bill.bank_account_holder}</p>{/if}
-                  {#if bill?.upi_id}<p>UPI ID: {bill.upi_id}</p>{/if}
-                </div>
+                  {#if bill?.bank_account_holder}<p>Account Holder's Name: {bill.bank_account_holder}</p>{/if}                </div>
               </div>
             </div>
           {/if}

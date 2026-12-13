@@ -38,7 +38,7 @@
   onMount(async () => {
     if (bill?.upi_qr_url || !bill?.upi_id) return;
     const QRCode = (await import('qrcode')).default;
-    qr = await QRCode.toDataURL(`upi://pay?pa=${bill.upi_id}&pn=${encodeURIComponent('Mehfeez Jewels')}&cu=INR`, { margin: 1, width: 240 });
+    qr = await QRCode.toDataURL(`upi://pay?pa=${bill.upi_id}&pn=${encodeURIComponent('Mehfeez Jewels')}&cu=INR`, { margin: 2, width: 720, errorCorrectionLevel: 'M' });
   });
   const qrSrc = $derived(bill?.upi_qr_url || qr);
 
@@ -59,11 +59,11 @@
     document.body.appendChild(holder);
     try {
       await Promise.all([...clone.querySelectorAll('img')].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = () => r(0); }))));
-      const canvas = await html2canvas(clone, { scale: 2, backgroundColor: '#ffffff', useCORS: true, width: SHEET_W, windowWidth: SHEET_W });
+      const canvas = await html2canvas(clone, { scale: 3, backgroundColor: '#ffffff', useCORS: true, width: SHEET_W, windowWidth: SHEET_W });
       const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
       const w = 210;
       const h = (canvas.height * w) / canvas.width;
-      const img = canvas.toDataURL('image/jpeg', 0.92);
+      const img = canvas.toDataURL('image/jpeg', 0.95);
       for (let y = 0, page = 0; y < h - 0.5; y += 297, page++) {
         if (page) pdf.addPage();
         pdf.addImage(img, 'JPEG', 0, -y, w, h);
@@ -355,7 +355,7 @@
   .foot.no-bank { grid-template-columns: 1.4fr 1fr; }
   .foot > .cell + .cell { border-left: 1px solid #302323; }
   .bank { display: flex; gap: 10px; align-items: flex-start; font-size: 10.5px; }
-  .qr { width: 82px; height: 82px; flex: none; }
+  .qr { width: 120px; height: 120px; flex: none; image-rendering: pixelated; }
   .small { font-size: 9.5px; color: #756666; }
   .sign { display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px; text-align: center; }
   .sig { max-height: 54px; max-width: 150px; object-fit: contain; }

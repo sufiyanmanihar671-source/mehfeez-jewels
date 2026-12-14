@@ -59,6 +59,8 @@
     '@type': 'Organization',
     name: 'Mehfeez Jewels',
     url: 'https://mehfeezjewels.com',
+    logo: 'https://mehfeezjewels.com/brand/mehfeez-jewels-burgundy.png',
+    image: 'https://mehfeezjewels.com/brand/icon-512.png',
     description: 'Artificial jewellery manufacturer and wholesale supplier',
     telephone: s.contact_phone,
     address: { '@type': 'PostalAddress', streetAddress: s.address, addressLocality: 'Mumbai', postalCode: '400064', addressRegion: 'Maharashtra', addressCountry: 'IN' }

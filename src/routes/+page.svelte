@@ -56,6 +56,10 @@
 
   const orgLd = $derived({
     '@context': 'https://schema.org',
+    '@graph': [
+      // Site name Google shows above the result (instead of the bare domain).
+      { '@type': 'WebSite', name: 'Mehfeez Jewels', alternateName: 'Mehfeez', url: 'https://mehfeezjewels.com/' },
+      {
     '@type': 'Organization',
     name: 'Mehfeez Jewels',
     url: 'https://mehfeezjewels.com',
@@ -64,6 +68,8 @@
     description: 'Artificial jewellery manufacturer and wholesale supplier',
     telephone: s.contact_phone,
     address: { '@type': 'PostalAddress', streetAddress: s.address, addressLocality: 'Mumbai', postalCode: '400064', addressRegion: 'Maharashtra', addressCountry: 'IN' }
+      }
+    ]
   });
 </script>
 

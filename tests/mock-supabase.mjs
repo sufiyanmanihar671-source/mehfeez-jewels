@@ -44,7 +44,7 @@ export const enquiries = [];
 // GST invoice (admin-only, like the RLS policies)
 const INVOICE_ID = '33333333-3333-4333-8333-333333333333';
 const invoice = {
-  id: INVOICE_ID, invoice_no: 'MJ/26-27/0001', fy: '26-27', invoice_date: '2026-12-08', status: 'issued',
+  id: INVOICE_ID, invoice_no: '1', fy: '26-27', invoice_date: '2026-12-08', status: 'issued',
   seller_name: 'Mehfeez Jewels', seller_gstin: '27KTWPM0334Q1ZM', seller_address: 'Room No. 4, Moriya Niwas, Malad West, Mumbai - 400064', seller_phone: '+91 93212 45814', seller_state_code: '27',
   buyer_name: 'ADBHUT SALES (KANPUR)', buyer_address: '33/117, Biharilal Purna Complex, Shop No 53, Topi Bazar, Kanpur', buyer_gstin: '09CBXPS9524H1ZN', buyer_phone: '6306529698', buyer_state_code: '09', buyer_state: 'Uttar Pradesh',
   supply_type: 'inter', subtotal: 39600, cgst: 0, sgst: 0, igst: 1188, round_off: 0, total: 40788, notes: null, created_at: '2026-12-08T10:00:00Z'
@@ -86,7 +86,7 @@ createServer(async (req, res) => {
     if (!user) return send(res, 401, { code: '42501', message: 'permission denied for table product_prices' });
     rows = user.status === 'approved' ? prices : [];
   } else if (table === 'profiles') rows = user ? [profile(user)] : [];
-  else if (table === 'invoices') rows = user?.role === 'admin' ? [invoice] : [];
+  else if (table === 'invoices') rows = (user?.role === 'admin' ? [invoice] : []).filter((r) => !q.invoice_no || r.invoice_no === q.invoice_no.replace('eq.', ''));
   else if (table === 'invoice_items') rows = user?.role === 'admin' ? invoiceItems : [];
   else if (table === 'product_costs') rows = user?.role === 'admin' ? [{ variant_id: 'v1111111-1111-4111-8111-111111111111', cost_price: 2000 }] : [];
   else if (table === 'invoice_settings') rows = user?.role === 'admin' ? [invoiceSettings] : [];

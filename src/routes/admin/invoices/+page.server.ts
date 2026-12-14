@@ -11,7 +11,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   let query = supabase
     .from('invoices')
     .select('id, invoice_no, invoice_date, buyer_name, buyer_state, buyer_gstin, supply_type, subtotal, cgst, sgst, igst, total, status', { count: 'exact' });
-  if (q) query = query.or(`buyer_name.ilike.%${q}%,invoice_no.ilike.%${q}%,buyer_gstin.ilike.%${q}%`);
+  // A plain number finds that exact bill (so "1" does not also list 10, 11, 21 ...); text searches name / number / GSTIN.
+  if (/^\d+$/.test(q)) query = query.eq('invoice_no', String(Number(q)));
+  else if (q) query = query.or(`buyer_name.ilike.%${q}%,invoice_no.ilike.%${q}%,buyer_gstin.ilike.%${q}%`);
   const { data, count } = await query
     .order('invoice_date', { ascending: false })
     .order('created_at', { ascending: false })

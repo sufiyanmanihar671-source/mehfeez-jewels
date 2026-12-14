@@ -17,6 +17,23 @@
     return all.length ? Math.min(...all) : null;
   };
   const low = (p: Row) => colours(p).some((c) => c.stock_status === 'out_of_stock' || c.stock_quantity === 0 || (c.stock_quantity != null && c.stock_quantity <= (data.settings?.low_stock_threshold ?? 10)));
+  const money = (v: number | null | undefined, cur = 'INR') =>
+    v == null ? '—' : cur === 'INR' ? `₹${Number(v).toLocaleString('en-IN')}` : `${cur} ${Number(v).toLocaleString('en-IN')}`;
+  /** One stock word + tone for the pill. */
+  const stockOf = (p: Row): { label: string; tone: 'ok' | 'low' | 'out' | 'mto' } => {
+    if (colours(p).length) {
+      const t = total(p);
+      if (t === 0) return { label: 'Out of stock', tone: 'out' };
+      return low(p) ? { label: `${t} pcs · some low`, tone: 'low' } : { label: `${t} pcs`, tone: 'ok' };
+    }
+    const st = p.stock_status as StockStatus;
+    const q = p.stock_quantity as number | null;
+    const tone = st === 'out_of_stock' ? 'out' : st === 'low_stock' ? 'low' : st === 'made_to_order' ? 'mto' : 'ok';
+    return { label: q != null && st !== 'out_of_stock' ? `${q} pcs · ${STOCK_LABELS[st]}` : STOCK_LABELS[st], tone };
+  };
+  let editing = $state<string | null>(null);
+  const filtered = $derived(Boolean(data.q || data.category || data.status || data.sort === 'oldest'));
+
   function pageHref(n: number) {
     const u = new URL(page.url);
     u.searchParams.set('page', String(n));
@@ -26,15 +43,19 @@
 
 <Seo title="Products — Admin" noindex />
 
-<div class="toolbar">
-  <h1>Products &amp; wholesale prices</h1>
-  <a class="btn btn--sm" href="/admin/products/new">Add product</a>
-</div>
+<header class="head">
+  <div>
+    <h1>Products</h1>
+    <p class="sub">{data.total} design{data.total === 1 ? '' : 's'} · wholesale prices, stock and colours</p>
+  </div>
+  <a class="btn" href="/admin/products/new">+ Add product</a>
+</header>
+
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
 {#if form?.quickSaved}<div class="alert alert--success">Saved.</div>{/if}
 
-<form class="filters" method="GET" style="margin-bottom: 10px">
-  <input type="search" name="q" placeholder="Search name or SKU" value={data.q} aria-label="Search products" />
+<form class="filters" method="GET">
+  <input class="q" type="search" name="q" placeholder="Search by name or SKU" value={data.q} aria-label="Search products" />
   <select name="category" aria-label="Category">
     <option value="">All categories</option>
     <option value="none" selected={data.category === 'none'}>Uncategorised</option>
@@ -49,91 +70,169 @@
     <option value="newest">Newest first</option>
     <option value="oldest" selected={data.sort === 'oldest'}>Oldest first</option>
   </select>
-  <button class="btn btn--sm" type="submit">Filter</button>
+  <button class="btn btn--sm" type="submit">Apply</button>
+  {#if filtered}<a class="clear" href="/admin/products">Clear</a>{/if}
 </form>
-<p class="muted small">{data.total} product{data.total === 1 ? '' : 's'} · Designs with colours show totals — tap <b>Manage</b> to edit each colour. Single designs can be edited here. Tap the name to edit photos and details.</p>
 
-<div class="table-wrap">
-  <table class="rt">
-    <thead>
-      <tr><th>Product</th><th>Category</th><th>Wholesale price</th><th>Stock</th><th>Status</th><th>Colours</th><th></th></tr>
-    </thead>
-    <tbody>
-      {#each data.products as p (p.id)}
-        {@const bp = base(p as Row)}
-        {@const fid = `q-${p.id}`}
-        <tr>
-          <td class="prod">
-            <a class="prod-link" href={`/admin/products/${p.id}`}>
-              {#if thumb(p as Row)}<img class="th" src={thumb(p as Row)} alt="" loading="lazy" width="48" height="60" />{:else}<span class="th ph"></span>{/if}
-              <span><strong>{p.name}</strong><br /><span class="muted">{p.sku}</span></span>
-            </a>
-          </td>
-          <td class="hide-sm">{(p.category as unknown as { name: string } | null)?.name ?? '—'}</td>
-          {#if colours(p as Row).length}
-            <td data-label="Starting price">{start(p as Row) != null ? `From ${bp?.currency ?? 'INR'} ${start(p as Row)}` : '—'}</td>
-            <td data-label="Total stock">{total(p as Row)} pcs{#if low(p as Row)} <span class="badge badge--dark">Low / out</span>{/if}</td>
-          {:else}
-          <td class="price" data-label="Wholesale price">
-            <input form={fid} name="price" type="number" step="0.01" min="0" value={bp?.price ?? ''} aria-label="Wholesale price" placeholder="—" />
-            <input form={fid} name="currency" type="text" maxlength="3" value={bp?.currency ?? 'INR'} aria-label="Currency" class="cur" />
-          </td>
-          <td class="stock" data-label="Stock">
-            <select form={fid} name="stock_status" aria-label="Stock status">
+<ul class="list">
+  {#each data.products as p (p.id)}
+    {@const r = p as Row}
+    {@const bp = base(r)}
+    {@const cols = colours(r)}
+    {@const st = stockOf(r)}
+    {@const fid = `q-${p.id}`}
+    <li class="card" class:open={editing === p.id}>
+      <a class="pic" href={`/admin/products/${p.id}`} tabindex="-1" aria-hidden="true">
+        {#if thumb(r)}<img src={thumb(r)} alt="" loading="lazy" width="72" height="90" />{:else}<span class="ph">No photo</span>{/if}
+      </a>
+
+      <div class="info">
+        <a class="name" href={`/admin/products/${p.id}`}>{p.name}</a>
+        <p class="meta">
+          <span class="sku">{p.sku}</span>
+          <span class="dot">·</span>
+          <span>{(p.category as unknown as { name: string } | null)?.name ?? 'Uncategorised'}</span>
+        </p>
+        <p class="tags">
+          {#if p.is_published}<span class="tag tag--live">Live</span>{:else}<span class="tag tag--draft">Draft</span>{/if}
+          {#if p.is_featured}<span class="tag">Featured</span>{/if}
+          <span class="tag tag--plain">{cols.length ? `${cols.length} colour${cols.length === 1 ? '' : 's'}` : 'No colours'}</span>
+        </p>
+      </div>
+
+      <div class="fig">
+        <span class="lbl">{cols.length > 1 ? 'From' : 'Wholesale'}</span>
+        <strong class="price">{cols.length ? money(start(r), bp?.currency ?? 'INR') : money(bp?.price, bp?.currency ?? 'INR')}</strong>
+      </div>
+
+      <div class="fig">
+        <span class="lbl">Stock</span>
+        <span class={`pill pill--${st.tone}`}><i></i>{st.label}</span>
+      </div>
+
+      <div class="acts">
+        {#if !cols.length}
+          <button class="btn btn--sm btn--outline" type="button" aria-expanded={editing === p.id} onclick={() => (editing = editing === p.id ? null : p.id)}>
+            {editing === p.id ? 'Close' : 'Quick edit'}
+          </button>
+        {/if}
+        <a class="btn btn--sm" href={`/admin/products/${p.id}`}>{cols.length ? 'Manage' : 'Open'}</a>
+      </div>
+
+      {#if editing === p.id && !cols.length}
+        <form
+          id={fid}
+          class="quick"
+          method="POST"
+          action="?/quick"
+          use:enhance={() => async ({ update, result }) => {
+            await update({ reset: false });
+            if (result.type === 'success') editing = null;
+          }}
+        >
+          <input type="hidden" name="id" value={p.id} />
+          <input type="hidden" name="currency" value={bp?.currency ?? 'INR'} />
+          <label>Wholesale price (₹)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" value={bp?.price ?? ''} placeholder="Price" /></label>
+          <label>Stock status
+            <select name="stock_status">
               {#each Object.entries(STOCK_LABELS) as [k, label]}<option value={k} selected={p.stock_status === (k as StockStatus)}>{label}</option>{/each}
             </select>
-            <input form={fid} name="stock_quantity" type="number" min="0" value={p.stock_quantity ?? ''} aria-label="Stock quantity" placeholder="qty" class="num" />
-          </td>
-          {/if}
-          <td data-label="Status">
-            {#if p.is_published}<span class="badge badge--solid">Live</span>{:else}<span class="badge badge--muted">Draft</span>{/if}
-            {#if p.is_featured}<span class="badge">Featured</span>{/if}
-          </td>
-          <td data-label="Colours"><a href={`/admin/products/${p.id}`}>{colours(p as Row).length ? `${colours(p as Row).length} colour${colours(p as Row).length === 1 ? '' : 's'}` : 'Add colours'}</a></td>
-          <td class="save">
-            {#if !colours(p as Row).length}
-              <form id={fid} method="POST" action="?/quick" use:enhance={() => async ({ update }) => update({ reset: false })}>
-                <input type="hidden" name="id" value={p.id} />
-                <button class="btn btn--sm" type="submit">Save</button>
-              </form>
-            {:else}<a class="btn btn--sm btn--outline" href={`/admin/products/${p.id}`}>Manage</a>{/if}
-          </td>
-        </tr>
-      {:else}
-        <tr><td colspan="7" class="muted">No products yet. <a href="/admin/products/new">Add your first product</a>.</td></tr>
-      {/each}
-    </tbody>
-  </table>
-</div>
+          </label>
+          <label>Pieces<input name="stock_quantity" type="number" inputmode="numeric" min="0" value={p.stock_quantity ?? ''} placeholder="Qty" /></label>
+          <button class="btn btn--sm" type="submit">Save</button>
+        </form>
+      {/if}
+    </li>
+  {:else}
+    <li class="empty">
+      {#if filtered}No products match. <a href="/admin/products">Clear filters</a>{:else}No products yet. <a href="/admin/products/new">Add your first product</a>{/if}
+    </li>
+  {/each}
+</ul>
 
 {#if data.pages > 1}
   <nav class="pager">
-    {#if data.page > 1}<a href={pageHref(data.page - 1)}>← Previous</a>{/if}
+    {#if data.page > 1}<a class="btn btn--sm btn--outline" href={pageHref(data.page - 1)}>← Previous</a>{/if}
     <span>Page {data.page} of {data.pages}</span>
-    {#if data.page < data.pages}<a href={pageHref(data.page + 1)}>Next →</a>{/if}
+    {#if data.page < data.pages}<a class="btn btn--sm btn--outline" href={pageHref(data.page + 1)}>Next →</a>{/if}
   </nav>
 {/if}
 
 <style>
-  .small { font-size: 0.85rem; }
-  .prod-link { display: flex; align-items: center; gap: 10px; text-decoration: none !important; color: var(--charcoal); }
-  .prod-link strong { color: var(--burgundy); }
-  .th { width: 48px; height: 60px; object-fit: cover; border-radius: var(--radius); display: block; }
-  .ph { background: var(--ivory); border: 1px solid var(--charcoal-08); }
-  td input, td select { min-height: 38px; padding: 6px 8px; font-size: 0.9rem; }
-  .price { display: flex; gap: 4px; min-width: 170px; }
-  .price input:first-child { width: 110px; }
-  .cur { width: 60px; text-transform: uppercase; }
-  .num { width: 80px; }
-  .stock { min-width: 220px; }
-  .stock select { width: 140px; margin-bottom: 4px; }
-  .pager { display: flex; gap: 16px; justify-content: center; margin-top: 18px; }
-  @media (max-width: 759px) {
-    .price, .stock { display: flex !important; flex-wrap: wrap; gap: 6px; min-width: 0; }
-    .price::before, .stock::before { flex-basis: 100%; }
-    .price input:first-child { flex: 1; width: auto; }
-    .stock select { flex: 1; width: auto; margin: 0; }
-    .num { width: 90px; }
-    .save .btn { width: 100%; min-height: 42px; margin-top: 6px; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .head h1 { margin: 0; }
+  .sub { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 12px; background: var(--white); border: 1px solid var(--charcoal-08); border-radius: var(--radius-lg); margin-bottom: 16px; }
+  .filters input, .filters select { min-height: 42px; padding: 8px 12px; font-size: 0.92rem; }
+  .filters .q { flex: 1 1 240px; }
+  .filters select { flex: 0 1 180px; }
+  .clear { font-size: 0.88rem; }
+
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .card {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) 130px 170px auto;
+    align-items: center;
+    gap: 18px;
+    padding: 12px 18px 12px 12px;
+    background: var(--white);
+    border: 1px solid var(--charcoal-08);
+    border-radius: var(--radius-lg);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .card:hover, .card.open { border-color: var(--burgundy-15); box-shadow: var(--shadow); }
+  .pic img, .ph { width: 72px; height: 90px; object-fit: cover; border-radius: 4px; display: grid; place-items: center; }
+  .ph { background: var(--ivory); color: var(--muted); font-size: 0.7rem; text-align: center; }
+
+  .info { min-width: 0; display: grid; gap: 4px; }
+  .name { font-weight: 600; font-size: 1.02rem; color: var(--burgundy); text-decoration: none; line-height: 1.3; }
+  .name:hover { text-decoration: underline; }
+  .meta { margin: 0; font-size: 0.85rem; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
+  .sku { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+  .dot { opacity: 0.5; }
+  .tags { margin: 2px 0 0; display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: var(--burgundy-08); color: var(--burgundy); }
+  .tag--live { background: var(--burgundy); color: var(--white); }
+  .tag--draft { background: var(--charcoal-08); color: var(--muted); }
+  .tag--plain { background: transparent; border: 1px solid var(--charcoal-15); color: var(--muted); }
+
+  .fig { display: grid; gap: 4px; }
+  .lbl { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .price { font-size: 1.08rem; color: var(--charcoal); font-variant-numeric: tabular-nums; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 0.86rem; color: var(--charcoal); }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #2f7d4f; }
+  .pill--low i { background: #c27a12; }
+  .pill--out i { background: #8b1938; }
+  .pill--out { color: #8b1938; font-weight: 600; }
+  .pill--mto i { background: var(--muted); }
+
+  .acts { display: flex; gap: 8px; justify-content: flex-end; }
+  .acts .btn { white-space: nowrap; }
+
+  .quick { grid-column: 2 / -1; display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 14px; background: var(--ivory); border-radius: 4px; }
+  .quick label { display: grid; gap: 4px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .quick input, .quick select { min-height: 40px; padding: 6px 10px; font-size: 0.92rem; text-transform: none; letter-spacing: 0; }
+  .quick input[name='price'] { width: 150px; }
+  .quick input[name='stock_quantity'] { width: 100px; }
+
+  .empty { padding: 32px; text-align: center; color: var(--muted); background: var(--white); border: 1px dashed var(--charcoal-15); border-radius: var(--radius-lg); }
+  .pager { display: flex; gap: 16px; align-items: center; justify-content: center; margin-top: 22px; }
+
+  @media (max-width: 1100px) {
+    .card { grid-template-columns: 72px minmax(0, 1fr) 120px 150px; }
+    .acts { grid-column: 2 / -1; justify-content: flex-start; }
+  }
+  @media (max-width: 700px) {
+    .card { grid-template-columns: 64px minmax(0, 1fr); gap: 10px 14px; padding: 12px; }
+    .pic img, .ph { width: 64px; height: 80px; }
+    .fig { grid-column: 2; grid-template-columns: 70px 1fr; align-items: center; }
+    .acts { grid-column: 1 / -1; }
+    .acts .btn { flex: 1; text-align: center; }
+    .quick { grid-column: 1 / -1; }
+    .quick label, .quick input, .quick select { width: 100% !important; }
+    .quick label { flex: 1 1 100%; }
+    .quick .btn { width: 100%; }
+    .filters select { flex: 1 1 140px; }
   }
 </style>

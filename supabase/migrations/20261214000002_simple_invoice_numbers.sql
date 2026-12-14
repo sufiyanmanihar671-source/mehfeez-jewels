@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Simple invoice numbers (14 Dec 2026): the owner wants plain numbers that never reset.
---  * New invoices are numbered 2, 3, 4 ... in one gap-free series (no "MJ/26-27/" prefix,
---    no restart on 1 April). Bills already issued keep their old number (e.g. MJ/26-27/0001).
+--  * New invoices are numbered 1, 2, 3 ... in one gap-free series (no "MJ/26-27/" prefix,
+--    no restart on 1 April). The only earlier bill was a test and was deleted, so live numbering starts at 1.
 --  * The series continues after the invoices that already exist (invoices are never deleted,
 --    so their count is the last number used).
 --  * Only admin_create_invoice changes; everything else (totals, GST split, RLS) is unchanged.
@@ -68,7 +68,7 @@ begin
   v_buyer_state := p ->> 'buyer_state_code';
   v_supply := case when v_buyer_state = v_seller_state then 'intra' else 'inter' end;
 
-  -- one running number that never resets: 2, 3, 4 ... (row lock = no duplicates, rolled back with the invoice)
+  -- one running number that never resets: 1, 2, 3 ... (row lock = no duplicates, rolled back with the invoice)
   update public.invoice_counters set last_no = last_no + 1 where fy = 'all' returning last_no into v_n;
   if v_n is null then
     raise exception 'Invoice counter missing';

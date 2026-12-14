@@ -49,6 +49,30 @@
   let note = $state('');
   let waHref = $state('');
 
+  /** Draws an SVG <img> onto a canvas (the browser renders SVG correctly) and swaps in the PNG. */
+  async function svgToPng(im: HTMLImageElement) {
+    const src = new Image();
+    src.src = im.src;
+    await src.decode().catch(() => undefined);
+    // Use the size it is shown at on the bill (an SVG has no fixed pixel size), drawn 6x sharper.
+    const box = im.getBoundingClientRect();
+    const w = box.width || 58;
+    const h = box.height || 16;
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * 6);
+    c.height = Math.round(h * 6);
+    im.style.width = `${w}px`;
+    im.style.height = `${h}px`;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(src, 0, 0, c.width, c.height);
+    const png = c.toDataURL('image/png');
+    await new Promise((r) => {
+      im.onload = im.onerror = () => r(0);
+      im.src = png;
+    });
+  }
+
   async function makePdf(): Promise<Blob> {
     const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas-pro'), import('jspdf')]);
     // Draw an un-scaled copy of the sheet, so the PDF looks the same on a phone and a computer.
@@ -60,6 +84,8 @@
     document.body.appendChild(holder);
     try {
       await Promise.all([...clone.querySelectorAll('img')].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = () => r(0); }))));
+      // The PDF tool draws SVG pictures (the UPI logo) as a grey shape: turn them into PNG first.
+      await Promise.all([...clone.querySelectorAll<HTMLImageElement>('img[src$=".svg"]')].map((im) => svgToPng(im)));
       const canvas = await html2canvas(clone, { scale: 3, backgroundColor: '#ffffff', useCORS: true, width: SHEET_W, windowWidth: SHEET_W });
       const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
       const w = 210;
@@ -381,6 +407,15 @@
 <style>
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
   .btns, .btns form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  /* Phones: compact 2-column buttons, the WhatsApp one full width on top */
+  @media (max-width: 600px) {
+    .bar { flex-direction: column; align-items: stretch; }
+    .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btns > :first-child { grid-column: 1 / -1; }
+    .btns > .btn { padding-left: 8px; padding-right: 8px; min-height: 44px; }
+    .btns form { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; }
+    .btns .btn { min-width: 0; white-space: normal; line-height: 1.2; }
+  }
   .tip { color: var(--text-muted, #756666); font-size: 0.9rem; margin: 6px 0 14px; }
   .wa { display: inline-block; margin-left: 8px; font-weight: 700; color: #128c7e; }
 

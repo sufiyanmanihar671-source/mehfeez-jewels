@@ -53,7 +53,7 @@ const invoiceItems = [
   { id: 'i1', invoice_id: INVOICE_ID, line_no: 1, description: 'Bridal Set', hsn: '7117', unit: 'pcs', qty: 60, rate: 300, gst_rate: 3, amount: 18000, cgst: 0, sgst: 0, igst: 540 },
   { id: 'i2', invoice_id: INVOICE_ID, line_no: 2, description: 'Necklace', hsn: '7117', unit: 'pcs', qty: 180, rate: 120, gst_rate: 3, amount: 21600, cgst: 0, sgst: 0, igst: 648 }
 ];
-const invoiceSettings = { id: 1, bank_name: 'Bank of Baroda', bank_branch: 'Malad', bank_account_no: '1234567890', bank_ifsc: 'BARB0TEST01', bank_account_holder: 'Mehfeez Jewels (test)', upi_id: 'test@upi', signature_url: 'https://oowhlrwxftiqyomhedod.supabase.co/storage/v1/object/public/site-assets/signature/2b441350-72e1-4f34-9d8d-e3a235bbeec0.png', upi_qr_url: null, terms: 'Thank you for doing business with us.' };
+const invoiceSettings = { id: 1, bank_name: 'Bank of Baroda', bank_branch: 'Mumbai - Malad', bank_account_no: '1234567890', bank_ifsc: 'BARB0TEST01', bank_account_holder: 'Mehfeez Jewels (test)', upi_id: 'test@upi', signature_url: 'https://oowhlrwxftiqyomhedod.supabase.co/storage/v1/object/public/site-assets/signature/2b441350-72e1-4f34-9d8d-e3a235bbeec0.png', upi_qr_url: null, terms: 'Thank you for doing business with us.' };
 
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', ...headers });

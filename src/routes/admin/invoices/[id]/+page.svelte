@@ -4,13 +4,14 @@
   import Seo from '$lib/components/Seo.svelte';
   import { amountInWords, inr, stateName } from '$lib/gst';
   import { waDigits, waLink } from '$lib/whatsapp';
+  import { chooseFolder, folderSupported, readyFolder, savedFolder, writeFile } from '$lib/saveFolder';
   let { data, form } = $props();
 
   const i = $derived(data.invoice);
   const bill = $derived(data.bill);
   const intra = $derived(i.supply_type === 'intra');
   const date = $derived(new Date(i.invoice_date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }));
-  const fileName = $derived(`Invoice-${i.invoice_no.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf`);
+  const fileName = $derived(`Invoice-${i.invoice_no}-${i.buyer_name}`.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) + '.pdf');
   const totalQty = $derived(data.items.reduce((a, it) => a + Number(it.qty), 0));
   const hasBank = $derived(!!(bill && (bill.bank_account_no || bill.bank_name || bill.upi_id || bill.upi_qr_url)));
   const summary = $derived(
@@ -74,6 +75,33 @@
     }
   }
 
+  // ---- where PDFs go: a folder chosen once (e.g. D:\invoice) on a computer, else Downloads ----
+  let folder = $state('');
+  let canFolder = $state(false);
+  onMount(async () => {
+    canFolder = folderSupported();
+    folder = (await savedFolder())?.name ?? '';
+  });
+  async function changeFolder() {
+    const d = await chooseFolder();
+    if (d) folder = d.name;
+  }
+  type Dir = Awaited<ReturnType<typeof readyFolder>>;
+  /** Saves into the chosen folder, or downloads. Returns where it went (for the message). */
+  async function store(blob: Blob, dir: Dir): Promise<string> {
+    if (dir) {
+      try {
+        await writeFile(dir, fileName, blob);
+        folder = dir.name;
+        return `saved in your “${dir.name}” folder`;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    save(blob);
+    return 'downloaded';
+  }
+
   function save(blob: Blob) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -88,7 +116,9 @@
     busy = 'download';
     note = '';
     try {
-      save(await makePdf());
+      const dir = await readyFolder();
+      const where = await store(await makePdf(), dir);
+      note = `PDF ${where}: ${fileName}`;
     } catch (err) {
       console.error(err);
       note = 'The PDF could not be made. Please try “Print / Save as PDF”.';
@@ -110,16 +140,17 @@
     note = '';
     waHref = '';
     try {
+      const dir = custPhone ? await readyFolder() : null;
       const blob = await makePdf();
       const text = `Invoice ${i.invoice_no} for ₹${inr(Number(i.total))} from Mehfeez Jewels`;
       if (custPhone) {
         // Straight to the customer's own WhatsApp chat. WhatsApp links cannot carry a file,
         // so the PDF is downloaded first and attached in the chat (📎 → Document).
-        save(blob);
+        const where = await store(blob, dir);
         waHref = waLink(custPhone, text);
         const w = window.open(waHref, '_blank');
         if (w) w.opener = null;
-        note = `PDF downloaded. WhatsApp chat with ${custPhoneShown} opened: tap 📎 → Document and pick ${fileName}.`;
+        note = `PDF ${where}. WhatsApp chat with ${custPhoneShown} opened: tap 📎 → Document and pick ${fileName}.`;
         busy = '';
         return;
       }
@@ -169,6 +200,9 @@
     {/if}
   </div>
 </div>
+{#if canFolder}
+  <p class="tip no-print">PDFs are saved in: <strong>{folder || 'not chosen yet (you will be asked once)'}</strong> · <button type="button" class="link" onclick={changeFolder}>{folder ? 'Change folder' : 'Choose folder'}</button></p>
+{/if}
 {#if form?.message}<div class="alert alert--error no-print">{form.message}</div>{/if}
 {#if note}
   <div class="alert alert--success no-print">{note} {#if waHref}<a class="wa" href={waHref} target="_blank" rel="noopener noreferrer">Open chat again</a>{/if}</div>
@@ -423,4 +457,5 @@
     .sheet { border: 0; }
     .no-print { display: none !important; }
   }
+  .link { background: none; border: 0; padding: 0; color: var(--burgundy-deep, #650d26); text-decoration: underline; cursor: pointer; font: inherit; }
 </style>

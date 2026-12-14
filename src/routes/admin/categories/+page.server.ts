@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { dbFail, requireAdmin, uploadImage } from '$lib/server/admin';
 import { categorySchema, fieldErrors, formToObject } from '$lib/server/validation';
 import { slugify } from '$lib/format';
+import { categoryPhotoMap } from '$lib/server/catalog';
 import type { Category } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -11,7 +12,9 @@ export const load: PageServerLoad = async ({ locals }) => {
   const { data: counts } = await supabase.from('products').select('category_id');
   const productCounts: Record<string, number> = {};
   for (const r of counts ?? []) if (r.category_id) productCounts[r.category_id] = (productCounts[r.category_id] ?? 0) + 1;
-  return { all: (data as Category[]) ?? [], productCounts };
+  // A product photo stands in for categories that have no photo of their own (same as the website).
+  const fallback = await categoryPhotoMap(supabase, true);
+  return { all: (data as Category[]) ?? [], productCounts, fallback };
 };
 
 async function parse(request: Request) {
@@ -47,6 +50,28 @@ export const actions: Actions = {
     }
     if (error) return dbFail(error, raw);
     return { saved: true };
+  },
+  /** Quick photo upload straight from the list. */
+  photo: async ({ locals, request }) => {
+    const supabase = requireAdmin(locals);
+    const form = await request.formData();
+    const id = String(form.get('id') ?? '');
+    const file = form.get('image');
+    if (!id || !(file instanceof File) || file.size === 0) return fail(400, { message: 'Choose a photo first.' });
+    const up = await uploadImage(supabase, 'product-images', file, 'categories');
+    if ('error' in up) return fail(400, { message: up.error });
+    const { error } = await supabase.from('categories').update({ image_url: up.url }).eq('id', id);
+    if (error) return dbFail(error);
+    return { photo: true };
+  },
+  /** Show / hide on the website with one tap. */
+  toggle: async ({ locals, request }) => {
+    const supabase = requireAdmin(locals);
+    const form = await request.formData();
+    const id = String(form.get('id') ?? '');
+    const { error } = await supabase.from('categories').update({ is_active: form.get('show') === '1' }).eq('id', id);
+    if (error) return dbFail(error);
+    return { toggled: true };
   },
   delete: async ({ locals, request }) => {
     const supabase = requireAdmin(locals);

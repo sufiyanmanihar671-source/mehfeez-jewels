@@ -26,7 +26,6 @@
   let size = $state<string | null>(null);
   let touchX = 0;
 
-  const hexOk = (h: string | null | undefined) => !!h && /^#[0-9A-Fa-f]{6}$/.test(h);
   // Quantity wins when the admin tracks it; otherwise the status they set.
   const vStatus = (v: { stock_quantity?: number | null; stock_status: StockStatus }): StockStatus =>
     v.stock_quantity == null ? v.stock_status : v.stock_quantity === 0 ? 'out_of_stock' : v.stock_quantity <= threshold ? 'low_stock' : 'in_stock';
@@ -238,7 +237,6 @@
                   aria-label={v.name + (out ? ' (out of stock)' : '')}
                   onclick={() => pick(v)}
                 >
-                  <span class="dot" style:background={hexOk(v.colour_hex) ? v.colour_hex : undefined} class:plain={!hexOk(v.colour_hex)}></span>
                   <span class="sn">{v.name}</span>
                 </button>
               {/each}
@@ -576,15 +574,6 @@
     font-size: 0.85rem;
     cursor: pointer;
     transition: border-color 0.2s, box-shadow 0.2s;
-  }
-  .swatch .dot {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 1px solid rgba(0, 0, 0, 0.18);
-  }
-  .swatch .dot.plain {
-    background: repeating-linear-gradient(45deg, var(--ivory), var(--ivory) 4px, var(--white) 4px, var(--white) 8px);
   }
   .swatch.on {
     border-color: var(--burgundy);

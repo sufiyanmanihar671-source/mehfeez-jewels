@@ -47,7 +47,6 @@
   });
   const addRow = () => (rows = [...rows, { id: seq++, name: '', hex: '', price: '', cost: '', qty: '' }]);
   const removeRow = (id: number) => (rows = rows.filter((r) => r.id !== id));
-  const hexOk = (h: string) => /^#[0-9A-Fa-f]{6}$/.test(h);
 </script>
 
 <!-- 1 · Basics -->
@@ -84,7 +83,6 @@
     {#each rows as r, i (r.id)}
       <div class="colour">
         <div class="chead">
-          <span class="dot" style:background={hexOk(r.hex) ? r.hex : 'transparent'} class:none={!hexOk(r.hex)}></span>
           <b>{r.name || `Colour ${i + 1}`}</b>
           <button type="button" class="rm" onclick={() => removeRow(r.id)} aria-label="Remove this colour">Remove</button>
         </div>
@@ -94,18 +92,11 @@
             <input id={`cn-${r.id}`} name="col_name" bind:value={r.name} maxlength="60" placeholder="e.g. Ruby Red" />
           </div>
           <div class="field">
-            <label for={`ch-${r.id}`}>Colour code (optional)</label>
-            <div class="hx">
-              <input id={`ch-${r.id}`} name="col_hex" bind:value={r.hex} maxlength="7" placeholder="#9B111E" />
-              <input type="color" aria-label="Pick colour" value={hexOk(r.hex) ? r.hex : '#9B111E'} oninput={(e) => (r.hex = e.currentTarget.value.toUpperCase())} />
-            </div>
+            <label for={`cp-${r.id}`}>Selling price (₹)</label>
+            <input id={`cp-${r.id}`} name="col_price" bind:value={r.price} type="number" inputmode="decimal" step="0.01" min="0" placeholder="Price on website" />
           </div>
           <div class="field">
-            <label for={`cp-${r.id}`}>Wholesale price</label>
-            <input id={`cp-${r.id}`} name="col_price" bind:value={r.price} type="number" inputmode="decimal" step="0.01" min="0" placeholder="Empty = design price" />
-          </div>
-          <div class="field">
-            <label for={`cc-${r.id}`}>Cost price</label>
+            <label for={`cc-${r.id}`}>Cost price (₹)</label>
             <input id={`cc-${r.id}`} name="col_cost" bind:value={r.cost} type="number" inputmode="decimal" step="0.01" min="0" placeholder="Your cost" />
           </div>
           <div class="field">
@@ -133,28 +124,6 @@
     {/if}
   </section>
 {/if}
-
-<!-- 3 · Price -->
-<section class="sec">
-  <h3>Wholesale price</h3>
-  <div class="grid2">
-    <div class="field">
-      <label for="p-price">Price per piece / set</label>
-      <input id="p-price" name="price" type="number" inputmode="decimal" step="0.01" min="0" value={v.price ?? ''} placeholder="Empty = price on request" aria-invalid={!!errors.price} />
-      <span class="hint">Only approved buyers see prices. A colour can have its own price.</span>
-      {#if errors.price}<span class="field-error">{errors.price}</span>{/if}
-    </div>
-    <div class="field">
-      <label for="p-cur">Currency</label>
-      <input id="p-cur" name="currency" maxlength="3" value={v.currency ?? 'INR'} style="text-transform: uppercase" aria-invalid={!!errors.currency} />
-      {#if errors.currency}<span class="field-error">{errors.currency}</span>{/if}
-    </div>
-    <div class="field wide">
-      <label for="p-note">Price note (optional)</label>
-      <input id="p-note" name="price_note" value={v.price_note ?? ''} placeholder="e.g. per set, excluding GST and shipping" />
-    </div>
-  </div>
-</section>
 
 <!-- 4 · What buyers see -->
 <section class="sec">
@@ -287,15 +256,6 @@
     flex: 1;
     font-size: 1rem;
   }
-  .dot {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 1px solid var(--charcoal-15);
-  }
-  .dot.none {
-    background: repeating-linear-gradient(45deg, var(--white), var(--white) 4px, var(--ivory) 4px, var(--ivory) 8px) !important;
-  }
   .rm {
     border: 0;
     background: none;
@@ -303,16 +263,6 @@
     font: inherit;
     font-size: 0.82rem;
     text-decoration: underline;
-    cursor: pointer;
-  }
-  .hx {
-    display: flex;
-    gap: 8px;
-  }
-  .hx input[type='color'] {
-    width: 52px;
-    min-height: 48px;
-    padding: 3px;
     cursor: pointer;
   }
   .drop {

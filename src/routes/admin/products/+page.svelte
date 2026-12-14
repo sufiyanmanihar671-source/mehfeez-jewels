@@ -131,8 +131,8 @@
           }}
         >
           <input type="hidden" name="id" value={p.id} />
-          <input type="hidden" name="currency" value={bp?.currency ?? 'INR'} />
-          <label>Wholesale price (₹)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" value={bp?.price ?? ''} placeholder="Price" /></label>
+          <input type="hidden" name="currency" value="INR" />
+          <label>Selling price (₹)<input name="price" type="number" inputmode="decimal" step="0.01" min="0" value={bp?.price ?? ''} placeholder="Price" /></label>
           <label>Stock status
             <select name="stock_status">
               {#each Object.entries(STOCK_LABELS) as [k, label]}<option value={k} selected={p.stock_status === (k as StockStatus)}>{label}</option>{/each}

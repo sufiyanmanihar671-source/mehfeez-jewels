@@ -37,8 +37,10 @@ export async function saveProduct(supabase: SupabaseClient, form: FormData, id: 
   if (res.error) return dbFail(res.error, raw);
   productId = (res.data as { id: string }).id;
 
+  // The design-level price box was removed from the form (prices live on each colour);
+  // only touch the base price when a form still sends one.
   const p = priceParsed.data;
-  const err = await setPrice(supabase, productId!, null, p.price, p.currency, p.price_note);
+  const err = form.has('price') ? await setPrice(supabase, productId!, null, p.price, 'INR', p.price_note) : null;
   if (err) return fail(400, { values: raw, message: `Product saved, but the price could not be saved: ${err.message}` });
   return { id: productId! };
 }

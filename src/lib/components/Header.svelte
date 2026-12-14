@@ -4,6 +4,7 @@
   import Logo from './Logo.svelte';
   import Icon from './Icon.svelte';
   import { waLink } from '$lib/whatsapp';
+  import { categoryTree } from '$lib/categories';
   import type { Category, Profile, SiteSettings } from '$lib/types';
 
   let {
@@ -18,31 +19,9 @@
   let searching = $state(false);
   let searchInput = $state<HTMLInputElement>();
 
-  const bySlug = (slug: string) => categories.find((c) => c.slug === slug);
-  const link = (slug: string, label: string) => ({ href: `/categories/${slug}`, label, exists: !!bySlug(slug) });
+  // Menu = main categories (admin order) with their subcategories under each.
+  const tree = $derived(categoryTree(categories));
 
-  // Navigation as per the brief (only categories that exist are shown).
-  const productTypes = $derived(
-    [
-      link('earrings', 'Earrings'),
-      link('necklace-sets', 'Necklace Sets'),
-      link('choker-sets', 'Chokers'),
-      link('bangles', 'Bangles'),
-      link('bridal-jewellery', 'Bridal Jewellery'),
-      link('pendant-sets', 'Pendant Sets'),
-      link('complete-jewellery-sets', 'Complete Sets')
-    ].filter((l) => l.exists)
-  );
-  const styles = $derived(
-    [
-      link('american-diamond-jewellery', 'American Diamond'),
-      link('victorian-jewellery', 'Victorian Jewellery'),
-      link('south-indian-jewellery', 'South Indian Jewellery'),
-      link('heritage-jewellery', 'Heritage Jewellery'),
-      link('traditional-jewellery', 'Traditional'),
-      link('contemporary-jewellery', 'Contemporary')
-    ].filter((l) => l.exists)
-  );
   const wa = $derived(waLink(settings.whatsapp_number, settings.whatsapp_message));
 
   // B2B messages for the scrolling top bar (facts only — no invented numbers).
@@ -76,15 +55,21 @@
   });
 </script>
 
-{#snippet dropdown(id: string, label: string, items: { href: string; label: string }[], viewAll: { href: string; label: string })}
-  <div class="dd" role="presentation" onmouseenter={() => (menu = id)} onmouseleave={() => (menu = null)}>
-    <button type="button" class="dd-btn" aria-expanded={menu === id} onclick={() => (menu = menu === id ? null : id)}>
-      {label} <span class="caret" aria-hidden="true">▾</span>
+{#snippet catMenu()}
+  <div class="dd" role="presentation" onmouseenter={() => (menu = 'cat')} onmouseleave={() => (menu = null)}>
+    <button type="button" class="dd-btn" aria-expanded={menu === 'cat'} onclick={() => (menu = menu === 'cat' ? null : 'cat')}>
+      Categories <span class="caret" aria-hidden="true">▾</span>
     </button>
-    {#if menu === id}
-      <div class="dd-menu">
-        {#each items as it}<a href={it.href}>{it.label}</a>{/each}
-        <a class="all" href={viewAll.href}>{viewAll.label} →</a>
+    {#if menu === 'cat'}
+      <div class="dd-menu" class:wide={tree.some((m) => m.children.length)}>
+        <a href="/collections?show=new">New Arrivals</a>
+        {#each tree as m (m.id)}
+          <div class="dd-group">
+            <a class="dd-main" href={`/categories/${m.slug}`}>{m.name}</a>
+            {#each m.children as c (c.id)}<a class="dd-sub" href={`/categories/${c.slug}`}>{c.name}</a>{/each}
+          </div>
+        {/each}
+        <a class="all" href="/categories">All categories →</a>
       </div>
     {/if}
   </div>
@@ -112,8 +97,8 @@
     </button>
 
     <nav class="nav nav-left" aria-label="Collections">
-      {@render dropdown('cat', 'Categories', [{ href: '/collections?show=new', label: 'New Arrivals' }, ...productTypes], { href: '/collections', label: 'All designs' })}
-      {@render dropdown('style', 'Styles', styles, { href: '/categories', label: 'All categories' })}
+      {@render catMenu()}
+      <a class="dd-btn" href="/collections?show=new">New Arrivals</a>
     </nav>
 
     <div class="brand"><Logo src={settings.logo_url} light /></div>
@@ -159,9 +144,14 @@
       <a href="/collections">All Designs</a>
       <a href="/collections?show=new">New Arrivals</a>
       <span class="m-h">Categories</span>
-      <div class="sub">{#each productTypes as l}<a href={l.href}>{l.label}</a>{/each}</div>
-      <span class="m-h">Styles</span>
-      <div class="sub">{#each styles as l}<a href={l.href}>{l.label}</a>{/each}</div>
+      <div class="sub">
+        {#each tree as m (m.id)}
+          <div class="mgroup">
+            <a href={`/categories/${m.slug}`}>{m.name}</a>
+            {#each m.children as c (c.id)}<a class="msub" href={`/categories/${c.slug}`}>{c.name}</a>{/each}
+          </div>
+        {/each}
+      </div>
       <a href="/about">About Us</a>
       <a href="/wholesale-enquiry">Wholesale Enquiry</a>
       <a href="/contact">Contact Us</a>
@@ -372,6 +362,27 @@
     color: var(--burgundy);
     background: var(--white);
   }
+  .dd-menu.wide {
+    min-width: 520px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .dd-menu.wide > a {
+    grid-column: 1 / -1;
+  }
+  .dd-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .dd-menu .dd-main {
+    font-weight: 600;
+  }
+  .dd-menu .dd-sub {
+    padding: 5px 22px 5px 36px;
+    font-size: 0.76rem;
+    color: var(--text-muted, #756666);
+  }
   .dd-menu .all {
     color: var(--burgundy);
     font-weight: 600;
@@ -444,6 +455,15 @@
     padding: 6px 0;
     color: var(--ivory);
     font-size: 0.9rem;
+  }
+  .mgroup {
+    display: grid;
+    align-content: start;
+  }
+  .sub a.msub {
+    padding: 3px 0 3px 12px;
+    font-size: 0.82rem;
+    color: var(--ivory-70);
   }
   .mobile-auth {
     display: flex;

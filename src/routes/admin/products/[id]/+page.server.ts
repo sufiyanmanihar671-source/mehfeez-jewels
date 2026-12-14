@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { dbFail, requireAdmin, setCost, setPrice } from '$lib/server/admin';
+import { adminCategoryOptions } from '$lib/server/categoryOptions';
 import { addProductImages, formImages, saveProduct } from '$lib/server/productForm';
 import { fieldErrors, formToObject, variantSchema } from '$lib/server/validation';
 import type { Price, Product, StockMovement } from '$lib/types';
@@ -30,7 +31,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const [{ data: prices }, { data: costs }, { data: cats }, { data: moves }] = await Promise.all([
     supabase.from('product_prices').select('product_id, variant_id, price, currency, price_note').eq('product_id', params.id),
     supabase.from('product_costs').select('variant_id, cost_price').eq('product_id', params.id),
-    supabase.from('categories').select('id, name').order('sort_order'),
+    adminCategoryOptions(supabase).then((data) => ({ data })),
     supabase
       .from('stock_movements')
       .select('id, variant_id, colour_name, movement_type, quantity, previous_stock, new_stock, reason, reference_id, created_at')

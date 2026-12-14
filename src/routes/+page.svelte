@@ -16,24 +16,9 @@
   const newDesignsWa = $derived(waLink(s.whatsapp_number, 'Hello Mehfeez Jewels, please share your latest designs for wholesale.'));
 
 
-  const bySlug = (slug: string) => data.categories.find((c) => c.slug === slug);
-  const photo = (c: Category | undefined) => (c ? c.image_url || data.categoryPhoto[c.id] || null : null);
-
-  // 8. Shop by Category — order from the brief; only categories that exist.
-  const shopCategories = $derived(
-    [
-      'earrings',
-      'necklace-sets',
-      'choker-sets',
-      'bridal-jewellery',
-      'american-diamond-jewellery',
-      'victorian-jewellery',
-      'south-indian-jewellery',
-      'bangles'
-    ]
-      .map(bySlug)
-      .filter((c): c is Category => !!c)
-  );
+  // Shop by Category — main categories in the order set in Admin > Categories.
+  const shopCategories = $derived(data.categories.filter((c) => !c.parent_id));
+  const photo = (c: Category) => c.photo || c.image_url || data.categoryPhoto[c.id] || null;
 
   // 5. Trust highlights.
   const trust = [

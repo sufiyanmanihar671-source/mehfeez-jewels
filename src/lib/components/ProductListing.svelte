@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { categoryTree } from '$lib/categories';
   import { page } from '$app/state';
   import ProductCard from './ProductCard.svelte';
   import Icon from './Icon.svelte';
@@ -54,8 +55,11 @@
     <nav aria-label="Categories">
       <h4>Categories</h4>
       <a href="/collections" class:active={!activeCategory && !show}>All designs</a>
-      {#each categories as c}
-        <a href={`/categories/${c.slug}`} class:active={activeCategory === c.slug}>{c.name}</a>
+      {#each categoryTree(categories) as m (m.id)}
+        <a href={`/categories/${m.slug}`} class:active={activeCategory === m.slug}>{m.name}</a>
+        {#each m.children as c (c.id)}
+          <a class="subcat" href={`/categories/${c.slug}`} class:active={activeCategory === c.slug}>{c.name}</a>
+        {/each}
       {/each}
     </nav>
     <nav aria-label="Highlights">
@@ -109,6 +113,10 @@
 </div>
 
 <style>
+  .subcat {
+    padding-left: 16px !important;
+    font-size: 0.88em;
+  }
   .layout {
     display: grid;
     gap: 28px;

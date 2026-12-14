@@ -35,7 +35,7 @@
       <h4>Product Categories</h4>
       <ul>
         <li><a href="/collections">All Designs</a></li>
-        {#each categories.slice(0, 8) as c}
+        {#each categories.filter((c) => !c.parent_id).slice(0, 8) as c}
           <li><a href={`/categories/${c.slug}`}>{c.name}</a></li>
         {/each}
       </ul>

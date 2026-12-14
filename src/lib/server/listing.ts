@@ -14,7 +14,7 @@ export const COLLECTIONS = ['trending', 'premium', 'exclusive', 'traditional'];
 export async function loadListing(
   locals: { supabase: SupabaseClient; configured: boolean; canSeePrices: boolean },
   url: URL,
-  categoryId?: string
+  categoryId?: string | string[]
 ) {
   const page = Math.max(1, Math.min(500, Number(url.searchParams.get('page')) || 1));
   const q = (url.searchParams.get('q') ?? '').slice(0, 60);

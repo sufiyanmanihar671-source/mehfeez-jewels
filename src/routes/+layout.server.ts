@@ -10,7 +10,12 @@ export const load: LayoutServerLoad = async ({ locals }) => {
     categoryPhotoMap(locals.supabase, locals.configured)
   ]);
   // Photo per category for the phone "Discover" boxes (own image, else a product photo).
-  const categories: Category[] = plain.map((c) => ({ ...c, photo: c.image_url || photos[c.id] || null }));
+  // A main category with no photo and no products of its own borrows one from its subcategories.
+  const own = (c: Category) => c.image_url || photos[c.id] || null;
+  const categories: Category[] = plain.map((c) => ({
+    ...c,
+    photo: own(c) || (c.parent_id ? null : plain.filter((s) => s.parent_id === c.id).map(own).find(Boolean)) || null
+  }));
   // Never send internal admin notes to the browser.
   const profile = locals.profile ? { ...locals.profile, admin_note: undefined } : null;
   return {

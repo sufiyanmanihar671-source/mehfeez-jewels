@@ -381,3 +381,21 @@ test('cost price: admin-only (never customers or guests), per colour, never nega
   const ok = await db.query(`select 1 from public.products where id = '${other}'`);
   if (ok.rows.length) await assert.rejects(as('authenticated', ADMIN, `insert into public.product_costs (variant_id, product_id, cost_price) values ('${v.id}', '${other}', 1)`), /does not belong/);
 });
+
+test('subcategories: one level only, public can read the link, only admins write, deleting a main keeps its subs', async () => {
+  const mk = (name, parent = null) =>
+    as('authenticated', ADMIN, `insert into public.categories (name, slug, parent_id) values ($1, $2, $3) returning id`, [name, name.toLowerCase().replace(/\W+/g, '-'), parent]).then((r) => r.rows[0].id);
+  const main = await mk('Sub Test Necklaces');
+  const sub = await mk('Sub Test Rani Haar', main);
+  const r = await as('anon', null, `select parent_id from public.categories where id = $1`, [sub]);
+  assert.equal(r.rows[0].parent_id, main, 'guests can read which main category a subcategory is in');
+  await assert.rejects(mk('Sub Test Deep', sub), /cannot have its own subcategories/);
+  await assert.rejects(as('authenticated', ADMIN, `update public.categories set parent_id = $1 where id = $1`, [main]), /inside itself/);
+  const other = await mk('Sub Test Earrings');
+  await assert.rejects(as('authenticated', ADMIN, `update public.categories set parent_id = $1 where id = $2`, [other, main]), /must stay a main category/);
+  const c = await as('authenticated', APPROVED, `update public.categories set parent_id = null where id = $1 returning id`, [sub]);
+  assert.equal(c.rows.length, 0, 'customers cannot move categories');
+  await as('authenticated', ADMIN, `delete from public.categories where id = $1`, [main]);
+  const left = await as('anon', null, `select parent_id from public.categories where id = $1`, [sub]);
+  assert.equal(left.rows[0].parent_id, null, 'the subcategory is kept and becomes a main category');
+});

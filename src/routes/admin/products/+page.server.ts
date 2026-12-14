@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import { requireAdmin, setPrice } from '$lib/server/admin';
+import { adminCategoryOptions, withSubcategoryIds } from '$lib/server/categoryOptions';
 import type { Actions, PageServerLoad } from './$types';
 
 const PAGE = 50;
@@ -13,11 +14,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const status = ['live', 'draft'].includes(url.searchParams.get('status') ?? '') ? (url.searchParams.get('status') as string) : '';
   const sort = url.searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
 
+  const catIds = /^[0-9a-f-]{36}$/i.test(category) ? await withSubcategoryIds(supabase, category) : [];
   const build = (cols: string) => {
     let query = supabase.from('products').select(cols, { count: 'exact' });
     if (q) query = query.or(`name.ilike.%${q}%,sku.ilike.%${q}%`);
     if (category === 'none') query = query.is('category_id', null);
-    else if (/^[0-9a-f-]{36}$/i.test(category)) query = query.eq('category_id', category);
+    else if (catIds.length) query = query.in('category_id', catIds);
     if (status) query = query.eq('is_published', status === 'live');
     return query.order('created_at', { ascending: sort === 'oldest' }).range((page - 1) * PAGE, page * PAGE - 1);
   };
@@ -25,7 +27,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   let { data, count, error } = await build(`${BASE}, variants:product_variants(id, name, stock_quantity, stock_status, is_active)`);
   // Colour columns not created yet: list without them.
   if (error) ({ data, count } = await build(BASE.replace(', variant_id)', ')')));
-  const { data: categories } = await supabase.from('categories').select('id, name').order('sort_order');
+  const categories = await adminCategoryOptions(supabase);
 
   return { products: (data ?? []) as unknown as Record<string, any>[], total: count ?? 0, q, category, status, sort, page, pages: Math.max(1, Math.ceil((count ?? 0) / PAGE)), allCategories: categories ?? [] };
 };

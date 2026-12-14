@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte';
   import { waLink } from '$lib/whatsapp';
   import { imageUrl } from '$lib/image';
+  import { categoryTree } from '$lib/categories';
   import type { Category, SiteSettings } from '$lib/types';
 
   /**
@@ -22,8 +23,8 @@
     loggedIn?: boolean;
   } = $props();
   const path = $derived(page.url.pathname);
-  const types = $derived(categories.filter((c) => (c.category_group ?? 'type') === 'type'));
-  const styles = $derived(categories.filter((c) => c.category_group === 'style'));
+  // Main categories first, then one row of subcategories per main category that has them.
+  const tree = $derived(categoryTree(categories));
 
   let open = $state(false);
   // Close the sheet whenever the page changes.
@@ -66,14 +67,14 @@
         <h2>Discover Designs</h2>
         <button class="x" type="button" onclick={() => (open = false)} aria-label="Close"><Icon name="close" size={18} /></button>
       </div>
-      {#if types.length}
+      {#if tree.length}
         <h3>Categories</h3>
-        {@render tiles(types)}
+        {@render tiles(tree)}
       {/if}
-      {#if styles.length}
-        <h3>Styles</h3>
-        {@render tiles(styles)}
-      {/if}
+      {#each tree.filter((m) => m.children.length) as m (m.id)}
+        <h3>{m.name}</h3>
+        {@render tiles(m.children)}
+      {/each}
     </div>
   {/if}
 

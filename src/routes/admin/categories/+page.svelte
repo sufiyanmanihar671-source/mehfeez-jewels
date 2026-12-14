@@ -8,21 +8,21 @@
 
   let editing = $state<Category | 'new' | null>(null);
   const cur = $derived(editing && editing !== 'new' ? editing : null);
-  let group = $state<'type' | 'style'>('type');
+  let parent = $state('');
   let preview = $state('');
   let uploading = $state('');
   let editorEl = $state<HTMLElement>();
 
-  const groupOf = (c: Category) => (c.category_group === 'style' ? 'style' : 'type');
-  const sections = $derived([
-    { key: 'type' as const, title: 'Categories', note: 'The kind of jewellery — Necklace Sets, Earrings, Bangles…', items: data.all.filter((c) => groupOf(c) === 'type') },
-    { key: 'style' as const, title: 'Styles', note: 'The look — American Diamond, Victorian, Heritage…', items: data.all.filter((c) => groupOf(c) === 'style') }
-  ]);
+  const mains = $derived(data.all.filter((c) => !c.parent_id));
+  const subsOf = (id: string) => data.all.filter((c) => c.parent_id === id);
+  const count = (id: string) => data.productCounts[id] ?? 0;
+  const total = (id: string) => count(id) + subsOf(id).reduce((a, s) => a + count(s.id), 0);
   const noPhoto = $derived(data.all.filter((c) => c.is_active && !c.image_url).length);
+  const hasSubs = $derived(!!cur && subsOf(cur.id).length > 0);
 
-  async function open(c: Category | 'new', g: 'type' | 'style' = 'type') {
+  async function open(c: Category | 'new', parentId = '') {
     editing = c;
-    group = c === 'new' ? g : groupOf(c);
+    parent = c === 'new' ? parentId : (c.parent_id ?? '');
     preview = c === 'new' ? '' : (c.image_url ?? '');
     await tick();
     editorEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -32,6 +32,7 @@
     const f = (e.currentTarget as HTMLInputElement).files?.[0];
     if (f) preview = URL.createObjectURL(f);
   }
+  const mainName = (id: string) => mains.find((m) => m.id === id)?.name ?? '';
 </script>
 
 <Seo title="Categories — Admin" noindex />
@@ -39,7 +40,7 @@
 <div class="toolbar">
   <div>
     <h1>Categories</h1>
-    <p class="muted sub">How buyers browse your designs on the website.</p>
+    <p class="muted sub">Main categories and the subcategories inside them.</p>
   </div>
   <button class="btn btn--sm" onclick={() => open('new')}>+ Add category</button>
 </div>
@@ -47,20 +48,20 @@
 <details class="card how">
   <summary>How categories work</summary>
   <ol>
-    <li><strong>Categories</strong> are the kind of jewellery (Necklace Sets, Earrings…). <strong>Styles</strong> are the look (American Diamond, Victorian…).</li>
-    <li>Each product is put in one of them — choose it on the product page under “Category”.</li>
-    <li>Buyers see them in the <strong>Discover</strong> menu, the <strong>homepage</strong> category boxes and the <strong>All categories</strong> page — in the order shown here (use ▲ ▼).</li>
-    <li>Give each one a <strong>photo</strong>. Without one, a product photo from that category is used; with no products, only the name shows.</li>
-    <li><strong>Hide</strong> takes it off the website without deleting anything.</li>
+    <li><strong>Category</strong> = a main group, e.g. <em>Necklace Sets</em>, <em>Earrings</em>.</li>
+    <li><strong>Subcategory</strong> = a smaller group inside it, e.g. <em>Earrings → Jhumka</em>, <em>Earrings → Studs</em>. Tap <strong>+ Add subcategory</strong> on a category.</li>
+    <li>Put each product in a category or subcategory on the product page. A category page also shows the products of all its subcategories.</li>
+    <li>Buyers see them in the website menu, the Discover button on phones, the homepage boxes and the Categories page — in the order shown here (▲ ▼).</li>
+    <li>Give each one a <strong>photo</strong>. <strong>Hide</strong> takes it off the website without deleting anything.</li>
   </ol>
 </details>
 
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
-{#if form?.saved}<div class="alert alert--success">Category saved.</div>{/if}
+{#if form?.saved}<div class="alert alert--success">Saved.</div>{/if}
 {#if form?.photo}<div class="alert alert--success">Photo added.</div>{/if}
-{#if form?.deleted}<div class="alert alert--success">Category deleted. Its products are kept and now have no category.</div>{/if}
+{#if form?.deleted}<div class="alert alert--success">Deleted. Its products are kept and now have no category.</div>{/if}
 {#if noPhoto}
-  <p class="tip">📷 <strong>{noPhoto}</strong> of your categories {noPhoto === 1 ? 'has' : 'have'} no photo yet — tap <strong>Add photo</strong> on a card.</p>
+  <p class="tip">📷 <strong>{noPhoto}</strong> {noPhoto === 1 ? 'has' : 'have'} no photo yet — tap <strong>Add photo</strong>.</p>
 {/if}
 
 {#if editing}
@@ -76,30 +77,29 @@
         if (result.type === 'success') editing = null;
       }}
     >
-      <h2>{cur ? `Edit “${cur.name}”` : 'New category'}</h2>
+      <h2>{cur ? `Edit “${cur.name}”` : parent ? `New subcategory in “${mainName(parent)}”` : 'New category'}</h2>
       {#if cur}<input type="hidden" name="id" value={cur.id} />{/if}
 
       <div class="field">
         <label for="c-name">Name *</label>
-        <input id="c-name" name="name" required value={cur?.name ?? ''} placeholder="e.g. Necklace Sets" />
+        <input id="c-name" name="name" required value={cur?.name ?? ''} placeholder={parent ? 'e.g. Jhumka' : 'e.g. Earrings'} />
         {#if form?.errors?.name}<span class="field-error">{form.errors.name}</span>{/if}
       </div>
 
-      <fieldset class="field">
-        <legend>What is it?</legend>
-        <div class="choice">
-          <label class:on={group === 'type'}>
-            <input type="radio" name="category_group" value="type" bind:group />
-            <strong>Category</strong>
-            <span>Kind of jewellery — Necklace Sets, Earrings, Bangles</span>
-          </label>
-          <label class:on={group === 'style'}>
-            <input type="radio" name="category_group" value="style" bind:group />
-            <strong>Style</strong>
-            <span>The look — American Diamond, Victorian, Heritage</span>
-          </label>
-        </div>
-      </fieldset>
+      <div class="field">
+        <label for="c-parent">Where does it go?</label>
+        {#if hasSubs}
+          <input type="hidden" name="parent_id" value="" />
+          <p class="fixed">Main category <span class="hint">(it has subcategories, so it stays a main category)</span></p>
+        {:else}
+          <select id="c-parent" name="parent_id" bind:value={parent}>
+            <option value="">Main category</option>
+            {#each mains.filter((m) => m.id !== cur?.id) as m (m.id)}
+              <option value={m.id}>Subcategory of {m.name}</option>
+            {/each}
+          </select>
+        {/if}
+      </div>
 
       <div class="field">
         <span class="lbl">Photo</span>
@@ -133,7 +133,7 @@
           </div>
           <div class="field">
             <label for="c-order">Position</label>
-            <input id="c-order" name="sort_order" type="number" min="0" value={cur?.sort_order ?? data.all.length + 1} />
+            <input id="c-order" name="sort_order" type="number" min="0" value={cur?.sort_order ?? (parent ? subsOf(parent).length + 1 : mains.length + 1)} />
             <span class="hint">Smaller number = shown first (or use ▲ ▼ on the list).</span>
           </div>
         </div>
@@ -150,7 +150,9 @@
         method="POST"
         action="?/delete"
         use:enhance={({ cancel }) => {
-          if (!confirm(`Delete “${cur.name}” for ever? Its ${data.productCounts[cur.id] ?? 0} product(s) are kept but will have no category.`)) return cancel();
+          const subs = subsOf(cur.id).length;
+          const msg = `Delete “${cur.name}” for ever? Its ${count(cur.id)} product(s) are kept but will have no category.${subs ? ` Its ${subs} subcategories become main categories.` : ''}`;
+          if (!confirm(msg)) return cancel();
           return async ({ update }) => {
             await update();
             editing = null;
@@ -158,72 +160,89 @@
         }}
       >
         <input type="hidden" name="id" value={cur.id} />
-        <button class="linkbtn" type="submit">Delete this category</button>
+        <button class="linkbtn" type="submit">Delete</button>
         <span class="hint">Tip: use “Hide” instead if you may need it again.</span>
       </form>
     {/if}
   {/key}
 {/if}
 
-{#each sections as sec (sec.key)}
-  <section class="sec">
-    <div class="sec-h">
-      <div>
-        <h2>{sec.title} <span class="count">{sec.items.length}</span></h2>
-        <p class="muted">{sec.note}</p>
-      </div>
-      <button class="btn btn--sm btn--outline" onclick={() => open('new', sec.key)}>+ Add {sec.key === 'style' ? 'style' : 'category'}</button>
-    </div>
+{#snippet tools(c: Category, siblings: Category[])}
+  {@const i = siblings.indexOf(c)}
+  <div class="acts">
+    <button class="btn btn--sm" onclick={() => open(c)}>Edit</button>
+    {#if !c.image_url}
+      <form data-photo={c.id} method="POST" action="?/photo" enctype="multipart/form-data" use:enhance={() => async ({ update }) => { await update(); uploading = ''; }}>
+        <input type="hidden" name="id" value={c.id} />
+        <label class="btn btn--sm btn--outline file" class:busy={uploading === c.id}>
+          {uploading === c.id ? 'Uploading…' : 'Add photo'}
+          <input
+            name="image"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            use:compressImages={{ onbusy: (b) => (b ? (uploading = c.id) : document.querySelector<HTMLFormElement>(`form[data-photo="${c.id}"]`)?.requestSubmit()) }}
+          />
+        </label>
+      </form>
+    {/if}
+    <form method="POST" action="?/toggle" use:enhance>
+      <input type="hidden" name="id" value={c.id} />
+      <input type="hidden" name="show" value={c.is_active ? '0' : '1'} />
+      <button class="btn btn--sm btn--outline" type="submit">{c.is_active ? 'Hide' : 'Show'}</button>
+    </form>
+    <span class="ord">
+      <form method="POST" action="?/move" use:enhance><input type="hidden" name="id" value={c.id} /><input type="hidden" name="dir" value="up" /><button disabled={i === 0} aria-label={`Move ${c.name} up`}>▲</button></form>
+      <form method="POST" action="?/move" use:enhance><input type="hidden" name="id" value={c.id} /><input type="hidden" name="dir" value="down" /><button disabled={i === siblings.length - 1} aria-label={`Move ${c.name} down`}>▼</button></form>
+    </span>
+  </div>
+{/snippet}
 
-    <div class="grid">
-      {#each sec.items as c (c.id)}
-        {@const i = data.all.indexOf(c)}
-        {@const img = c.image_url || data.fallback[c.id]}
-        <article class="cat" class:off={!c.is_active}>
-          <div class="thumb">
-            {#if img}<img src={img} alt="" loading="lazy" />{:else}<span>No photo</span>{/if}
-            {#if !c.image_url && data.fallback[c.id]}<em class="from">product photo</em>{/if}
-          </div>
-          <div class="body">
-            <h3>{c.name}</h3>
-            <p class="meta">
-              <a href={`/admin/products?category=${c.id}`}>{data.productCounts[c.id] ?? 0} product{(data.productCounts[c.id] ?? 0) === 1 ? '' : 's'}</a>
-              · {#if c.is_active}<span class="live">On website</span>{:else}<span class="hid">Hidden</span>{/if}
-            </p>
-            <div class="acts">
-              <button class="btn btn--sm" onclick={() => open(c)}>Edit</button>
-              {#if !c.image_url}
-                <form data-photo={c.id} method="POST" action="?/photo" enctype="multipart/form-data" use:enhance={() => async ({ update }) => { await update(); uploading = ''; }}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <label class="btn btn--sm btn--outline file" class:busy={uploading === c.id}>
-                    {uploading === c.id ? 'Uploading…' : 'Add photo'}
-                    <input
-                      name="image"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/avif"
-                      use:compressImages={{ onbusy: (b) => (b ? (uploading = c.id) : document.querySelector<HTMLFormElement>(`form[data-photo="${c.id}"]`)?.requestSubmit()) }}
-                    />
-                  </label>
-                </form>
-              {/if}
-              <form method="POST" action="?/toggle" use:enhance>
-                <input type="hidden" name="id" value={c.id} />
-                <input type="hidden" name="show" value={c.is_active ? '0' : '1'} />
-                <button class="btn btn--sm btn--outline" type="submit">{c.is_active ? 'Hide' : 'Show'}</button>
-              </form>
-              <span class="ord">
-                <form method="POST" action="?/move" use:enhance><input type="hidden" name="id" value={c.id} /><input type="hidden" name="dir" value="up" /><button disabled={i === 0} aria-label={`Move ${c.name} up`}>▲</button></form>
-                <form method="POST" action="?/move" use:enhance><input type="hidden" name="id" value={c.id} /><input type="hidden" name="dir" value="down" /><button disabled={i === data.all.length - 1} aria-label={`Move ${c.name} down`}>▼</button></form>
-              </span>
+{#snippet thumb(c: Category)}
+  {@const img = c.image_url || data.fallback[c.id]}
+  <div class="thumb">
+    {#if img}<img src={img} alt="" loading="lazy" />{:else}<span>No photo</span>{/if}
+    {#if !c.image_url && data.fallback[c.id]}<em class="from">product photo</em>{/if}
+  </div>
+{/snippet}
+
+<div class="list">
+  {#each mains as m (m.id)}
+    {@const subs = subsOf(m.id)}
+    <section class="group" class:off={!m.is_active}>
+      <article class="cat">
+        {@render thumb(m)}
+        <div class="body">
+          <h2>{m.name}</h2>
+          <p class="meta">
+            <a href={`/admin/products?category=${m.id}`}>{total(m.id)} product{total(m.id) === 1 ? '' : 's'}</a>
+            {#if subs.length}· {subs.length} subcategor{subs.length === 1 ? 'y' : 'ies'}{/if}
+            · {#if m.is_active}<span class="live">On website</span>{:else}<span class="hid">Hidden</span>{/if}
+          </p>
+          {@render tools(m, mains)}
+        </div>
+      </article>
+
+      <div class="subs">
+        {#each subs as s (s.id)}
+          <article class="cat small" class:off={!s.is_active}>
+            {@render thumb(s)}
+            <div class="body">
+              <h3>{s.name}</h3>
+              <p class="meta">
+                <a href={`/admin/products?category=${s.id}`}>{count(s.id)} product{count(s.id) === 1 ? '' : 's'}</a>
+                · {#if s.is_active}<span class="live">On website</span>{:else}<span class="hid">Hidden</span>{/if}
+              </p>
+              {@render tools(s, subs)}
             </div>
-          </div>
-        </article>
-      {:else}
-        <p class="muted empty">None yet — tap “+ Add {sec.key === 'style' ? 'style' : 'category'}”.</p>
-      {/each}
-    </div>
-  </section>
-{/each}
+          </article>
+        {/each}
+        <button class="addsub" onclick={() => open('new', m.id)}>+ Add subcategory in {m.name}</button>
+      </div>
+    </section>
+  {:else}
+    <p class="muted">No categories yet — tap “+ Add category”.</p>
+  {/each}
+</div>
 
 <style>
   .toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -235,14 +254,8 @@
 
   .editor { margin: 0 0 16px; display: grid; gap: 14px; scroll-margin-top: 90px; }
   .editor h2 { font-size: 1.4rem; }
-  fieldset.field { border: 0; padding: 0; margin: 0; }
-  legend, .lbl { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; display: block; }
-  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .choice label { text-transform: none; letter-spacing: normal; font-weight: 400; font-size: 1rem; margin: 0; border: 1.5px solid var(--charcoal-15); border-radius: 12px; padding: 12px 14px; cursor: pointer; display: grid; gap: 2px; position: relative; background: var(--white); }
-  .choice label.on { border-color: var(--burgundy, #650d26); background: var(--cream, #f8f1e9); }
-  .choice input { position: absolute; opacity: 0; pointer-events: none; }
-  .choice strong { font-size: 1rem; }
-  .choice span { font-size: 0.85rem; line-height: 1.35; color: var(--text-muted, #756666); }
+  .lbl { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; display: block; }
+  .fixed { margin: 0; }
   .photo { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .ph { width: 96px; height: 120px; border-radius: 10px; overflow: hidden; background: var(--cream, #f8f1e9); display: grid; place-items: center; color: var(--text-muted, #756666); font-size: 0.8rem; flex: none; }
   .ph img { width: 100%; height: 100%; object-fit: cover; }
@@ -255,18 +268,17 @@
   .del { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: -6px 0 20px; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; }
 
-  .sec { margin-top: 26px; }
-  .sec-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .sec-h h2 { font-size: 1.5rem; margin: 0; }
-  .count { display: inline-block; font-size: 0.8rem; font-family: var(--font-sans, inherit); background: var(--cream, #f8f1e9); color: var(--burgundy-deep, #650d26); border-radius: 999px; padding: 2px 9px; vertical-align: middle; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
-  .cat { display: flex; gap: 12px; background: var(--white); border: 1px solid var(--line, #e8dccf); border-radius: 14px; padding: 10px; }
-  .cat.off { opacity: 0.6; }
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; margin-top: 18px; align-items: start; }
+  .group { background: var(--white); border: 1px solid var(--line, #e8dccf); border-radius: 14px; padding: 10px; }
+  .cat { display: flex; gap: 12px; }
+  .off > .cat:first-child, .cat.off { opacity: 0.6; }
   .thumb { position: relative; width: 84px; height: 104px; flex: none; border-radius: 10px; overflow: hidden; background: var(--cream, #f8f1e9); display: grid; place-items: center; color: var(--text-muted, #756666); font-size: 0.75rem; text-align: center; }
+  .small .thumb { width: 52px; height: 64px; font-size: 0.62rem; }
   .thumb img { width: 100%; height: 100%; object-fit: cover; }
-  .from { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(48, 35, 35, 0.6); color: #fff; font-size: 0.62rem; font-style: normal; padding: 2px 0; }
+  .from { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(48, 35, 35, 0.6); color: #fff; font-size: 0.6rem; font-style: normal; padding: 2px 0; }
   .body { min-width: 0; flex: 1; display: grid; align-content: start; gap: 4px; }
-  .body h3 { font-size: 1.1rem; margin: 0; }
+  .body h2 { font-size: 1.3rem; margin: 0; }
+  .body h3 { font-size: 1rem; margin: 0; font-family: inherit; font-weight: 600; }
   .meta { font-size: 0.85rem; color: var(--text-muted, #756666); }
   .meta a { color: inherit; text-decoration: underline; }
   .live { color: #1d7a3e; font-weight: 600; }
@@ -277,9 +289,12 @@
   .ord form { display: inline; }
   .ord button { border: 1px solid var(--charcoal-15); background: var(--white); border-radius: 8px; cursor: pointer; width: 34px; height: 34px; color: var(--burgundy); }
   .ord button:disabled { opacity: 0.3; cursor: default; }
-  .empty { padding: 8px 0; }
+
+  .subs { margin: 10px 0 0 22px; padding-left: 12px; border-left: 2px solid var(--cream, #f1e6da); display: grid; gap: 10px; }
+  .addsub { justify-self: start; background: none; border: 1px dashed var(--burgundy, #650d26); color: var(--burgundy-deep, #650d26); border-radius: 999px; padding: 7px 14px; cursor: pointer; font: inherit; font-size: 0.88rem; }
+  .addsub:hover { background: var(--cream, #f8f1e9); }
   @media (max-width: 600px) {
-    .grid { grid-template-columns: 1fr; }
-    .choice { grid-template-columns: 1fr; }
+    .list { grid-template-columns: 1fr; }
+    .subs { margin-left: 8px; }
   }
 </style>

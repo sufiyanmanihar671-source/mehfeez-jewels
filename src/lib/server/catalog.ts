@@ -9,29 +9,20 @@ export function sortImages<T extends { images?: { sort_order: number }[] }>(p: T
   return p;
 }
 
-const STYLE_SLUGS = new Set([
-  'american-diamond-jewellery',
-  'victorian-jewellery',
-  'heritage-jewellery',
-  'south-indian-jewellery',
-  'traditional-jewellery',
-  'contemporary-jewellery'
-]);
-
 export async function listCategories(supabase: SupabaseClient, configured: boolean): Promise<Category[]> {
   if (!configured) return [];
   const base = 'id, name, slug, description, image_url, sort_order, is_active';
   const query = (cols: string) => supabase.from('categories').select(cols).eq('is_active', true).order('sort_order').order('name');
-  let { data, error } = await query(`${base}, category_group`);
+  let { data, error } = await query(`${base}, parent_id`);
   if (error) {
-    // Before the redesign migration is applied the column does not exist yet.
+    // Before the subcategories migration is applied the column does not exist yet.
     ({ data, error } = await query(base));
   }
   if (error) console.error('listCategories', error.message);
-  return ((data as unknown as Category[]) ?? []).map((c) => ({
-    ...c,
-    category_group: c.category_group ?? (STYLE_SLUGS.has(c.slug) ? 'style' : 'type')
-  }));
+  const list = ((data as unknown as Category[]) ?? []).map((c) => ({ ...c, parent_id: c.parent_id ?? null }));
+  // A subcategory whose main category is hidden is treated as a main category.
+  const ids = new Set(list.map((c) => c.id));
+  return list.map((c) => (c.parent_id && !ids.has(c.parent_id) ? { ...c, parent_id: null } : c));
 }
 
 /**
@@ -68,7 +59,8 @@ export async function listHeroSlides(supabase: SupabaseClient, configured: boole
 }
 
 export interface ProductQuery {
-  categoryId?: string;
+  /** One category id, or a main category plus its subcategories. */
+  categoryId?: string | string[];
   search?: string;
   flag?: 'is_featured' | 'is_new_arrival' | 'is_bestseller';
   /** product collection tag: trending | premium | exclusive | traditional */
@@ -85,7 +77,8 @@ export async function listProducts(
 ): Promise<{ products: Product[]; total: number }> {
   if (!configured) return { products: [], total: 0 };
   let query = supabase.from('products').select(PRODUCT_CARD_SELECT, { count: 'exact' }).eq('is_published', true);
-  if (q.categoryId) query = query.eq('category_id', q.categoryId);
+  if (Array.isArray(q.categoryId)) query = query.in('category_id', q.categoryId);
+  else if (q.categoryId) query = query.eq('category_id', q.categoryId);
   if (q.flag) query = query.eq(q.flag, true);
   if (q.collection) query = query.contains('collections', [q.collection]);
   if (q.search) {

@@ -111,7 +111,8 @@ export const categorySchema = z.object({
   description: optionalText(1000),
   sort_order: z.coerce.number().int().min(0).max(10000).default(0),
   is_active: z.boolean(),
-  category_group: z.enum(['type', 'style']).default('type')
+  // Empty = main category; otherwise the main category it sits in.
+  parent_id: z.preprocess((v) => (v === '' || v === undefined ? null : v), z.string().uuid().nullable())
 });
 
 const stock = z.enum(['in_stock', 'low_stock', 'out_of_stock', 'made_to_order']);

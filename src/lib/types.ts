@@ -31,8 +31,10 @@ export interface Category {
   image_url: string | null;
   sort_order: number;
   is_active: boolean;
-  /** 'type' = Necklace Sets, Earrings…  'style' = American Diamond, Victorian… */
+  /** Old Categories / Styles split — no longer used (kept in the database). */
   category_group?: 'type' | 'style';
+  /** Empty = main category; set = subcategory of that main category (one level only). */
+  parent_id?: string | null;
   /** Display photo (own image or a product photo); filled in the root layout. */
   photo?: string | null;
 }

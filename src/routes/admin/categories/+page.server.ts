@@ -42,12 +42,10 @@ export const actions: Actions = {
 
     const write = (r: Record<string, unknown>) =>
       id ? supabase.from('categories').update(r).eq('id', id) : supabase.from('categories').insert(r);
-    let { error } = await write(row);
-    if (error && error.message.includes('category_group')) {
-      // Redesign migration not applied yet: save without the group.
-      const { category_group: _g, ...rest } = row;
-      ({ error } = await write(rest));
-    }
+    if (id && row.parent_id === id) return fail(400, { message: 'A category cannot be inside itself.', values: raw, id });
+    const { error } = await write(row);
+    // Friendly messages from the database check (one level of subcategories only).
+    if (error && /subcategor|inside itself|main category/i.test(error.message)) return fail(400, { message: error.message, values: raw, id });
     if (error) return dbFail(error, raw);
     return { saved: true };
   },
@@ -86,7 +84,11 @@ export const actions: Actions = {
     const form = await request.formData();
     const id = String(form.get('id'));
     const dir = form.get('dir') === 'up' ? -1 : 1;
-    const { data } = await supabase.from('categories').select('id, sort_order').order('sort_order').order('name');
+    // Move among its own level: main categories among main ones, subcategories inside their main category.
+    const { data: me } = await supabase.from('categories').select('parent_id').eq('id', id).maybeSingle();
+    let q = supabase.from('categories').select('id, sort_order');
+    q = me?.parent_id ? q.eq('parent_id', me.parent_id) : q.is('parent_id', null);
+    const { data } = await q.order('sort_order').order('name');
     const list = data ?? [];
     const i = list.findIndex((c) => c.id === id);
     const j = i + dir;

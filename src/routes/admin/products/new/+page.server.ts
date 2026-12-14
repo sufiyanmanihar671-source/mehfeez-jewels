@@ -1,13 +1,13 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { requireAdmin, setCost, setPrice } from '$lib/server/admin';
+import { adminCategoryOptions } from '$lib/server/categoryOptions';
 import { addProductImages, formImages, saveProduct } from '$lib/server/productForm';
 import { formToObject, variantSchema } from '$lib/server/validation';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
   const supabase = requireAdmin(locals);
-  const { data } = await supabase.from('categories').select('id, name').order('sort_order');
-  return { allCategories: data ?? [] };
+  return { allCategories: await adminCategoryOptions(supabase) };
 };
 
 const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

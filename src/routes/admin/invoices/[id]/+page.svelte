@@ -133,43 +133,26 @@
     if (d.length === 10) d = '91' + d;
     return d.length >= 11 && d.length <= 15 ? d : '';
   });
-  const custPhoneShown = $derived(custPhone.startsWith('91') && custPhone.length === 12 ? `+91 ${custPhone.slice(2, 7)} ${custPhone.slice(7)}` : custPhone ? `+${custPhone}` : '');
 
+  /**
+   * "Share on WhatsApp": 1) the PDF is saved (chosen folder, e.g. D:\invoice, or Downloads)
+   * 2) WhatsApp opens — the customer's chat when the bill has their mobile number.
+   * WhatsApp does not let a website put a file into a chat, so the PDF is attached there (📎 → Document).
+   */
   async function send() {
     busy = 'send';
     note = '';
     waHref = '';
     try {
-      const dir = custPhone ? await readyFolder() : null;
+      const dir = await readyFolder(); // first, while the click still counts (folder prompt)
       const blob = await makePdf();
+      const where = await store(blob, dir);
       const text = `Invoice ${i.invoice_no} for ₹${inr(Number(i.total))} from Mehfeez Jewels`;
-      if (custPhone) {
-        // Straight to the customer's own WhatsApp chat. WhatsApp links cannot carry a file,
-        // so the PDF is downloaded first and attached in the chat (📎 → Document).
-        const where = await store(blob, dir);
-        waHref = waLink(custPhone, text);
-        const w = window.open(waHref, '_blank');
-        if (w) w.opener = null;
-        note = `PDF ${where}. WhatsApp chat with ${custPhoneShown} opened: tap 📎 → Document and pick ${fileName}.`;
-        busy = '';
-        return;
-      }
-      // No customer number on the bill: phone share sheet (pick a chat), or download on a computer.
-      const file = new File([blob], fileName, { type: 'application/pdf' });
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], text });
-          busy = '';
-          return;
-        } catch (err) {
-          if ((err as Error).name === 'AbortError') {
-            busy = '';
-            return;
-          }
-        }
-      }
-      save(blob);
-      note = 'PDF downloaded. This bill has no customer mobile number, so choose the chat in WhatsApp yourself.';
+      waHref = custPhone ? waLink(custPhone, text) : `https://wa.me/?text=${encodeURIComponent(text)}`;
+      // Open the WhatsApp app directly (desktop app or phone); the wa.me link below is the fallback.
+      const app = `whatsapp://send?${custPhone ? `phone=${custPhone}&` : ''}text=${encodeURIComponent(text)}`;
+      location.href = app;
+      note = `PDF ${where} (${fileName}). In WhatsApp tap 📎 → Document and pick this file.`;
     } catch (err) {
       console.error(err);
       note = 'The PDF could not be made. Please try “Print / Save as PDF”.';
@@ -185,7 +168,7 @@
 <div class="bar no-print">
   <a href="/admin/invoices">← All invoices</a>
   <div class="btns">
-    <button class="btn" type="button" disabled={!!busy} onclick={send}>{busy === 'send' ? 'Preparing…' : custPhone ? `Send to customer · ${custPhoneShown}` : 'Send on WhatsApp'}</button>
+    <button class="btn" type="button" disabled={!!busy} onclick={send}>{busy === 'send' ? 'Preparing…' : 'Share on WhatsApp'}</button>
     <button class="btn btn--outline" type="button" disabled={!!busy} onclick={download}>{busy === 'download' ? 'Preparing…' : 'Download PDF'}</button>
     <button class="btn btn--outline" type="button" onclick={() => window.print()}>Print</button>
     {#if i.status === 'issued'}
@@ -205,7 +188,7 @@
 {/if}
 {#if form?.message}<div class="alert alert--error no-print">{form.message}</div>{/if}
 {#if note}
-  <div class="alert alert--success no-print">{note} {#if waHref}<a class="wa" href={waHref} target="_blank" rel="noopener noreferrer">Open chat again</a>{/if}</div>
+  <div class="alert alert--success no-print">{note} {#if waHref}<a class="wa" href={waHref} target="_blank" rel="noopener noreferrer">WhatsApp did not open? Tap here</a>{/if}</div>
 {/if}
 {#if !bill?.bank_account_no && !bill?.upi_id}
   <p class="tip no-print">Bank details and signature are not added yet: <a href="/admin/invoices/settings">add them in Bill details</a>.</p>

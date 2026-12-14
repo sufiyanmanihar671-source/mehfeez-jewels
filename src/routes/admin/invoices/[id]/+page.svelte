@@ -96,15 +96,35 @@
     busy = '';
   }
 
+  // Customer's WhatsApp number (10-digit Indian numbers get +91).
+  const custPhone = $derived.by(() => {
+    let d = waDigits(i.buyer_phone ?? '');
+    if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+    if (d.length === 10) d = '91' + d;
+    return d.length >= 11 && d.length <= 15 ? d : '';
+  });
+  const custPhoneShown = $derived(custPhone.startsWith('91') && custPhone.length === 12 ? `+91 ${custPhone.slice(2, 7)} ${custPhone.slice(7)}` : custPhone ? `+${custPhone}` : '');
+
   async function send() {
     busy = 'send';
     note = '';
     waHref = '';
     try {
       const blob = await makePdf();
-      const file = new File([blob], fileName, { type: 'application/pdf' });
       const text = `Invoice ${i.invoice_no} for ₹${inr(Number(i.total))} from Mehfeez Jewels`;
-      // Phone: the share sheet lets you pick WhatsApp with the PDF already attached.
+      if (custPhone) {
+        // Straight to the customer's own WhatsApp chat. WhatsApp links cannot carry a file,
+        // so the PDF is downloaded first and attached in the chat (📎 → Document).
+        save(blob);
+        waHref = waLink(custPhone, text);
+        const w = window.open(waHref, '_blank');
+        if (w) w.opener = null;
+        note = `PDF downloaded. WhatsApp chat with ${custPhoneShown} opened: tap 📎 → Document and pick ${fileName}.`;
+        busy = '';
+        return;
+      }
+      // No customer number on the bill: phone share sheet (pick a chat), or download on a computer.
+      const file = new File([blob], fileName, { type: 'application/pdf' });
       if (navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file], text });
@@ -117,13 +137,8 @@
           }
         }
       }
-      // Computer: download the PDF and open WhatsApp (attach the downloaded PDF there).
       save(blob);
-      let phone = waDigits(i.buyer_phone ?? '');
-      if (phone.length === 10) phone = '91' + phone;
-      waHref = waLink(phone, text);
-      const w = window.open(waHref, '_blank', 'noopener');
-      note = w ? 'PDF downloaded. Attach it in the WhatsApp chat that opened.' : 'PDF downloaded. Tap the green button to open WhatsApp, then attach the PDF.';
+      note = 'PDF downloaded. This bill has no customer mobile number, so choose the chat in WhatsApp yourself.';
     } catch (err) {
       console.error(err);
       note = 'The PDF could not be made. Please try “Print / Save as PDF”.';
@@ -139,7 +154,7 @@
 <div class="bar no-print">
   <a href="/admin/invoices">← All invoices</a>
   <div class="btns">
-    <button class="btn" type="button" disabled={!!busy} onclick={send}>{busy === 'send' ? 'Preparing…' : 'Send on WhatsApp'}</button>
+    <button class="btn" type="button" disabled={!!busy} onclick={send}>{busy === 'send' ? 'Preparing…' : custPhone ? `Send to customer · ${custPhoneShown}` : 'Send on WhatsApp'}</button>
     <button class="btn btn--outline" type="button" disabled={!!busy} onclick={download}>{busy === 'download' ? 'Preparing…' : 'Download PDF'}</button>
     <button class="btn btn--outline" type="button" onclick={() => window.print()}>Print</button>
     {#if i.status === 'issued'}
@@ -156,7 +171,7 @@
 </div>
 {#if form?.message}<div class="alert alert--error no-print">{form.message}</div>{/if}
 {#if note}
-  <div class="alert alert--success no-print">{note} {#if waHref}<a class="wa" href={waHref} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>{/if}</div>
+  <div class="alert alert--success no-print">{note} {#if waHref}<a class="wa" href={waHref} target="_blank" rel="noopener noreferrer">Open chat again</a>{/if}</div>
 {/if}
 {#if !bill?.bank_account_no && !bill?.upi_id}
   <p class="tip no-print">Bank details and signature are not added yet: <a href="/admin/invoices/settings">add them in Bill details</a>.</p>

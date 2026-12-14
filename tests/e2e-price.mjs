@@ -286,7 +286,7 @@ await check('GST invoices: admin sees the bill with GST split and bank details; 
   const id = '33333333-3333-4333-8333-333333333333';
   const r = await get(`/admin/invoices/${id}`, 'admin-token');
   assert.equal(r.status, 200);
-  assert.match(r.body, /MJ\/26-27\/0001/);
+  assert.match(r.body, /Invoice No\.: 1</);
   assert.match(r.body, /IGST/);
   assert.match(r.body, /Authorized Signatory/);
   const list = await get('/admin/invoices', 'admin-token');

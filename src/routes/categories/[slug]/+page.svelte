@@ -9,7 +9,7 @@
 <Seo
   title={`${data.category.name} — Wholesale`}
   description={data.category.description ?? `Wholesale ${data.category.name} from Mehfeez Jewels, artificial jewellery manufacturer in Mumbai.`}
-  noindex={!data.picker && (!!data.q || data.page > 1)}
+  noindex={!data.picker && (data.all || !!data.q || data.page > 1)}
 />
 
 <section class="page-hero page-hero--compact">
@@ -26,29 +26,30 @@
       {#if data.main}<a href={`/categories/${data.main.slug}`}>{data.main.name}</a><span>/</span>{/if}
       <span>{data.category.name}</span>
     </nav>
-    {#snippet box(s: Category, on: boolean)}
-      <a href={`/categories/${s.slug}`} class:on>
+    {#snippet box(s: Category, href: string, label: string, on: boolean)}
+      <a {href} class:on>
         <span class="frame" class:noimg={!s.photo}>
           {#if s.photo}
             <img src={imageUrl(s.photo, 480)} alt="" loading="lazy" decoding="async" width="240" height="300" />
           {:else}
-            <span class="fname">{s.name}</span>
+            <span class="fname">{label}</span>
           {/if}
         </span>
-        <strong>{s.name}</strong>
+        <strong>{label}</strong>
       </a>
     {/snippet}
-    {#if data.picker}
-      <!-- Main category with subcategories: just the subcategory boxes -->
-      <nav class="pick" aria-label={`${data.category.name} subcategories`}>
-        {#each data.subs as s (s.id)}{@render box(s, false)}{/each}
+    {#snippet boxes(cls: string)}
+      {@const top = data.main ?? data.category}
+      <nav class={cls} aria-label={`${top.name} subcategories`}>
+        {@render box(top, `/categories/${top.slug}?all=1`, `All ${top.name}`, data.all)}
+        {#each data.subs as s (s.id)}{@render box(s, `/categories/${s.slug}`, s.name, s.id === data.category.id)}{/each}
       </nav>
+    {/snippet}
+    {#if data.picker}
+      <!-- Main category with subcategories: just the photo boxes -->
+      {@render boxes('pick')}
     {:else}
-      {#if data.main && data.subs.length > 1}
-        <nav class="subs" aria-label={`${data.main.name} subcategories`}>
-          {#each data.subs as s (s.id)}{@render box(s, s.id === data.category.id)}{/each}
-        </nav>
-      {/if}
+      {#if data.subs.length}{@render boxes('subs')}{/if}
       <ProductListing
         products={data.products}
         prices={data.prices}

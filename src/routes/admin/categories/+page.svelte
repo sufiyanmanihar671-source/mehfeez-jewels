@@ -50,7 +50,7 @@
   <ol>
     <li><strong>Category</strong> = a main group, e.g. <em>Necklace Sets</em>, <em>Earrings</em>.</li>
     <li><strong>Subcategory</strong> = a smaller group inside it, e.g. <em>Earrings → Jhumka</em>, <em>Earrings → Studs</em>. Tap <strong>+ Add subcategory</strong> on a category.</li>
-    <li>A category <strong>with</strong> subcategories shows only its subcategory photos on the website; buyers tap one to see its designs. So put those products in a subcategory.</li>
+    <li>A category <strong>with</strong> subcategories shows photo boxes on the website: “All …” (every design) and one per subcategory. Put its products in a subcategory.</li>
     <li>A category <strong>without</strong> subcategories shows its products directly.</li>
     <li>Buyers see them in the website menu, the Discover button on phones, the homepage boxes and the Categories page — in the order shown here (▲ ▼).</li>
     <li>Give each one a <strong>photo</strong>. <strong>Hide</strong> takes it off the website without deleting anything.</li>
@@ -221,7 +221,7 @@
           </p>
           {#if subs.length && count(m.id)}
             <p class="warn">
-              ⚠️ <a href={`/admin/products?category=${m.id}`}>{count(m.id)} product{count(m.id) === 1 ? ' is' : 's are'}</a> directly in {m.name}, not in a subcategory — buyers won’t see {count(m.id) === 1 ? 'it' : 'them'}. Edit and choose a subcategory.
+              ⚠️ <a href={`/admin/products?category=${m.id}`}>{count(m.id)} product{count(m.id) === 1 ? ' is' : 's are'}</a> directly in {m.name}, not in a subcategory — buyers find {count(m.id) === 1 ? 'it' : 'them'} only under “All {m.name}”. Edit and choose a subcategory.
             </p>
           {/if}
           {@render tools(m, mains)}

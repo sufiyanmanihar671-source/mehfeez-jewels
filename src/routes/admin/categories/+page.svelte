@@ -50,7 +50,8 @@
   <ol>
     <li><strong>Category</strong> = a main group, e.g. <em>Necklace Sets</em>, <em>Earrings</em>.</li>
     <li><strong>Subcategory</strong> = a smaller group inside it, e.g. <em>Earrings → Jhumka</em>, <em>Earrings → Studs</em>. Tap <strong>+ Add subcategory</strong> on a category.</li>
-    <li>Put each product in a category or subcategory on the product page. A category page also shows the products of all its subcategories.</li>
+    <li>A category <strong>with</strong> subcategories shows only its subcategory photos on the website; buyers tap one to see its designs. So put those products in a subcategory.</li>
+    <li>A category <strong>without</strong> subcategories shows its products directly.</li>
     <li>Buyers see them in the website menu, the Discover button on phones, the homepage boxes and the Categories page — in the order shown here (▲ ▼).</li>
     <li>Give each one a <strong>photo</strong>. <strong>Hide</strong> takes it off the website without deleting anything.</li>
   </ol>
@@ -218,6 +219,11 @@
             {#if subs.length}· {subs.length} subcategor{subs.length === 1 ? 'y' : 'ies'}{/if}
             · {#if m.is_active}<span class="live">On website</span>{:else}<span class="hid">Hidden</span>{/if}
           </p>
+          {#if subs.length && count(m.id)}
+            <p class="warn">
+              ⚠️ <a href={`/admin/products?category=${m.id}`}>{count(m.id)} product{count(m.id) === 1 ? ' is' : 's are'}</a> directly in {m.name}, not in a subcategory — buyers won’t see {count(m.id) === 1 ? 'it' : 'them'}. Edit and choose a subcategory.
+            </p>
+          {/if}
           {@render tools(m, mains)}
         </div>
       </article>
@@ -282,6 +288,8 @@
   .meta { font-size: 0.85rem; color: var(--text-muted, #756666); }
   .meta a { color: inherit; text-decoration: underline; }
   .live { color: #1d7a3e; font-weight: 600; }
+  .warn { font-size: 0.85rem; background: #fff4e5; color: #7a4a00; border-radius: 8px; padding: 6px 10px; margin: 2px 0; }
+  .warn a { color: inherit; font-weight: 700; text-decoration: underline; }
   .hid { color: #a3122b; font-weight: 600; }
   .acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
   .acts form { display: contents; }

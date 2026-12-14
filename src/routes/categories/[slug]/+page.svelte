@@ -2,13 +2,14 @@
   import Seo from '$lib/components/Seo.svelte';
   import ProductListing from '$lib/components/ProductListing.svelte';
   import { imageUrl } from '$lib/image';
+  import type { Category } from '$lib/types';
   let { data } = $props();
 </script>
 
 <Seo
   title={`${data.category.name} — Wholesale`}
   description={data.category.description ?? `Wholesale ${data.category.name} from Mehfeez Jewels, artificial jewellery manufacturer in Mumbai.`}
-  noindex={!!data.q || data.page > 1}
+  noindex={!data.picker && (!!data.q || data.page > 1)}
 />
 
 <section class="page-hero page-hero--compact">
@@ -25,38 +26,45 @@
       {#if data.main}<a href={`/categories/${data.main.slug}`}>{data.main.name}</a><span>/</span>{/if}
       <span>{data.category.name}</span>
     </nav>
-    {#if data.subs.length}
-      {@const top = data.main ?? data.category}
-      <nav class="subs" aria-label={`${top.name} subcategories`}>
-        {#each [{ ...top, name: `All ${top.name}`, all: true }, ...data.subs.map((x) => ({ ...x, all: false }))] as s (s.id)}
-          <a href={`/categories/${s.slug}`} class:on={s.all ? !data.main : s.id === data.category.id}>
-            <span class="frame" class:noimg={!s.photo}>
-              {#if s.photo}
-                <img src={imageUrl(s.photo, 360)} alt="" loading="lazy" decoding="async" width="180" height="225" />
-              {:else}
-                <span class="fname">{s.all ? 'All' : s.name}</span>
-              {/if}
-            </span>
-            <strong>{s.name}</strong>
-          </a>
-        {/each}
+    {#snippet box(s: Category, on: boolean)}
+      <a href={`/categories/${s.slug}`} class:on>
+        <span class="frame" class:noimg={!s.photo}>
+          {#if s.photo}
+            <img src={imageUrl(s.photo, 480)} alt="" loading="lazy" decoding="async" width="240" height="300" />
+          {:else}
+            <span class="fname">{s.name}</span>
+          {/if}
+        </span>
+        <strong>{s.name}</strong>
+      </a>
+    {/snippet}
+    {#if data.picker}
+      <!-- Main category with subcategories: just the subcategory boxes -->
+      <nav class="pick" aria-label={`${data.category.name} subcategories`}>
+        {#each data.subs as s (s.id)}{@render box(s, false)}{/each}
       </nav>
+    {:else}
+      {#if data.main && data.subs.length > 1}
+        <nav class="subs" aria-label={`${data.main.name} subcategories`}>
+          {#each data.subs as s (s.id)}{@render box(s, s.id === data.category.id)}{/each}
+        </nav>
+      {/if}
+      <ProductListing
+        products={data.products}
+        prices={data.prices}
+        total={data.total}
+        pageNo={data.page}
+        pages={data.pages}
+        q={data.q}
+        show={data.show}
+        sort={data.sort}
+        categories={data.categories}
+        minimal
+        activeCategory={data.category.slug}
+        loggedIn={!!data.user}
+        status={data.profile?.status}
+      />
     {/if}
-    <ProductListing
-      products={data.products}
-      prices={data.prices}
-      total={data.total}
-      pageNo={data.page}
-      pages={data.pages}
-      q={data.q}
-      show={data.show}
-      sort={data.sort}
-      categories={data.categories}
-      minimal
-      activeCategory={data.category.slug}
-      loggedIn={!!data.user}
-      status={data.profile?.status}
-    />
   </div>
 </section>
 
@@ -70,7 +78,17 @@
     padding: 4px 2px 22px;
     scrollbar-width: thin;
   }
-  .subs a {
+  .pick {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 22px 18px;
+    padding-bottom: 20px;
+  }
+  .pick strong {
+    font-size: 1.1rem !important;
+  }
+  .subs a,
+  .pick a {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -106,7 +124,8 @@
     color: var(--ivory);
     padding: 0 8px;
   }
-  .subs strong {
+  .subs strong,
+  .pick strong {
     font-family: var(--font-display);
     font-size: 0.95rem;
     font-weight: 600;
@@ -114,6 +133,7 @@
     color: var(--charcoal);
   }
   .subs a:hover .frame,
+  .pick a:hover .frame,
   .subs a.on .frame {
     border-color: var(--burgundy);
   }
@@ -127,6 +147,13 @@
     }
     .subs strong {
       font-size: 0.85rem;
+    }
+    .pick {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px 12px;
+    }
+    .pick strong {
+      font-size: 0.98rem !important;
     }
   }
 </style>

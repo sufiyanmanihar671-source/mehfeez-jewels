@@ -201,7 +201,13 @@ export const variantSchema = z.object({
     .trim()
     .optional()
     .transform((v) => (v ? Number(v) : null))
-    .refine((v) => v === null || (Number.isFinite(v) && v >= 0), 'Price must be a positive number')
+    .refine((v) => v === null || (Number.isFinite(v) && v >= 0), 'Price must be a positive number'),
+  cost_price: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? Number(v) : null))
+    .refine((v) => v === null || (Number.isFinite(v) && v >= 0 && v < 1e10), 'Cost price must be a positive number')
 });
 
 const optionalUrl = z

@@ -38,14 +38,14 @@
   });
 
   // ---- colours of a NEW design (name, colour code, price, opening stock, photos) ----
-  type Row = { id: number; name: string; hex: string; price: string; qty: string };
+  type Row = { id: number; name: string; hex: string; price: string; cost: string; qty: string };
   let seq = 0;
   let rows = $state<Row[]>([]);
   $effect.pre(() => {
     const kept = (values?.colRows ?? []) as Omit<Row, 'id'>[];
-    rows = kept.map((r) => ({ ...r, id: seq++ }));
+    rows = kept.map((r) => ({ ...r, cost: r.cost ?? '', id: seq++ }));
   });
-  const addRow = () => (rows = [...rows, { id: seq++, name: '', hex: '', price: '', qty: '' }]);
+  const addRow = () => (rows = [...rows, { id: seq++, name: '', hex: '', price: '', cost: '', qty: '' }]);
   const removeRow = (id: number) => (rows = rows.filter((r) => r.id !== id));
   const hexOk = (h: string) => /^#[0-9A-Fa-f]{6}$/.test(h);
 </script>
@@ -103,6 +103,10 @@
           <div class="field">
             <label for={`cp-${r.id}`}>Wholesale price</label>
             <input id={`cp-${r.id}`} name="col_price" bind:value={r.price} type="number" inputmode="decimal" step="0.01" min="0" placeholder="Empty = design price" />
+          </div>
+          <div class="field">
+            <label for={`cc-${r.id}`}>Cost price <small>(admin only)</small></label>
+            <input id={`cc-${r.id}`} name="col_cost" bind:value={r.cost} type="number" inputmode="decimal" step="0.01" min="0" placeholder="Your cost" />
           </div>
           <div class="field">
             <label for={`cq-${r.id}`}>Stock (pieces)</label>

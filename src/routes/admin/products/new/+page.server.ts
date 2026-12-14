@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { requireAdmin, setPrice } from '$lib/server/admin';
+import { requireAdmin, setCost, setPrice } from '$lib/server/admin';
 import { addProductImages, formImages, saveProduct } from '$lib/server/productForm';
 import { formToObject, variantSchema } from '$lib/server/validation';
 import type { Actions, PageServerLoad } from './$types';
@@ -12,15 +12,16 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-type ColourRow = { index: number; name: string; hex: string; price: string; qty: string };
+type ColourRow = { index: number; name: string; hex: string; price: string; cost: string; qty: string };
 
 /** Colour rows exactly as typed (kept to refill the form if something is wrong). */
 function readRows(form: FormData): ColourRow[] {
   const names = form.getAll('col_name').map(String);
   const hexes = form.getAll('col_hex').map(String);
   const prices = form.getAll('col_price').map(String);
+  const costs = form.getAll('col_cost').map(String);
   const qtys = form.getAll('col_qty').map(String);
-  return names.map((name, index) => ({ index, name: name.trim(), hex: (hexes[index] ?? '').trim(), price: (prices[index] ?? '').trim(), qty: (qtys[index] ?? '').trim() }));
+  return names.map((name, index) => ({ index, name: name.trim(), hex: (hexes[index] ?? '').trim(), price: (prices[index] ?? '').trim(), cost: (costs[index] ?? '').trim(), qty: (qtys[index] ?? '').trim() }));
 }
 
 export const actions: Actions = {
@@ -37,16 +38,16 @@ export const actions: Actions = {
 
     // Check every colour BEFORE anything is saved, so a mistake never leaves a half-made design.
     const seen = new Set<string>();
-    const parsed: { row: ColourRow; name: string; hex: string | null; price: number | null; qty: number }[] = [];
+    const parsed: { row: ColourRow; name: string; hex: string | null; price: number | null; cost: number | null; qty: number }[] = [];
     for (const r of filled) {
-      const ok = variantSchema.safeParse({ name: r.name, colour_hex: r.hex, price: r.price, is_active: true });
+      const ok = variantSchema.safeParse({ name: r.name, colour_hex: r.hex, price: r.price, cost_price: r.cost, is_active: true });
       if (!ok.success) return bad(400, { colours: `${r.name}: ${ok.error.issues[0]?.message ?? 'check this colour'}` });
       const key = ok.data.name.toLowerCase();
       if (seen.has(key)) return bad(400, { colours: `The colour “${ok.data.name}” is added twice.` });
       seen.add(key);
       const qty = r.qty === '' ? 0 : Number(r.qty);
       if (!Number.isInteger(qty) || qty < 0 || qty > 1_000_000) return bad(400, { colours: `${r.name}: stock must be a whole number, 0 or more.` });
-      parsed.push({ row: r, name: ok.data.name, hex: ok.data.colour_hex, price: ok.data.price, qty });
+      parsed.push({ row: r, name: ok.data.name, hex: ok.data.colour_hex, price: ok.data.price, cost: ok.data.cost_price, qty });
     }
 
     // With colours, stock lives on each colour; the design itself just needs an overall status.
@@ -86,6 +87,7 @@ export const actions: Actions = {
         const pe = await setPrice(supabase, productId, v.id, c.price, /^[A-Z]{3}$/.test(currency) ? currency : 'INR');
         if (pe) problems++;
       }
+      if (c.cost !== null && (await setCost(supabase, productId, v.id, c.cost))) problems++;
       const files = formImages(form, `col_photos_${c.row.index}`);
       if (files.length && (await addProductImages(supabase, productId, files, c.name, v.id))) problems++;
     }

@@ -363,3 +363,21 @@ test('invoice bill details (bank, UPI, signature): admin-only, formats checked',
   }
   assert.equal((await upd(`bank_name = 'x'`, APPROVED)).rows.length, 0, 'customers cannot change them');
 });
+
+test('cost price: admin-only (never customers or guests), per colour, never negative', async () => {
+  const P = '11111111-1111-1111-1111-111111111111';
+  const { rows: [v] } = await db.query(`insert into public.product_variants (product_id, name, colour_slug) values ('${P}', 'Cost Test', 'cost-test') returning id`);
+  const put = (uid, cost) => as('authenticated', uid, `insert into public.product_costs (variant_id, product_id, cost_price) values ('${v.id}', '${P}', ${cost})
+    on conflict (variant_id) do update set cost_price = excluded.cost_price returning cost_price`);
+  assert.equal(Number((await put(ADMIN, 120)).rows[0].cost_price), 120);
+  assert.equal(Number((await put(ADMIN, 95.5)).rows[0].cost_price), 95.5, 'admin can change it');
+  await assert.rejects(put(ADMIN, -1), /check constraint/);
+  for (const [role, uid] of [['anon', null], ['authenticated', APPROVED], ['authenticated', PENDING]]) {
+    const r = await as(role, uid, `select * from public.product_costs`).catch(() => ({ rows: [] }));
+    assert.equal(r.rows.length, 0, `${uid ?? 'guest'} must not see cost prices`);
+  }
+  await assert.rejects(put(APPROVED, 1), /row-level security|permission/, 'customers cannot write cost prices');
+  const other = '22222222-2222-2222-2222-222222222222';
+  const ok = await db.query(`select 1 from public.products where id = '${other}'`);
+  if (ok.rows.length) await assert.rejects(as('authenticated', ADMIN, `insert into public.product_costs (variant_id, product_id, cost_price) values ('${v.id}', '${other}', 1)`), /does not belong/);
+});

@@ -88,6 +88,7 @@ createServer(async (req, res) => {
   } else if (table === 'profiles') rows = user ? [profile(user)] : [];
   else if (table === 'invoices') rows = user?.role === 'admin' ? [invoice] : [];
   else if (table === 'invoice_items') rows = user?.role === 'admin' ? invoiceItems : [];
+  else if (table === 'product_costs') rows = user?.role === 'admin' ? [{ variant_id: 'v1111111-1111-4111-8111-111111111111', cost_price: 2000 }] : [];
   else if (table === 'invoice_settings') rows = user?.role === 'admin' ? [invoiceSettings] : [];
   else if (table === 'enquiries' || table === 'stock_movements' || table === 'product_variants') rows = [];
   else if (table === 'rpc/submit_enquiry') {

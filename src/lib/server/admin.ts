@@ -53,6 +53,20 @@ export function dbFail(err: { message: string; code?: string }, values?: unknown
 }
 
 /** Create, update or remove a wholesale price row (variantId null = base price). */
+/** Saves (or clears) the admin-only cost price of one colour. */
+export async function setCost(
+  supabase: SupabaseClient,
+  productId: string,
+  variantId: string,
+  cost: number | null
+): Promise<{ message: string } | null> {
+  const { error } =
+    cost === null
+      ? await supabase.from('product_costs').delete().eq('variant_id', variantId)
+      : await supabase.from('product_costs').upsert({ variant_id: variantId, product_id: productId, cost_price: cost }, { onConflict: 'variant_id' });
+  return error ?? null;
+}
+
 export async function setPrice(
   supabase: SupabaseClient,
   productId: string,

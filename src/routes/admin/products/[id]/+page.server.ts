@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { dbFail, requireAdmin, setPrice } from '$lib/server/admin';
+import { dbFail, requireAdmin, setCost, setPrice } from '$lib/server/admin';
 import { addProductImages, formImages, saveProduct } from '$lib/server/productForm';
 import { fieldErrors, formToObject, variantSchema } from '$lib/server/validation';
 import type { Price, Product, StockMovement } from '$lib/types';
@@ -27,8 +27,9 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const product = data as unknown as Product;
   product.images = [...(product.images ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   product.variants = [...(product.variants ?? [])].sort((a, b) => a.sort_order - b.sort_order);
-  const [{ data: prices }, { data: cats }, { data: moves }] = await Promise.all([
+  const [{ data: prices }, { data: costs }, { data: cats }, { data: moves }] = await Promise.all([
     supabase.from('product_prices').select('product_id, variant_id, price, currency, price_note').eq('product_id', params.id),
+    supabase.from('product_costs').select('variant_id, cost_price').eq('product_id', params.id),
     supabase.from('categories').select('id, name').order('sort_order'),
     supabase
       .from('stock_movements')
@@ -40,6 +41,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   return {
     product,
     prices: (prices as Price[]) ?? [],
+    costs: ((costs ?? []) as { variant_id: string; cost_price: number }[]),
     allCategories: cats ?? [],
     movements: ((moves as StockMovement[]) ?? []) as StockMovement[],
     colourColumns: err === null
@@ -130,7 +132,7 @@ export const actions: Actions = {
     raw.is_active = true;
     const parsed = variantSchema.safeParse(raw);
     if (!parsed.success) return fail(400, { variantErrors: fieldErrors(parsed.error), variantValues: raw });
-    const { price, ...v } = parsed.data;
+    const { price, cost_price, ...v } = parsed.data;
     const qtyRaw = String(form.get('stock_quantity') ?? '').trim();
     const qty = qtyRaw === '' ? 0 : Number(qtyRaw);
     if (!Number.isInteger(qty) || qty < 0 || qty > 1_000_000) return fail(400, { variantErrors: { stock_quantity: 'Stock must be a whole number, 0 or more' }, variantValues: raw });
@@ -151,6 +153,10 @@ export const actions: Actions = {
       const pe = await setPrice(supabase, params.id, data.id, price, currencyOf(form));
       if (pe) return fail(400, { message: pe.message });
     }
+    if (cost_price !== null) {
+      const ce = await setCost(supabase, params.id, data.id, cost_price);
+      if (ce) return fail(400, { message: `Colour added, but its cost price could not be saved: ${ce.message}` });
+    }
     return { variantSaved: true, variantId: data.id };
   },
 
@@ -161,7 +167,7 @@ export const actions: Actions = {
     const id = String(form.get('variant_id'));
     const parsed = variantSchema.safeParse(formToObject(form, [], ['is_active']));
     if (!parsed.success) return fail(400, { variantId: id, message: Object.values(fieldErrors(parsed.error))[0] });
-    const { price, ...v } = parsed.data;
+    const { price, cost_price, ...v } = parsed.data;
     const { error: e } = await supabase
       .from('product_variants')
       .update({ ...v, colour_slug: slugOf(v.name) })
@@ -170,6 +176,8 @@ export const actions: Actions = {
     if (e) return e.code === '23505' ? fail(400, { variantId: id, message: 'This design already has a colour with that name.' }) : dbFail(e);
     const pe = await setPrice(supabase, params.id, id, price, currencyOf(form));
     if (pe) return fail(400, { variantId: id, message: pe.message });
+    const ce = await setCost(supabase, params.id, id, cost_price);
+    if (ce) return fail(400, { variantId: id, message: ce.message });
     return { variantSaved: true, variantId: id };
   },
 

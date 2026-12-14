@@ -25,7 +25,7 @@
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
 {#if form?.saved}<div class="alert alert--success">Product details saved.</div>{/if}
 
-<ColourVariants product={p} prices={data.prices} movements={data.movements} {form} threshold={data.settings?.low_stock_threshold ?? 10} ready={data.colourColumns} />
+<ColourVariants product={p} prices={data.prices} costs={data.costs} movements={data.movements} {form} threshold={data.settings?.low_stock_threshold ?? 10} ready={data.colourColumns} />
 
   <section class="card photos">
     <h2>Shared photos</h2>

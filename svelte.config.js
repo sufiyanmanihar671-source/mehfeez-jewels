@@ -8,6 +8,9 @@ const config = {
     adapter: adapter({
       routes: { include: ['/*'], exclude: ['<all>'] }
     }),
+    // After a new deploy, tabs that were already open load the next page in full
+    // (fresh JS + CSS) instead of mixing old code with the new site.
+    version: { pollInterval: 60_000 },
     csrf: { trustedOrigins: [] },
     csp: {
       mode: 'auto',

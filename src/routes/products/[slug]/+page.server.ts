@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { getPrices, listProducts, sortImages, withCardPrices } from '$lib/server/catalog';
+import { withChildren } from '$lib/categories';
 import type { Product } from '$lib/types';
 import type { PageServerLoad } from './$types';
 
@@ -15,7 +16,7 @@ const BASE_COLOURS = BASE.replace(
 );
 const DETAILS = 'colors, sizes, material, finish, stone, weight, set_includes, dimensions, video_url';
 
-export const load: PageServerLoad = async ({ locals, params }) => {
+export const load: PageServerLoad = async ({ locals, params, parent }) => {
   if (!locals.configured) error(404, 'Product not found');
   const find = (cols: string) =>
     locals.supabase.from('products').select(cols).eq('slug', params.slug).eq('is_published', true).maybeSingle();
@@ -39,13 +40,24 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   // Prices are requested with the visitor's own session: RLS returns rows only for approved customers.
   const prices = (await getPrices(locals.supabase, locals.canSeePrices, [product.id]))[product.id] ?? [];
 
-  const related = product.category_id
-    ? (await listProducts(locals.supabase, true, { categoryId: product.category_id, limit: 5 })).products
-        .filter((p) => p.id !== product.id)
-        .slice(0, 4)
-    : [];
+  // Main category of a subcategory (for the breadcrumb), from the visible category list.
+  const { categories } = await parent();
+  const own = categories.find((c) => c.id === product.category_id) ?? null;
+  const mainCategory = own?.parent_id ? (categories.find((c) => c.id === own.parent_id) ?? null) : null;
+
+  // Related designs: same (sub)category first, then the rest of its main category.
+  let related: Product[] = [];
+  if (product.category_id) {
+    related = (await listProducts(locals.supabase, true, { categoryId: product.category_id, limit: 5 })).products.filter((p) => p.id !== product.id);
+    const top = mainCategory ?? own;
+    if (related.length < 4 && top) {
+      const more = (await listProducts(locals.supabase, true, { categoryId: withChildren(categories, top.id), limit: 9 })).products;
+      for (const p of more) if (p.id !== product.id && !related.some((r) => r.id === p.id)) related.push(p);
+    }
+    related = related.slice(0, 4);
+  }
   const relatedPrices = await withCardPrices(locals.supabase, locals.canSeePrices, related);
 
-  return { product, prices, related, relatedPrices };
+  return { product, prices, related, relatedPrices, mainCategory };
 };
 

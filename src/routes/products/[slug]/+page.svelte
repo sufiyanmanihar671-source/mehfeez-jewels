@@ -121,7 +121,7 @@
     description: p.meta_description || `Wholesale ${p.name} from Mehfeez Jewels. Minimum order ₹5,000, mix designs allowed.`,
     image: images.map((i) => i.url),
     brand: { '@type': 'Brand', name: 'Mehfeez Jewels' },
-    category: p.category?.name,
+    category: data.mainCategory && p.category ? `${data.mainCategory.name} > ${p.category.name}` : p.category?.name,
     color: variants.map((v) => v.name).join(', ') || undefined
   });
 </script>
@@ -138,6 +138,7 @@
   <div class="container">
     <nav class="breadcrumbs" aria-label="Breadcrumb">
       <a href="/">Home</a><span>/</span><a href="/collections">All Designs</a>
+      {#if data.mainCategory}<span>/</span><a href={`/categories/${data.mainCategory.slug}`}>{data.mainCategory.name}</a>{/if}
       {#if p.category}<span>/</span><a href={`/categories/${p.category.slug}`}>{p.category.name}</a>{/if}
     </nav>
 
@@ -189,7 +190,7 @@
       <!-- Info -->
       <div class="info">
         <div class="eyebrow">
-          {#if p.category}<span class="cat">{p.category.name}</span>{/if}
+          {#if p.category}<span class="cat">{#if data.mainCategory}{data.mainCategory.name} › {/if}{p.category.name}</span>{/if}
           <span class="sku">SKU {sku}</span>
         </div>
         <h1>{p.name}</h1>

@@ -295,7 +295,7 @@ test('GST invoices: admin-only, gap-free numbers, CGST+SGST in-state / IGST out 
   // other state (Uttar Pradesh 09): IGST 3% -> 39,600 + 1,188 = 40,788
   const a = await make('09', 'Adbhut Sales');
   const ia = (await as('authenticated', ADMIN, `select * from public.invoices where id = $1`, [a.rows[0].id])).rows[0];
-  assert.equal(ia.invoice_no, 'MJ/26-27/0001');
+  assert.equal(ia.invoice_no, '1');
   assert.equal(ia.supply_type, 'inter');
   assert.equal(Number(ia.subtotal), 39600);
   assert.equal(Number(ia.igst), 1188);
@@ -305,25 +305,25 @@ test('GST invoices: admin-only, gap-free numbers, CGST+SGST in-state / IGST out 
   // same state (Maharashtra 27): tax split in half, next number, total identical
   const b = await make('27', 'Local Shop');
   const ib = (await as('authenticated', ADMIN, `select * from public.invoices where id = $1`, [b.rows[0].id])).rows[0];
-  assert.equal(ib.invoice_no, 'MJ/26-27/0002');
+  assert.equal(ib.invoice_no, '2');
   assert.equal(ib.supply_type, 'intra');
   assert.equal(Number(ib.cgst), 594);
   assert.equal(Number(ib.sgst), 594);
   assert.equal(Number(ib.igst), 0);
   assert.equal(Number(ib.total), 40788);
 
-  // a new financial year starts again at 0001 (April)
+  // simple numbers never reset: a new financial year (April) just continues
   const c = await as('authenticated', ADMIN, `select public.admin_create_invoice($1::jsonb) id`, [
     JSON.stringify({ invoice_date: '2027-04-02', buyer_name: 'Next Year', buyer_state_code: '27', buyer_state: 'Maharashtra', items: [items[0]] })
   ]);
   const ic = (await as('authenticated', ADMIN, `select invoice_no from public.invoices where id = $1`, [c.rows[0].id])).rows[0];
-  assert.equal(ic.invoice_no, 'MJ/27-28/0001');
+  assert.equal(ic.invoice_no, '3');
 
   // a failed invoice uses no number (rolled back)
   await assert.rejects(as('authenticated', ADMIN, `select public.admin_create_invoice($1::jsonb)`, [JSON.stringify({ buyer_name: 'Bad', buyer_state_code: '27', buyer_state: 'Maharashtra', items: [] })]), /at least one item/);
   const d = await make('27', 'After failure');
   const idd = (await as('authenticated', ADMIN, `select invoice_no from public.invoices where id = $1`, [d.rows[0].id])).rows[0];
-  assert.equal(idd.invoice_no, 'MJ/26-27/0003');
+  assert.equal(idd.invoice_no, '4');
 
   // only admins: customers and visitors see nothing and cannot create
   for (const [role, uid] of [['anon', null], ['authenticated', APPROVED]]) {
@@ -345,7 +345,7 @@ test('GST invoices: admin-only, gap-free numbers, CGST+SGST in-state / IGST out 
   // cancelling keeps the invoice and its number
   await as('authenticated', ADMIN, `select public.admin_cancel_invoice($1)`, [ia.id]);
   const cx = (await as('authenticated', ADMIN, `select status, invoice_no from public.invoices where id = $1`, [ia.id])).rows[0];
-  assert.deepEqual(cx, { status: 'cancelled', invoice_no: 'MJ/26-27/0001' });
+  assert.deepEqual(cx, { status: 'cancelled', invoice_no: '1' });
 
   // the number counters are not readable by anyone directly
   assert.equal((await as('authenticated', ADMIN, `select * from public.invoice_counters`)).rows.length, 0);

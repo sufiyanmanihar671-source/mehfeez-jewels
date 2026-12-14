@@ -6,6 +6,13 @@ import type { Profile } from '$lib/types';
 const PLACEHOLDER_URL = 'http://127.0.0.1:54321';
 
 export const handle: Handle = async ({ event, resolve }) => {
+  // One address for Google: www.mehfeezjewels.com -> mehfeezjewels.com (permanent).
+  if (event.url.hostname === 'www.mehfeezjewels.com') {
+    redirect(301, `https://mehfeezjewels.com${event.url.pathname}${event.url.search}`);
+  }
+  // Cloudflare preview addresses (*.pages.dev) must never show up in Google.
+  const noindexHost = event.url.hostname.endsWith('.pages.dev');
+
   const url = env.PUBLIC_SUPABASE_URL || PLACEHOLDER_URL;
   const key = env.PUBLIC_SUPABASE_ANON_KEY || 'not-configured';
   event.locals.configured = Boolean(env.PUBLIC_SUPABASE_URL && env.PUBLIC_SUPABASE_ANON_KEY);
@@ -58,6 +65,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (noindexHost) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 
   // Pages differ per visitor (guest / pending / approved), and the Cloudflare
   // edge cache keys only on URL. So dynamic pages must never be shared-cached:

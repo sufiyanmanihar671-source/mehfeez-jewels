@@ -135,23 +135,53 @@
   });
 
   /**
-   * "Share on WhatsApp": 1) the PDF is saved (chosen folder, e.g. D:\invoice, or Downloads)
-   * 2) WhatsApp opens — the customer's chat when the bill has their mobile number.
-   * WhatsApp does not let a website put a file into a chat, so the PDF is attached there (📎 → Document).
+   * "Share on WhatsApp": the PDF is saved (chosen folder, e.g. D:\invoice), then the Windows / phone
+   * Share window opens with the PDF already attached -> pick WhatsApp -> pick the customer.
+   * Browsers without Share: WhatsApp opens and the PDF is attached there (📎 → Document).
    */
+  let pending = $state<File | null>(null);
+  const shareText = $derived(`Invoice ${i.invoice_no} for ₹${inr(Number(i.total))} from Mehfeez Jewels`);
+
+  async function shareFile(file: File): Promise<boolean> {
+    try {
+      await navigator.share({ files: [file], text: shareText });
+      pending = null;
+      return true;
+    } catch (err) {
+      const name = (err as Error).name;
+      if (name === 'AbortError') {
+        pending = null; // closed the Share window
+        return true;
+      }
+      if (name === 'NotAllowedError') {
+        pending = file; // the click "expired" while the PDF was being made: one more tap
+        note = 'PDF ready. Tap “Share PDF now” to choose WhatsApp.';
+        return true;
+      }
+      return false;
+    }
+  }
+
   async function send() {
     busy = 'send';
     note = '';
     waHref = '';
+    pending = null;
     try {
       const dir = await readyFolder(); // first, while the click still counts (folder prompt)
       const blob = await makePdf();
       const where = await store(blob, dir);
-      const text = `Invoice ${i.invoice_no} for ₹${inr(Number(i.total))} from Mehfeez Jewels`;
-      waHref = custPhone ? waLink(custPhone, text) : `https://wa.me/?text=${encodeURIComponent(text)}`;
-      // Open the WhatsApp app directly (desktop app or phone); the wa.me link below is the fallback.
-      const app = `whatsapp://send?${custPhone ? `phone=${custPhone}&` : ''}text=${encodeURIComponent(text)}`;
-      location.href = app;
+      const file = new File([blob], fileName, { type: 'application/pdf' });
+      if (navigator.canShare?.({ files: [file] })) {
+        note = `PDF ${where} (${fileName}). In the Share window pick WhatsApp, then the customer.`;
+        if (await shareFile(file)) {
+          busy = '';
+          return;
+        }
+      }
+      // No Share window in this browser: open WhatsApp and attach the saved PDF there.
+      waHref = custPhone ? waLink(custPhone, shareText) : `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+      location.href = `whatsapp://send?${custPhone ? `phone=${custPhone}&` : ''}text=${encodeURIComponent(shareText)}`;
       note = `PDF ${where} (${fileName}). In WhatsApp tap 📎 → Document and pick this file.`;
     } catch (err) {
       console.error(err);
@@ -188,7 +218,7 @@
 {/if}
 {#if form?.message}<div class="alert alert--error no-print">{form.message}</div>{/if}
 {#if note}
-  <div class="alert alert--success no-print">{note} {#if waHref}<a class="wa" href={waHref} target="_blank" rel="noopener noreferrer">WhatsApp did not open? Tap here</a>{/if}</div>
+  <div class="alert alert--success no-print">{note} {#if pending}<button class="btn btn--sm" type="button" onclick={() => pending && shareFile(pending)}>Share PDF now</button>{/if} {#if waHref}<a class="wa" href={waHref} target="_blank" rel="noopener noreferrer">WhatsApp did not open? Tap here</a>{/if}</div>
 {/if}
 {#if !bill?.bank_account_no && !bill?.upi_id}
   <p class="tip no-print">Bank details and signature are not added yet: <a href="/admin/invoices/settings">add them in Bill details</a>.</p>

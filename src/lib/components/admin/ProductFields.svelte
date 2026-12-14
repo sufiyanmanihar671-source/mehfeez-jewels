@@ -105,7 +105,7 @@
             <input id={`cp-${r.id}`} name="col_price" bind:value={r.price} type="number" inputmode="decimal" step="0.01" min="0" placeholder="Empty = design price" />
           </div>
           <div class="field">
-            <label for={`cc-${r.id}`}>Cost price <small>(admin only)</small></label>
+            <label for={`cc-${r.id}`}>Cost price</label>
             <input id={`cc-${r.id}`} name="col_cost" bind:value={r.cost} type="number" inputmode="decimal" step="0.01" min="0" placeholder="Your cost" />
           </div>
           <div class="field">

@@ -30,12 +30,6 @@
   const base = $derived(prices.find((x) => x.variant_id === null) ?? null);
   const priceOf = (id: string) => prices.find((x) => x.variant_id === id) ?? null;
   const costOf = (id: string) => costs.find((x) => x.variant_id === id)?.cost_price ?? null;
-  /** Profit on one piece and margin %, when both the selling price and the cost are known. */
-  const marginOf = (sell: number | null, cost: number | null) => {
-    if (sell === null || cost === null || !(sell > 0)) return null;
-    const profit = Math.round((sell - cost) * 100) / 100;
-    return { profit, pct: Math.round((profit / sell) * 1000) / 10 };
-  };
   const imgsOf = (id: string): ProductImage[] => (product.images ?? []).filter((i) => i.variant_id === id);
   const movesOf = (id: string) => movements.filter((m) => m.variant_id === id).slice(0, 8);
   const status = (v: ProductVariant): StockStatus =>
@@ -101,10 +95,7 @@
               <div class="hx"><input id={`h-${v.id}`} name="colour_hex" value={v.colour_hex ?? ''} placeholder="#9B111E" maxlength="7" /><input type="color" aria-label="Pick colour" value={hexOk(v.colour_hex) ? v.colour_hex : '#9B111E'} oninput={pickHex} /></div>
             </div>
             <div class="field"><label for={`p-${v.id}`}>Wholesale price</label><input id={`p-${v.id}`} name="price" type="number" inputmode="decimal" step="0.01" min="0" value={p?.price ?? ''} placeholder={base ? `Empty = ${base.price}` : 'Price'} /></div>
-            <div class="field"><label for={`cost-${v.id}`}>Cost price <small>(admin only)</small></label><input id={`cost-${v.id}`} name="cost_price" type="number" inputmode="decimal" step="0.01" min="0" value={costOf(v.id) ?? ''} placeholder="Your cost" /></div>
-            {#if marginOf(p ? Number(p.price) : base ? Number(base.price) : null, costOf(v.id) === null ? null : Number(costOf(v.id)))}
-            {@const mg = marginOf(p ? Number(p.price) : base ? Number(base.price) : null, Number(costOf(v.id)))!}<p class="span-2 margin" class:loss={mg.profit < 0}>Profit per piece: ₹{mg.profit.toLocaleString('en-IN')} ({mg.pct}%)</p>
-            {/if}
+            <div class="field"><label for={`cost-${v.id}`}>Cost price</label><input id={`cost-${v.id}`} name="cost_price" type="number" inputmode="decimal" step="0.01" min="0" value={costOf(v.id) ?? ''} placeholder="Your cost" /></div>
             <div class="field"><label for={`c-${v.id}`}>Currency</label><input id={`c-${v.id}`} name="currency" maxlength="3" value={p?.currency ?? base?.currency ?? 'INR'} style="text-transform: uppercase" /></div>
             <div class="field"><label for={`m-${v.id}`}>Material (optional)</label><input id={`m-${v.id}`} name="material" value={v.material ?? ''} /></div>
             <div class="field"><label for={`s-${v.id}`}>Size (optional)</label><input id={`s-${v.id}`} name="size" value={v.size ?? ''} /></div>
@@ -193,7 +184,7 @@
       <div class="field"><label for="nv-name">Colour name *</label><input id="nv-name" name="name" required maxlength="60" placeholder="e.g. Ruby Red" value={form?.variantValues?.name ?? ''} />{#if form?.variantErrors?.name}<span class="field-error">{form.variantErrors.name}</span>{/if}</div>
       <div class="field hexrow"><label for="nv-hex">Colour code (optional)</label><div class="hx"><input id="nv-hex" name="colour_hex" placeholder="#9B111E" maxlength="7" /><input type="color" aria-label="Pick colour" value="#9B111E" oninput={pickHex} /></div>{#if form?.variantErrors?.colour_hex}<span class="field-error">{form.variantErrors.colour_hex}</span>{/if}</div>
       <div class="field"><label for="nv-price">Wholesale price</label><input id="nv-price" name="price" type="number" inputmode="decimal" step="0.01" min="0" placeholder={base ? `Empty = ${base.price}` : 'Price'} /></div>
-      <div class="field"><label for="nv-cost">Cost price <small>(admin only)</small></label><input id="nv-cost" name="cost_price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Your cost" /></div>
+      <div class="field"><label for="nv-cost">Cost price</label><input id="nv-cost" name="cost_price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Your cost" /></div>
       <div class="field"><label for="nv-qty">Opening stock</label><input id="nv-qty" name="stock_quantity" type="number" inputmode="numeric" min="0" placeholder="0" />{#if form?.variantErrors?.stock_quantity}<span class="field-error">{form.variantErrors.stock_quantity}</span>{/if}</div>
     </div>
     <input type="hidden" name="currency" value={base?.currency ?? 'INR'} />
@@ -422,6 +413,4 @@
       grid-column: 1 / -1;
     }
   }
-  .margin { margin: 0; font-size: 0.85rem; font-weight: 600; color: #1d6b3a; }
-  .margin.loss { color: #8b1938; }
 </style>

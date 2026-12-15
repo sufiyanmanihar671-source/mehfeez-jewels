@@ -326,7 +326,7 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   const st = await get(`/admin/khata/${party}`, 'admin-token');
   assert.match(st.body, /Bill No\. 1</);
   assert.match(st.body, /UTR998/, 'payments are still loaded for the full statement');
-  assert.match(st.body, /Show payments &amp; returns too/);
+  assert.match(st.body, /Show bills only/, 'the full statement shows by default');
   const b = await get(`/admin/khata/bill/${bill}`, 'admin-token');
   assert.match(b.body, /<th[^>]*>Bill No\.<\/th>\s*<td[^>]*>1<\/td>/);
   assert.match(b.body, /not a GST invoice/);

@@ -8,8 +8,8 @@
   const p = $derived(data.party);
   let editing = $state(false);
   let paying = $state(false);
-  // The list shows bills only (payments and returns are on the bills); the full statement is one tap away.
-  let showAll = $state(false);
+  // The full statement by default; "Show bills only" narrows it to the bills.
+  let showAll = $state(true);
   const shown = $derived(showAll ? data.lines : data.lines.filter((l) => l.kind === 'bill'));
   async function printStatement() {
     showAll = true;

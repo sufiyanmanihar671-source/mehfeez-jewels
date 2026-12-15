@@ -102,17 +102,14 @@
     </div>
     <div class="field"><label for="e-addr">Address</label><input id="e-addr" name="address" value={ev.address ?? ''} /></div>
     <div class="field"><label for="e-notes">Note</label><input id="e-notes" name="notes" value={ev.notes ?? ''} /></div>
-    <div class="form-grid form-grid--2 old">
+    <div class="old">
       <div class="field">
         <label for="e-open">Old balance ₹ (purana baaki)</label>
         <input id="e-open" name="opening_balance" type="number" inputmode="decimal" step="0.01" value={ev.opening_balance ?? ''} placeholder="0" />
         <span class="hint">Amount due from before the khata. Minus = advance.</span>
         {#if ee.opening_balance}<span class="field-error">{ee.opening_balance}</span>{/if}
       </div>
-      <div class="field">
-        <label for="e-odate">As on date</label>
-        <input id="e-odate" name="opening_date" type="date" value={ev.opening_date ?? ''} />
-      </div>
+
     </div>
     <div class="row">
       <button class="btn" type="submit">Save</button>
@@ -145,7 +142,7 @@
     <ul class="lines">
       {#each data.lines as l (l.kind + l.id)}
         <li class:cx={l.cancelled}>
-          <span class="d">{formatDate(l.date)}</span>
+          <span class="d">{l.kind === 'opening' ? 'Old account' : formatDate(l.date)}</span>
           <span class="what">
             {#if l.kind === 'bill'}
               <a href={`/admin/khata/bill/${l.id}`}><strong>{l.label}</strong></a>

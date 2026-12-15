@@ -20,7 +20,7 @@
       ...data.items.map((i) => `• ${i.description} — ${qtyText(i)} × ${rs(Number(i.rate))}${i.unit === 'kg' ? '/kg' : ''} = ${rs(Number(i.amount))}`),
       `Bill total: ${rs(Number(b.total))}`,
       ...(data.previousLines.length
-        ? ['', 'Previous account:', ...data.previousLines.map((l) => `${formatDate(l.date)}  ${l.label}  ${l.signed < 0 ? '−' : '+'}${rs(Math.abs(l.signed))}`), `Previous balance: ${rs(data.previous)}`]
+        ? ['', 'Previous account:', ...data.previousLines.map((l) => `${l.kind === 'opening' ? 'Old account' : formatDate(l.date)}  ${l.label}  ${l.signed < 0 ? '−' : '+'}${rs(Math.abs(l.signed))}`), `Previous balance: ${rs(data.previous)}`]
         : []),
       '',
       `Total balance due: ${rs(data.totalDue)}`,
@@ -97,7 +97,7 @@
           {/if}
           {#each data.previousLines as l (l.kind + l.id)}
             <tr class:pay={l.signed < 0}>
-              <td class="dt">{formatDate(l.date)}</td>
+              <td class="dt">{l.kind === 'opening' ? '' : formatDate(l.date)}</td>
               <td>{l.label}</td>
               <td class="n">{l.signed < 0 ? '− ' : '+ '}{inr(Math.abs(l.signed))}</td>
             </tr>

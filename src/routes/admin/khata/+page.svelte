@@ -67,17 +67,14 @@
     </div>
     <div class="old">
       <p class="old-h">Old balance <span class="muted">(purana baaki, from before the khata — leave empty if none)</span></p>
-      <div class="form-grid form-grid--2">
+      <div>
         <div class="field">
           <label for="p-open">Amount due ₹</label>
           <input id="p-open" name="opening_balance" type="number" inputmode="decimal" step="0.01" value={v.opening_balance ?? ''} placeholder="0" />
           <span class="hint">Use a minus sign if the customer has paid you in advance.</span>
           {#if e.opening_balance}<span class="field-error">{e.opening_balance}</span>{/if}
         </div>
-        <div class="field">
-          <label for="p-odate">As on date</label>
-          <input id="p-odate" name="opening_date" type="date" value={v.opening_date ?? ''} />
-        </div>
+
       </div>
     </div>
     <div class="row">

@@ -93,7 +93,7 @@ export async function accountEntries(supabase: SupabaseClient, partyId: string):
   const opening = Number(party?.opening_balance ?? 0);
   const list: Omit<Entry, 'signed'>[] = [
     ...(opening
-      ? [{ kind: 'opening' as const, id: 'opening', date: String(party?.opening_date ?? String(party?.created_at ?? '').slice(0, 10)), at: '0000', label: opening < 0 ? 'Opening balance (advance, old account)' : 'Opening balance (old account)', amount: opening, cancelled: false }]
+      ? [{ kind: 'opening' as const, id: 'opening', date: '', at: '0000', label: opening < 0 ? 'Opening balance (advance, old account)' : 'Opening balance (old account)', amount: opening, cancelled: false }]
       : []),
     ...(bills ?? []).map((b) => ({ kind: 'bill' as const, id: b.id, date: b.bill_date, at: b.created_at, label: `Bill No. ${b.bill_no}`, amount: Number(b.total), cancelled: b.status !== 'issued' })),
     ...(pays ?? []).map((p) => ({

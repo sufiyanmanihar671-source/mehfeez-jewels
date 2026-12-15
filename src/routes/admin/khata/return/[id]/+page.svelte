@@ -90,7 +90,7 @@
           <tr class="sub"><td colspan="3">Previous account</td></tr>
           {#if data.earlier.count}<tr><td></td><td>Earlier balance ({data.earlier.count} older entries)</td><td class="n">{inr(data.earlier.balance)}</td></tr>{/if}
           {#each data.previousLines as l (l.kind + l.id)}
-            <tr class:pay={l.signed < 0}><td class="dt">{formatDate(l.date)}</td><td>{l.label}</td><td class="n">{l.signed < 0 ? '− ' : '+ '}{inr(Math.abs(l.signed))}</td></tr>
+            <tr class:pay={l.signed < 0}><td class="dt">{l.kind === 'opening' ? '' : formatDate(l.date)}</td><td>{l.label}</td><td class="n">{l.signed < 0 ? '− ' : '+ '}{inr(Math.abs(l.signed))}</td></tr>
           {/each}
         {/if}
         <tr class="line"><td></td><td><strong>Balance before this return</strong></td><td class="n"><strong>{inr(data.previous)}</strong></td></tr>

@@ -14,6 +14,12 @@
   let editorEl = $state<HTMLElement>();
 
   const mains = $derived(data.all.filter((c) => !c.parent_id));
+  // Quick search: a main category shows if it or one of its subcategories matches.
+  let q = $state('');
+  const term = $derived(q.trim().toLowerCase());
+  const hit = (c: Category) => c.name.toLowerCase().includes(term) || c.slug.includes(term);
+  const shown = $derived(term ? mains.filter((m) => hit(m) || subsOf(m.id).some(hit)) : mains);
+  const subsShown = (m: Category) => (term && !hit(m) ? subsOf(m.id).filter(hit) : subsOf(m.id));
   const subsOf = (id: string) => data.all.filter((c) => c.parent_id === id);
   const count = (id: string) => data.productCounts[id] ?? 0;
   const total = (id: string) => count(id) + subsOf(id).reduce((a, s) => a + count(s.id), 0);
@@ -206,8 +212,15 @@
   </div>
 {/snippet}
 
+{#if data.all.length}
+  <div class="find">
+    <input type="search" bind:value={q} placeholder="Search a category or subcategory…" aria-label="Search categories" />
+    {#if term}<span class="muted">{shown.length} found</span>{/if}
+  </div>
+{/if}
+
 <div class="list">
-  {#each mains as m (m.id)}
+  {#each shown as m (m.id)}
     {@const subs = subsOf(m.id)}
     <section class="group" class:off={!m.is_active}>
       <article class="cat">
@@ -229,7 +242,7 @@
       </article>
 
       <div class="subs">
-        {#each subs as s (s.id)}
+        {#each subsShown(m) as s (s.id)}
           <article class="cat small" class:off={!s.is_active}>
             {@render thumb(s)}
             <div class="body">
@@ -246,7 +259,7 @@
       </div>
     </section>
   {:else}
-    <p class="muted">No categories yet — tap “+ Add category”.</p>
+    <p class="muted">{term ? `Nothing matches “${q}”.` : 'No categories yet — tap “+ Add category”.'}</p>
   {/each}
 </div>
 
@@ -274,6 +287,9 @@
   .del { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: -6px 0 20px; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; }
 
+  .find { position: sticky; top: var(--header-h, 0px); z-index: 5; display: flex; gap: 10px; align-items: center; margin: 6px 0 0; padding: 8px 0; background: var(--ivory); }
+  .find input { flex: 1; min-height: 46px; border-radius: 999px; padding: 0 18px; }
+  @media (max-width: 959px) { .find { top: 56px; } }
   .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; margin-top: 18px; align-items: start; }
   .group { background: var(--white); border: 1px solid var(--line, #e8dccf); border-radius: 14px; padding: 10px; }
   .cat { display: flex; gap: 12px; }

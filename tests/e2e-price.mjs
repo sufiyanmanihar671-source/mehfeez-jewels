@@ -327,8 +327,9 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(st.body, /Bill No\. 1</);
   assert.match(st.body, /UTR998/);
   const b = await get(`/admin/khata/bill/${bill}`, 'admin-token');
-  assert.match(b.body, /Bill No\. 1</);
+  assert.match(b.body, /<dt[^>]*>Bill No\.<\/dt>\s*<dd[^>]*>1<\/dd>/);
   assert.match(b.body, /not a GST invoice/);
+  assert.match(b.body, /Indian Rupees Ten Lakh Only/, 'amount in words');
   assert.match(b.body, /Payments received after this bill/, 'bill 1 lists the payments made after it');
   assert.match(b.body, /6,00,000/, 'bill 1: 10 lakh - 2 - 2 = 6 lakh left');
   // bill 2 carries the old 6 lakh forward: previous hisaab + this bill = 10 lakh

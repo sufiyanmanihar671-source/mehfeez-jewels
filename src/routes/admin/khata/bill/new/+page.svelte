@@ -5,8 +5,8 @@
   import { formatPrice } from '$lib/format';
   let { data, form } = $props();
 
-  type Row = { description: string; variant_id: string; qty: string; rate: string };
-  const blank = (): Row => ({ description: '', variant_id: '', qty: '', rate: '' });
+  type Row = { description: string; variant_id: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string; colours?: string[] };
+  const blank = (): Row => ({ description: '', variant_id: '', unit: 'pcs', qty: '', rate: '' });
   // Start values (after a failed save, keep what was typed).
   const start = untrack(() => ({
     rows: (form?.values?.items as Row[] | undefined)?.length ? (form!.values!.items as Row[]) : [blank(), blank()],
@@ -16,13 +16,31 @@
   let party = $state(start.party);
   let busy = $state(false);
 
-  const byLabel = $derived(new Map(data.picks.map((p) => [p.label, p])));
-  const pickOf = (r: Row) => data.picks.find((p) => p.variant_id === r.variant_id);
-  function chose(r: Row) {
-    const p = byLabel.get(r.description);
-    r.variant_id = p?.variant_id ?? '';
-    if (p && !r.rate && p.rate !== null) r.rate = String(p.rate);
-    if (p && !r.qty) r.qty = '1';
+  type Pick = (typeof data.picks)[number];
+  const byLabel = $derived(new Map(data.picks.map((p) => [p.label.toLowerCase(), p])));
+  const bySku = $derived(
+    data.picks.reduce((m, p) => m.set(p.sku.toLowerCase(), [...(m.get(p.sku.toLowerCase()) ?? []), p]), new Map<string, Pick[]>())
+  );
+  const pickOf = (r: Row) => data.picks.find((p) => p.key === r.pick);
+  function use(r: Row, p: Pick) {
+    r.pick = p.key;
+    r.variant_id = p.variant_id ?? '';
+    r.description = p.label;
+    r.unit = 'pcs';
+    r.colours = undefined;
+    r.rate = p.rate !== null ? String(p.rate) : r.rate;
+    if (!r.qty) r.qty = '1';
+  }
+  // Typing a SKU (e.g. MJ-BR-001) or choosing from the list fills the design, colour and price.
+  function typed(r: Row) {
+    const t = r.description.trim().toLowerCase();
+    const exact = byLabel.get(t);
+    if (exact) return use(r, exact);
+    const sameSku = bySku.get(t);
+    r.pick = undefined;
+    r.variant_id = '';
+    if (sameSku?.length === 1) return use(r, sameSku[0]);
+    r.colours = sameSku && sameSku.length > 1 ? sameSku.map((p) => p.key) : undefined;
   }
   const amount = (r: Row) => (Number(r.qty) || 0) * (Number(r.rate) || 0);
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
@@ -65,7 +83,7 @@
   </div>
 
   <datalist id="picks">
-    {#each data.picks as p (p.variant_id)}<option value={p.label}></option>{/each}
+    {#each data.picks as p (p.key)}<option value={p.label}></option>{/each}
   </datalist>
 
   <div class="items">
@@ -74,16 +92,34 @@
       <div class="item">
         <div class="field desc">
           <label for={`d${i}`}>Item {i + 1}</label>
-          <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => chose(r)} placeholder="Type SKU / design, or any item" autocomplete="off" />
+          <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(r)} placeholder="Type SKU (e.g. MJ-BR-001) or any item" autocomplete="off" />
           <input type="hidden" name="item_variant" value={r.variant_id} />
-          {#if pk}<span class="hint">From catalogue · {pk.stock === null ? 'stock not counted' : `${pk.stock} in stock`}</span>{/if}
+          {#if r.colours}
+            <div class="colours">
+              <span class="hint">Choose the colour:</span>
+              {#each r.colours as key (key)}
+                {@const c = data.picks.find((p) => p.key === key)}
+                {#if c}<button type="button" class="chip" onclick={() => use(r, c)}>{c.colour}{c.stock !== null ? ` (${c.stock})` : ''}</button>{/if}
+              {/each}
+            </div>
+          {:else if pk}
+            <span class="hint">From catalogue · {pk.stock === null ? 'stock not counted' : `${pk.stock} pcs in stock`}{pk.rate === null ? ' · no price set, enter the rate' : ''}</span>
+          {/if}
         </div>
         <div class="field">
-          <label for={`q${i}`}>Qty</label>
-          <input id={`q${i}`} name="item_qty" type="number" inputmode="numeric" min="1" step="1" bind:value={r.qty} />
+          <label for={`u${i}`}>Unit</label>
+          <select id={`u${i}`} name="item_unit" bind:value={r.unit} disabled={!!r.variant_id}>
+            <option value="pcs">Pcs</option>
+            <option value="kg">Kg</option>
+          </select>
+          {#if r.variant_id}<input type="hidden" name="item_unit" value="pcs" />{/if}
         </div>
         <div class="field">
-          <label for={`r${i}`}>Rate ₹</label>
+          <label for={`q${i}`}>{r.unit === 'kg' ? 'Weight (kg)' : 'Qty (pcs)'}</label>
+          <input id={`q${i}`} name="item_qty" type="number" inputmode="decimal" min={r.unit === 'kg' ? '0.001' : '1'} step={r.unit === 'kg' ? '0.001' : '1'} bind:value={r.qty} />
+        </div>
+        <div class="field">
+          <label for={`r${i}`}>Rate ₹{r.unit === 'kg' ? ' / kg' : ' / pc'}</label>
           <input id={`r${i}`} name="item_rate" type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.rate} />
         </div>
         <div class="amt">
@@ -112,16 +148,19 @@
   .sub { margin: -6px 0 14px; }
   .bill { display: grid; gap: 14px; }
   .items { display: grid; gap: 10px; }
-  .item { display: grid; grid-template-columns: minmax(0, 1fr) 90px 120px 130px; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--charcoal-08); border-radius: 12px; background: var(--ivory); }
+  .item { display: grid; grid-template-columns: minmax(0, 1fr) 84px 100px 120px 120px; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--charcoal-08); border-radius: 12px; background: var(--ivory); }
   .amt { display: grid; gap: 2px; padding-top: 22px; text-align: right; font-variant-numeric: tabular-nums lining-nums; }
   .amt .muted { font-size: 0.75rem; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; justify-self: end; }
   .add { justify-self: start; }
+  .colours { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  .chip { border: 1px solid var(--burgundy); background: var(--white); color: var(--burgundy); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+  .chip:hover { background: var(--burgundy); color: var(--white); }
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--charcoal-08); padding-top: 12px; }
   .tot { display: grid; }
   .tot strong { font-size: 1.6rem; color: var(--burgundy); font-variant-numeric: tabular-nums lining-nums; }
   @media (max-width: 700px) {
-    .item { grid-template-columns: 1fr 1fr; }
+    .item { grid-template-columns: 1fr 1fr 1fr; }
     .desc { grid-column: 1 / -1; }
     .amt { grid-column: 1 / -1; padding-top: 0; display: flex; justify-content: space-between; align-items: baseline; text-align: left; }
     .foot .btn { width: 100%; }

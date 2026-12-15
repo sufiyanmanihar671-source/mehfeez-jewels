@@ -14,18 +14,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const priceOf = (pid: string, vid: string | null) =>
     prices?.find((p) => p.product_id === pid && p.variant_id === vid)?.price ?? prices?.find((p) => p.product_id === pid && !p.variant_id)?.price ?? null;
   const byId = new Map((products ?? []).map((p) => [p.id, p]));
-  // Catalogue picks: one per colour (stock goes down when billed).
-  const picks = (variants ?? [])
-    .filter((v) => v.is_active !== false && byId.has(v.product_id))
-    .map((v) => {
+  // Catalogue picks: one per colour (stock goes down when billed); a design without colours is one pick (no stock count).
+  const num = (x: unknown) => (x === null || x === undefined ? null : Number(x));
+  const active = (variants ?? []).filter((v) => v.is_active !== false && byId.has(v.product_id));
+  const withColours = new Set(active.map((v) => v.product_id));
+  const picks = [
+    ...active.map((v) => {
       const p = byId.get(v.product_id)!;
-      return {
-        variant_id: v.id,
-        label: `${p.sku} · ${p.name} · ${v.name}`,
-        stock: v.stock_quantity as number | null,
-        rate: priceOf(p.id, v.id) === null ? null : Number(priceOf(p.id, v.id))
-      };
-    });
+      return { key: v.id, variant_id: v.id as string | null, sku: p.sku as string, colour: v.name as string, label: `${p.sku} · ${p.name} · ${v.name}`, stock: v.stock_quantity as number | null, rate: num(priceOf(p.id, v.id)) };
+    }),
+    ...(products ?? [])
+      .filter((p) => !withColours.has(p.id))
+      .map((p) => ({ key: p.id, variant_id: null, sku: p.sku as string, colour: '', label: `${p.sku} · ${p.name}`, stock: null, rate: num(priceOf(p.id, null)) }))
+  ];
   return { parties: parties ?? [], picks, party: url.searchParams.get('party') ?? '', today: new Date().toISOString().slice(0, 10) };
 };
 
@@ -39,22 +40,24 @@ export const actions: Actions = {
     const col = (k: string) => form.getAll(k).map((x) => String(x));
     const desc = col('item_description');
     const vids = col('item_variant');
+    const units = col('item_unit');
     const qtys = col('item_qty');
     const rates = col('item_rate');
-    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], qty: qtys[i], rate: rates[i] })) };
+    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], unit: units[i] === 'kg' ? 'kg' : 'pcs', qty: qtys[i], rate: rates[i] })) };
 
     let message = '';
     if (!/^[0-9a-f-]{36}$/i.test(party_id)) message = 'Choose the customer.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(bill_date)) message ||= 'Choose the bill date.';
-    const items: { variant_id?: string; description: string; qty: number; rate: number }[] = [];
+    const items: { variant_id?: string; description: string; unit: string; qty: number; rate: number }[] = [];
     values.items.forEach((r, i) => {
       if (!r.description.trim() && !r.qty.trim() && !r.rate.trim()) return; // empty row
       const qty = Number(r.qty);
       const rate = Number(r.rate);
       if (!r.description.trim()) message ||= `Line ${i + 1}: write or choose the item.`;
-      else if (!Number.isInteger(qty) || qty < 1) message ||= `Line ${i + 1}: quantity must be a whole number.`;
+      else if (!(qty > 0)) message ||= `Line ${i + 1}: enter the quantity.`;
+      else if (r.unit === 'pcs' && !Number.isInteger(qty)) message ||= `Line ${i + 1}: pieces must be a whole number (use Kg for weight).`;
       else if (!Number.isFinite(rate) || rate < 0 || r.rate.trim() === '') message ||= `Line ${i + 1}: enter the rate.`;
-      else items.push({ ...(/^[0-9a-f-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : {}), description: r.description.trim().slice(0, 200), qty, rate });
+      else items.push({ ...(/^[0-9a-f-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : {}), description: r.description.trim().slice(0, 200), unit: r.unit, qty, rate });
     });
     if (!items.length) message ||= 'Add at least one item.';
     if (message) return fail(400, { values, message });

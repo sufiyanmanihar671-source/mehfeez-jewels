@@ -330,7 +330,7 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b.body, /<dt[^>]*>Bill No\.<\/dt>\s*<dd[^>]*>1<\/dd>/);
   assert.match(b.body, /not a GST invoice/);
   assert.match(b.body, /Indian Rupees Ten Lakh Only/, 'amount in words');
-  assert.match(b.body, /Payments received after this bill/, 'bill 1 lists the payments made after it');
+  assert.match(b.body, /Payments and returns after this bill/, 'bill 1 lists the payments made after it');
   assert.match(b.body, /6,00,000/, 'bill 1: 10 lakh - 2 - 2 = 6 lakh left');
   // bill 2 carries the old 6 lakh forward: previous hisaab + this bill = 10 lakh
   const b2 = await get('/admin/khata/bill/b2222222-2222-4222-8222-222222222222', 'admin-token');
@@ -340,7 +340,24 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b2.body, /6,00,000/);
   assert.match(b2.body, /10,00,000/);
   assert.equal((await get('/admin/khata/bill/new', 'admin-token')).status, 200);
-  for (const path of ['/admin/khata', `/admin/khata/${party}`, `/admin/khata/bill/${bill}`, '/admin/khata/bill/new']) {
+  // Sale-or-return customer: 1,07,500 billed (incl. 2.5 kg), 20,000 paid, 40 pcs returned -> 47,500
+  const sana = 'a2222222-2222-4222-8222-222222222222';
+  const ss = await get(`/admin/khata/${sana}`, 'admin-token');
+  assert.match(ss.body, /Goods return No\. 1/);
+  assert.match(ss.body, /Goods with customer/);
+  assert.match(ss.body, /60 pcs \(of 100\)/);
+  const rn = await get(`/admin/khata/return/new?party=${sana}`, 'admin-token');
+  assert.equal(rn.status, 200);
+  assert.match(rn.body, /with customer 60 pcs/);
+  assert.match(rn.body, /with customer 2\.5 kg/);
+  const rv = await get('/admin/khata/return/e1111111-1111-4111-8111-111111111111', 'admin-token');
+  assert.match(rv.body, /Goods return/);
+  assert.match(rv.body, /Indian Rupees Forty Thousand Only/);
+  assert.match(rv.body, /87,500/, 'balance before the return');
+  assert.match(rv.body, /47,500/, 'balance after the return');
+  const b3 = await get('/admin/khata/bill/b3333333-3333-4333-8333-333333333333', 'admin-token');
+  assert.match(b3.body, /2\.5 kg/);
+  for (const path of ['/admin/khata', `/admin/khata/${party}`, `/admin/khata/bill/${bill}`, '/admin/khata/bill/new', `/admin/khata/return/new?party=${sana}`, '/admin/khata/return/e1111111-1111-4111-8111-111111111111']) {
     for (const token of [undefined, 'approved-token', 'pending-token']) {
       const x = await get(path, token);
       assert.notEqual(x.status, 200, `${path} must not open for ${token ?? 'guests'}`);

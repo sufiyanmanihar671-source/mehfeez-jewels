@@ -180,10 +180,11 @@ export async function runBackup(root: DirHandle, onProgress: Progress = () => {}
   };
   for (const b of t('credit_bills')) if (b.status === 'issued') addTo(b.party_id, 'billed', b.total);
   for (const p of t('party_payments')) if (p.status === 'received') addTo(p.party_id, 'paid', p.amount);
+  for (const r of t('credit_returns')) if (r.status === 'received') addTo(r.party_id, 'paid', r.total);
   await put(
     'Khata.csv',
     csv(
-      ['Customer', 'Phone', 'City', 'Bills ₹', 'Paid ₹', 'Baaki ₹'],
+      ['Customer', 'Phone', 'City', 'Bills ₹', 'Paid + returned ₹', 'Balance ₹'],
       t('parties').map((p) => {
         const b = bal.get(String(p.id)) ?? { billed: 0, paid: 0 };
         return [p.name, p.phone, p.city, b.billed, b.paid, Math.round((b.billed - b.paid) * 100) / 100];
@@ -192,17 +193,29 @@ export async function runBackup(root: DirHandle, onProgress: Progress = () => {}
   );
   const entries = [
     ...t('credit_bills').map((b) => [b.bill_date, parties.get(String(b.party_id))?.name ?? '', `Bill ${b.bill_no}`, b.total, '', b.status]),
-    ...t('party_payments').map((p) => [p.pay_date, parties.get(String(p.party_id))?.name ?? '', `Payment (${p.method}${p.reference ? ' ' + p.reference : ''})`, '', p.amount, p.status])
+    ...t('party_payments').map((p) => [p.pay_date, parties.get(String(p.party_id))?.name ?? '', `Payment (${p.method}${p.reference ? ' ' + p.reference : ''})`, '', p.amount, p.status]),
+    ...t('credit_returns').map((r) => [r.return_date, parties.get(String(r.party_id))?.name ?? '', `Goods return ${r.return_no}`, '', r.total, r.status])
   ].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  await put('Khata entries.csv', csv(['Date', 'Customer', 'Entry', 'Bill ₹', 'Paid ₹', 'Status'], entries));
+  await put('Khata entries.csv', csv(['Date', 'Customer', 'Entry', 'Bill ₹', 'Paid / returned ₹', 'Status'], entries));
   const cbills = byId(t('credit_bills'));
   await put(
     'Khata bill items.csv',
     csv(
-      ['Customer', 'Bill no.', 'Line', 'Item', 'Qty', 'Rate ₹', 'Amount ₹'],
+      ['Customer', 'Bill no.', 'Line', 'Item', 'Qty', 'Unit', 'Rate ₹', 'Amount ₹'],
       t('credit_bill_items').map((i) => {
         const cb = cbills.get(String(i.bill_id));
-        return [parties.get(String(cb?.party_id))?.name ?? '', cb?.bill_no ?? '', i.line_no, i.description, i.qty, i.rate, i.amount];
+        return [parties.get(String(cb?.party_id))?.name ?? '', cb?.bill_no ?? '', i.line_no, i.description, i.qty, i.unit ?? 'pcs', i.rate, i.amount];
+      })
+    )
+  );
+  const crets = byId(t('credit_returns'));
+  await put(
+    'Khata return items.csv',
+    csv(
+      ['Customer', 'Return no.', 'Date', 'Item', 'Qty', 'Unit', 'Rate ₹', 'Amount ₹', 'Status'],
+      t('credit_return_items').map((i) => {
+        const r = crets.get(String(i.return_id));
+        return [parties.get(String(r?.party_id))?.name ?? '', r?.return_no ?? '', r?.return_date ?? '', i.description, i.qty, i.unit, i.rate, i.amount, r?.status ?? ''];
       })
     )
   );

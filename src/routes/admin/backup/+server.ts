@@ -25,7 +25,9 @@ const TABLES = [
   'parties',
   'credit_bills',
   'credit_bill_items',
-  'party_payments'
+  'party_payments',
+  'credit_returns',
+  'credit_return_items'
 ] as const;
 
 const PAGE = 1000;

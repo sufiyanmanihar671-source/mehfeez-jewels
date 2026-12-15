@@ -63,3 +63,86 @@ export async function balances(supabase: SupabaseClient): Promise<Map<string, Ba
     ((data ?? []) as Balance[]).map((b) => [b.party_id, { ...b, billed: Number(b.billed), paid: Number(b.paid), balance: Number(b.balance) }])
   );
 }
+
+/** One line of a customer's account: a bill (+), a payment (−) or a goods return (−). */
+export type Entry = { kind: 'bill' | 'pay' | 'return'; id: string; date: string; at: string; label: string; amount: number; cancelled: boolean };
+
+const METHOD_SHORT: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank', cheque: 'Cheque', other: 'Other' };
+
+/** The customer's whole account in date order (cancelled rows included, flagged). */
+export async function accountEntries(supabase: SupabaseClient, partyId: string): Promise<Entry[]> {
+  const [{ data: bills }, { data: pays }, { data: rets }] = await Promise.all([
+    supabase.from('credit_bills').select('id, bill_no, bill_date, total, status, created_at').eq('party_id', partyId),
+    supabase.from('party_payments').select('id, pay_date, amount, method, reference, status, created_at').eq('party_id', partyId),
+    supabase.from('credit_returns').select('id, return_no, return_date, total, status, created_at').eq('party_id', partyId)
+  ]);
+  return [
+    ...(bills ?? []).map((b) => ({ kind: 'bill' as const, id: b.id, date: b.bill_date, at: b.created_at, label: `Bill No. ${b.bill_no}`, amount: Number(b.total), cancelled: b.status !== 'issued' })),
+    ...(pays ?? []).map((p) => ({
+      kind: 'pay' as const,
+      id: p.id,
+      date: p.pay_date,
+      at: p.created_at,
+      label: `Payment · ${METHOD_SHORT[p.method] ?? p.method}${p.reference ? ` · ${p.reference}` : ''}`,
+      amount: Number(p.amount),
+      cancelled: p.status !== 'received'
+    })),
+    ...(rets ?? []).map((r) => ({ kind: 'return' as const, id: r.id, date: r.return_date, at: r.created_at, label: `Goods return No. ${r.return_no}`, amount: Number(r.total), cancelled: r.status !== 'received' }))
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at));
+}
+
+export const sign = (e: Entry) => (e.kind === 'bill' ? e.amount : -e.amount);
+
+/**
+ * Account summary around one bill or return: earlier entries (last `show`, older ones folded into one
+ * balance), the document itself, and payments/returns after it until the next bill.
+ */
+export function summaryAround(all: Entry[], kind: 'bill' | 'return', id: string, show = 12) {
+  const live = all.filter((e) => !e.cancelled || (e.kind === kind && e.id === id));
+  const me = live.findIndex((e) => e.kind === kind && e.id === id);
+  const self = live[me];
+  const before = live.slice(0, me);
+  const nextBill = live.findIndex((e, i) => i > me && e.kind === 'bill');
+  const after = live.slice(me + 1, nextBill === -1 ? undefined : nextBill);
+  const previous = before.reduce((a, e) => a + sign(e), 0);
+  const hidden = before.slice(0, Math.max(0, before.length - show));
+  const selfAmount = self && !self.cancelled ? sign(self) : 0;
+  const totalDue = previous + selfAmount;
+  const afterBalance = totalDue + after.reduce((a, e) => a + sign(e), 0);
+  const balanceNow = all.filter((e) => !e.cancelled).reduce((a, e) => a + sign(e), 0);
+  return {
+    previousLines: before.slice(-show),
+    earlier: { balance: hidden.reduce((a, e) => a + sign(e), 0), count: hidden.length },
+    previous,
+    totalDue,
+    after,
+    afterBalance,
+    hasNextBill: nextBill !== -1,
+    balanceNow
+  };
+}
+
+/** Goods still with a customer: lines of their issued bills minus what came back on non-cancelled returns. */
+export async function goodsWithParty(supabase: SupabaseClient, partyId: string) {
+  const { data: bills } = await supabase.from('credit_bills').select('id, bill_no, bill_date').eq('party_id', partyId).eq('status', 'issued');
+  const billIds = (bills ?? []).map((b) => b.id);
+  if (!billIds.length) return [];
+  const [{ data: items }, { data: rets }] = await Promise.all([
+    supabase.from('credit_bill_items').select('id, bill_id, description, unit, qty, rate').in('bill_id', billIds),
+    supabase.from('credit_returns').select('id').eq('party_id', partyId).eq('status', 'received')
+  ]);
+  const retIds = (rets ?? []).map((r) => r.id);
+  const { data: back } = retIds.length ? await supabase.from('credit_return_items').select('bill_item_id, qty').in('return_id', retIds) : { data: [] };
+  const returned = new Map<string, number>();
+  for (const r of (back ?? []) as { bill_item_id: string; qty: number }[]) returned.set(r.bill_item_id, (returned.get(r.bill_item_id) ?? 0) + Number(r.qty));
+  const billOf = new Map((bills ?? []).map((b) => [b.id, b]));
+  return (items ?? [])
+    .map((i) => {
+      const b = billOf.get(i.bill_id)!;
+      const given = Number(i.qty);
+      const backQty = returned.get(i.id) ?? 0;
+      return { id: i.id, bill_no: String(b.bill_no), bill_date: String(b.bill_date), description: String(i.description), unit: String(i.unit ?? 'pcs'), given, back: backQty, left: Math.round((given - backQty) * 1000) / 1000, rate: Number(i.rate) };
+    })
+    .filter((l) => l.left > 0)
+    .sort((a, b) => a.bill_date.localeCompare(b.bill_date) || Number(a.bill_no) - Number(b.bill_no));
+}

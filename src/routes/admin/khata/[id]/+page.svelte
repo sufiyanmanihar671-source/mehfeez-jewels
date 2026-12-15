@@ -38,12 +38,13 @@
 <div class="bal" class:clear={data.balance <= 0}>
   <span class="l">{data.balance < 0 ? 'Advance (paid extra)' : data.balance === 0 ? 'Account settled' : 'Balance due'}</span>
   <span class="v">{formatPrice(Math.abs(data.balance))}</span>
-  <span class="s">Bills {formatPrice(data.billed)} · Paid {formatPrice(data.paid)}</span>
+  <span class="s">Bills {formatPrice(data.billed)} · Paid {formatPrice(data.paid)}{data.returned ? ` · Returned ${formatPrice(data.returned)}` : ''}</span>
 </div>
 
 <div class="acts">
   <button class="btn" type="button" onclick={() => (paying = !paying)}>₹ Receive payment</button>
   <a class="btn btn--outline" href={`/admin/khata/bill/new?party=${p.id}`}>+ New bill</a>
+  {#if data.goods.length}<a class="btn btn--outline" href={`/admin/khata/return/new?party=${p.id}`}>↩ Goods return</a>{/if}
   {#if wa && data.balance > 0}
     <a class="btn btn--outline" href={waLink(wa, reminder)} target="_blank" rel="noopener">WhatsApp reminder</a>
   {/if}
@@ -107,6 +108,21 @@
   </form>
 {/if}
 
+{#if data.goods.length}
+  <section class="card goods">
+    <h2>Goods with customer</h2>
+    <p class="muted small">Given on bills and not returned yet.</p>
+    <ul>
+      {#each data.goods as g (g.id)}
+        <li>
+          <span><strong>{g.description}</strong><span class="muted"> · Bill No. {g.bill_no}</span></span>
+          <span class="q">{Number(g.left)} {g.unit}{g.back ? ` (of ${Number(g.given)})` : ''}</span>
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
 <section class="card statement">
   <div class="st-head">
     <h2>Account statement</h2>
@@ -120,6 +136,8 @@
           <span class="what">
             {#if l.kind === 'bill'}
               <a href={`/admin/khata/bill/${l.id}`}><strong>{l.label}</strong></a>
+            {:else if l.kind === 'return'}
+              <a href={`/admin/khata/return/${l.id}`}><strong>{l.label}</strong></a>
             {:else}
               <strong>Payment · {METHODS[l.method ?? 'cash']}</strong>
               {#if l.reference}<span class="muted"> · {l.reference}</span>{/if}
@@ -178,6 +196,12 @@
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; }
   .badge { margin-left: 6px; }
   .print-only { display: none; }
+  .goods { display: grid; gap: 6px; margin-bottom: 14px; }
+  .goods h2 { font-size: 1.3rem; margin: 0; }
+  .goods ul { list-style: none; margin: 0; padding: 0; }
+  .goods li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--charcoal-08); font-size: 0.92rem; }
+  .goods .q { font-weight: 700; white-space: nowrap; color: var(--burgundy); }
+  .small { font-size: 0.82rem; margin: 0; }
   @media (max-width: 600px) {
     .lines li { grid-template-columns: minmax(0, 1fr) auto; }
     .d { grid-column: 1 / -1; }

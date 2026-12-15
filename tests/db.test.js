@@ -460,3 +460,57 @@ test('udhaar khata: bills numbered 1, 2, 3 per customer (no GST, gap-free), stoc
   await assert.rejects(as('authenticated', APPROVED, `select public.admin_add_payment($1, 10)`, [party.id]), /Admins only|permission/);
   await assert.rejects(as('authenticated', APPROVED, `insert into public.parties (name) values ('Hacker')`), /row-level security|permission/);
 });
+
+test('khata: kg items (decimal qty) and goods returns (never more than is with the customer, stock comes back, balance drops)', async () => {
+  const P = '11111111-1111-1111-1111-111111111111';
+  const adm = (sql, params) => as('authenticated', ADMIN, sql, params);
+  const { rows: [party] } = await adm(`insert into public.parties (name) values ('Return Test Traders') returning id`);
+  const { rows: [v] } = await db.query(`insert into public.product_variants (product_id, name, colour_slug, stock_quantity) values ('${P}', 'Return Red', 'return-red', 100) returning id`);
+  const stock = async () => (await db.query(`select stock_quantity from public.product_variants where id = '${v.id}'`)).rows[0].stock_quantity;
+  const bal = async () => Number((await adm(`select balance from public.party_balances where party_id = $1`, [party.id])).rows[0].balance);
+
+  const bill = (await adm(`select public.admin_create_credit_bill($1::jsonb) id`, [JSON.stringify({ party_id: party.id, items: [
+    { variant_id: v.id, unit: 'pcs', qty: 100, rate: 1000 },
+    { description: 'Silver-plated chain', unit: 'kg', qty: 2.5, rate: 3000 }
+  ] })])).rows[0].id;
+  assert.equal(Number((await adm(`select total from public.credit_bills where id = $1`, [bill])).rows[0].total), 107500, '100×1000 + 2.5 kg×3000');
+  assert.equal(await stock(), 0);
+  await assert.rejects(adm(`select public.admin_create_credit_bill($1::jsonb)`, [JSON.stringify({ party_id: party.id, items: [{ description: 'x', unit: 'pcs', qty: 1.5, rate: 1 }] })]), /whole number/);
+  await assert.rejects(adm(`select public.admin_create_credit_bill($1::jsonb)`, [JSON.stringify({ party_id: party.id, items: [{ variant_id: v.id, unit: 'kg', qty: 1, rate: 1 }] })]), /sold in pieces/);
+
+  const items = (await adm(`select id, unit from public.credit_bill_items where bill_id = $1 order by line_no`, [bill])).rows;
+  const ret = (list) => adm(`select public.admin_create_credit_return($1::jsonb) id`, [JSON.stringify({ party_id: party.id, return_date: '2027-01-25', items: list })]);
+  await adm(`select public.admin_add_payment($1, 20000)`, [party.id]);
+
+  // Return 1: 40 pcs + 0.5 kg
+  const r1 = (await ret([{ bill_item_id: items[0].id, qty: 40 }, { bill_item_id: items[1].id, qty: 0.5 }])).rows[0].id;
+  const rr = (await adm(`select return_no, total from public.credit_returns where id = $1`, [r1])).rows[0];
+  assert.equal(rr.return_no, '1');
+  assert.equal(Number(rr.total), 41500);
+  assert.equal(await stock(), 40, 'returned pieces are back in stock');
+  assert.equal(await bal(), 107500 - 20000 - 41500);
+  assert.equal(Number((await adm(`select public.credit_item_outstanding($1) q`, [items[0].id])).rows[0].q), 60);
+
+  // cannot return more than is with the customer; nothing is saved then
+  await assert.rejects(ret([{ bill_item_id: items[0].id, qty: 61 }]), /only 60 pcs/);
+  assert.equal(await stock(), 40);
+  // another customer's item cannot be returned here
+  const { rows: [other] } = await adm(`insert into public.parties (name) values ('Other Shop') returning id`);
+  await assert.rejects(adm(`select public.admin_create_credit_return($1::jsonb)`, [JSON.stringify({ party_id: other.id, items: [{ bill_item_id: items[0].id, qty: 1 }] })]), /not found on this customer/);
+
+  // a bill with returns cannot be cancelled; cancel the return first (stock goes out again)
+  await assert.rejects(adm(`select public.admin_cancel_credit_bill($1)`, [bill]), /Cancel those returns first/);
+  await adm(`select public.admin_cancel_credit_return($1)`, [r1]);
+  assert.equal(await stock(), 0);
+  assert.equal(await bal(), 107500 - 20000);
+  assert.equal(Number((await adm(`select public.credit_item_outstanding($1) q`, [items[0].id])).rows[0].q), 100);
+
+  // admin-only
+  for (const [role, uid] of [['anon', null], ['authenticated', APPROVED]]) {
+    for (const t of ['credit_returns', 'credit_return_items']) {
+      const r = await as(role, uid, `select * from public.${t}`).catch(() => ({ rows: [] }));
+      assert.equal(r.rows.length, 0, `${uid ?? 'guest'} must not see ${t}`);
+    }
+  }
+  await assert.rejects(as('authenticated', APPROVED, `select public.admin_create_credit_return($1::jsonb)`, [JSON.stringify({ party_id: party.id, items: [{ bill_item_id: items[0].id, qty: 1 }] })]), /Admins only|permission/);
+});

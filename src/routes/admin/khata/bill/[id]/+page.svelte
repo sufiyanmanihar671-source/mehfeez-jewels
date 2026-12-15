@@ -11,20 +11,21 @@
   const digits = $derived((p?.phone ?? '').replace(/\D/g, ''));
   const wa = $derived(digits.length === 10 ? `91${digits}` : digits);
   const rs = (n: number) => formatPrice(n);
+  const qtyText = (i: { qty: number | string; unit?: string | null }) => (i.unit === 'kg' ? `${Number(i.qty)} kg` : `${Number(i.qty)}`);
   const message = $derived(
     [
       `Dear ${p?.name ?? 'Customer'},`,
       `Mehfeez Jewels — Bill No. ${b.bill_no}, dated ${formatDate(b.bill_date)}`,
       '',
-      ...data.items.map((i) => `• ${i.description} — ${i.qty} × ${rs(Number(i.rate))} = ${rs(Number(i.amount))}`),
+      ...data.items.map((i) => `• ${i.description} — ${qtyText(i)} × ${rs(Number(i.rate))}${i.unit === 'kg' ? '/kg' : ''} = ${rs(Number(i.amount))}`),
       `Bill total: ${rs(Number(b.total))}`,
       ...(data.previousLines.length
-        ? ['', 'Previous account:', ...data.previousLines.map((l) => `${formatDate(l.date)}  ${l.label}  ${l.kind === 'pay' ? '−' : '+'}${rs(l.amount)}`), `Previous balance: ${rs(data.previous)}`]
+        ? ['', 'Previous account:', ...data.previousLines.map((l) => `${formatDate(l.date)}  ${l.label}  ${l.kind !== 'bill' ? '−' : '+'}${rs(l.amount)}`), `Previous balance: ${rs(data.previous)}`]
         : []),
       '',
       `Total balance due: ${rs(data.totalDue)}`,
       `(${amountInWords(Math.max(0, data.totalDue))})`,
-      ...(data.after.length ? ['', 'Payments received after this bill:', ...data.after.map((l) => `${formatDate(l.date)}  ${l.label}  −${rs(l.amount)}`), `Balance due now: ${rs(data.afterBalance)}`] : []),
+      ...(data.after.length ? ['', 'Payments and returns after this bill:', ...data.after.map((l) => `${formatDate(l.date)}  ${l.label}  −${rs(l.amount)}`), `Balance due now: ${rs(data.afterBalance)}`] : []),
       '',
       'Thank you.'
     ].join('\n')
@@ -73,7 +74,7 @@
     <thead><tr><th>Sr.</th><th>Item description</th><th class="n">Qty</th><th class="n">Rate (₹)</th><th class="n">Amount (₹)</th></tr></thead>
     <tbody>
       {#each data.items as i (i.line_no)}
-        <tr><td>{i.line_no}</td><td>{i.description}</td><td class="n">{i.qty}</td><td class="n">{inr(Number(i.rate))}</td><td class="n">{inr(Number(i.amount))}</td></tr>
+        <tr><td>{i.line_no}</td><td>{i.description}</td><td class="n">{qtyText(i)}</td><td class="n">{inr(Number(i.rate))}{i.unit === 'kg' ? '/kg' : ''}</td><td class="n">{inr(Number(i.amount))}</td></tr>
       {/each}
     </tbody>
     <tfoot>
@@ -95,10 +96,10 @@
             <tr><td></td><td>Earlier balance ({data.earlier.count} older entries)</td><td class="n">{inr(data.earlier.balance)}</td></tr>
           {/if}
           {#each data.previousLines as l (l.kind + l.id)}
-            <tr class:pay={l.kind === 'pay'}>
+            <tr class:pay={l.kind !== 'bill'}>
               <td class="dt">{formatDate(l.date)}</td>
               <td>{l.label}</td>
-              <td class="n">{l.kind === 'pay' ? '− ' : '+ '}{inr(l.amount)}</td>
+              <td class="n">{l.kind !== 'bill' ? '− ' : '+ '}{inr(l.amount)}</td>
             </tr>
           {/each}
           <tr class="line"><td></td><td><strong>Previous balance</strong></td><td class="n"><strong>{inr(data.previous)}</strong></td></tr>
@@ -117,7 +118,7 @@
     {#if data.after.length}
       <table class="ledger">
         <tbody>
-          <tr class="sub"><td colspan="3">Payments received after this bill</td></tr>
+          <tr class="sub"><td colspan="3">Payments and returns after this bill</td></tr>
           {#each data.after as l (l.id)}
             <tr class="pay"><td class="dt">{formatDate(l.date)}</td><td>{l.label}</td><td class="n">− {inr(l.amount)}</td></tr>
           {/each}

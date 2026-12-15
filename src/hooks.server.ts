@@ -10,6 +10,22 @@ export const handle: Handle = async ({ event, resolve }) => {
   if (event.url.hostname === 'www.mehfeezjewels.com') {
     redirect(301, `https://mehfeezjewels.com${event.url.pathname}${event.url.search}`);
   }
+  // Phone keyboards capitalise the first letter ("/Admin") or add a space: send such addresses
+  // to the lowercase page instead of a 404. All page addresses on the site are lowercase.
+  {
+    const raw = event.url.pathname;
+    let clean = raw;
+    try {
+      clean = decodeURIComponent(raw);
+    } catch {
+      /* keep raw */
+    }
+    clean = clean.trim().replace(/\s+$/, '').toLowerCase();
+    if (/^\/(admin-?panel|admin\/login)\/?$/.test(clean)) clean = '/admin';
+    if (!raw.startsWith('/_app/') && !/\.[a-z0-9]+$/i.test(raw) && clean !== raw && encodeURI(clean) !== raw) {
+      redirect(308, `${encodeURI(clean)}${event.url.search}`);
+    }
+  }
   // Cloudflare preview addresses (*.pages.dev) must never show up in Google.
   const noindexHost = event.url.hostname.endsWith('.pages.dev');
 

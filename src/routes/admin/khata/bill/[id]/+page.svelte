@@ -3,7 +3,7 @@
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
   import { amountInWords, inr } from '$lib/gst';
-  import { colourList, groupLines, groupRate, splitDescription } from '$lib/khataGroups';
+  import { colourList, groupLines, groupRate, rateText, splitDescription } from '$lib/khataGroups';
   import { waLink } from '$lib/whatsapp';
   import { downloadBlob, safeFileName, sheetToPdf, shareFile } from '$lib/pdfShare';
   let { data, form } = $props();
@@ -29,7 +29,7 @@
       '',
       ...groupLines(data.items).map((g) => {
         const rate = groupRate(g);
-        const name = g.design ? `${g.design} (${g.lines.length > 1 ? colourList(g) : g.lines[0].colour})` : g.lines[0].description;
+        const name = g.design ? `${g.design} (${g.lines.length > 1 ? (rate === null ? g.lines.map((l) => `${l.colour} ${Number(l.qty)} × ${rs(Number(l.rate))}`).join(' · ') : colourList(g)) : g.lines[0].colour})` : g.lines[0].description;
         return `• ${name} — ${qtyText({ qty: g.qty, unit: g.unit })}${rate === null ? '' : ` × ${rs(rate)}`} = ${rs(g.amount)}`;
       }),
       `Bill total: ${rs(Number(b.total))}`,
@@ -149,10 +149,10 @@
         <tr>
           <td class="sr">{gi + 1}</td>
           <td>
-            {#if g.design}<span class="dn">{g.design}</span><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b></span>{/each}</span>{:else}<span class="dn">{i.description}</span>{/if}
+            {#if g.design}<span class="dn">{g.design}</span><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b>{#if rate === null} <i>@ {inr(Number(l.rate))}</i>{/if}</span>{/each}</span>{:else}<span class="dn">{i.description}</span>{/if}
           </td>
           <td class="n">{qtyText({ qty: g.qty, unit: g.unit })}</td>
-          <td class="n">{rate === null ? '—' : inr(rate)}</td>
+          <td class="n">{rateText(g, inr)}</td>
           <td class="n amt">{inr(g.amount)}</td>
         </tr>
       {/each}
@@ -256,6 +256,7 @@
   .amt { font-weight: 600; }
   .cols { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
   .chip { display: inline-block; padding: 1px 8px; border: 1px solid rgba(48, 35, 35, 0.18); border-radius: 999px; font-size: 0.76rem; color: #302323; background: #fff; white-space: nowrap; }
+  .chip i { font-style: normal; color: #5c4a4a; }
   .chip b { color: var(--burgundy); font-weight: 600; }
   .n { text-align: right !important; white-space: nowrap; }
   tfoot td { padding: 8px 10px; border: 0; }

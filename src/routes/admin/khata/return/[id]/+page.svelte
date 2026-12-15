@@ -3,7 +3,7 @@
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
   import { amountInWords, inr } from '$lib/gst';
-  import { colourList, groupLines, groupRate } from '$lib/khataGroups';
+  import { colourList, groupLines, groupRate, rateText } from '$lib/khataGroups';
   import { waLink } from '$lib/whatsapp';
   import { downloadBlob, safeFileName, sheetToPdf, shareFile } from '$lib/pdfShare';
   let { data, form } = $props();
@@ -130,10 +130,10 @@
         {@const rate = groupRate(g)}
         <tr>
           <td>{gi + 1}</td>
-          <td>{#if g.design}<strong>{g.design}</strong><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b></span>{/each}</span>{:else}{i.description}{/if}</td>
+          <td>{#if g.design}<strong>{g.design}</strong><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b>{#if rate === null} <i>@ {inr(Number(l.rate))}</i>{/if}</span>{/each}</span>{:else}{i.description}{/if}</td>
           <td>{i.bill_no ? `No. ${i.bill_no}` : ''}</td>
           <td class="n">{qtyText({ qty: g.qty, unit: g.unit })}</td>
-          <td class="n">{rate === null ? '—' : inr(rate)}</td>
+          <td class="n">{rateText(g, inr)}</td>
           <td class="n">{inr(g.amount)}</td>
         </tr>
       {/each}
@@ -202,6 +202,7 @@
   .items tbody tr:nth-child(even) { background: #fbf7f2; }
   .cols { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .chip { display: inline-block; padding: 1px 8px; border: 1px solid var(--charcoal-15, #ddd); border-radius: 999px; font-size: 0.76rem; color: #302323; background: #fff; white-space: nowrap; }
+  .chip i { font-style: normal; color: #5c4a4a; }
   .chip b { color: var(--burgundy); }
   .items tbody td { border-bottom: 1px solid var(--charcoal-08); }
   .n { text-align: right; white-space: nowrap; }

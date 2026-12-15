@@ -31,7 +31,7 @@ export function groupLines<T extends Line>(items: T[]): Group<T>[] {
   return out;
 }
 
-/** Same rate on every colour → that rate, otherwise null (show "—"). */
+/** Same rate on every colour → that rate, otherwise null (then each colour shows its own rate). */
 export const groupRate = <T extends Line>(g: Group<T>) => {
   const r = new Set(g.lines.map((l) => Number(l.rate)));
   return r.size === 1 ? Number(g.lines[0].rate) : null;
@@ -39,3 +39,11 @@ export const groupRate = <T extends Line>(g: Group<T>) => {
 
 /** "Ruby Red 100 · Emerald 50" */
 export const colourList = <T extends Line>(g: Group<T>) => g.lines.map((l) => `${l.colour} ${Number(l.qty)}`).join(' · ');
+
+/** Rate column text: "1,250.00", or "1,150.00 – 1,250.00" when colours are priced differently. */
+export const rateText = <T extends Line>(g: Group<T>, fmt: (n: number) => string) => {
+  const r = g.lines.map((l) => Number(l.rate));
+  const lo = Math.min(...r);
+  const hi = Math.max(...r);
+  return lo === hi ? fmt(lo) : `${fmt(lo)} – ${fmt(hi)}`;
+};

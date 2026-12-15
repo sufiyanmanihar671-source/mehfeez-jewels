@@ -14,6 +14,8 @@
   const wa = $derived(digits.length === 10 ? `91${digits}` : digits);
   const rs = (n: number) => formatPrice(n);
   const groups = $derived(groupLines(data.items));
+  // This bill's own total due: previous balance + this bill − goods returned from this bill.
+  const dueHere = $derived(data.totalDue - data.returnedTotal);
   const qtyText = (i: { qty: number | string; unit?: string | null }) => (i.unit === 'kg' ? `${Number(i.qty)} kg` : `${Number(i.qty)}`);
   const message = $derived(
     [
@@ -30,8 +32,9 @@
       `Previous balance: ${rs(data.base)}`,
       ...data.since.map((l) => `Less: ${l.kind === 'pay' ? 'Payment received' : 'Goods returned'} ${formatDate(l.date)}${l.kind === 'pay' ? ` (${l.label.replace(/^Payment · /, '')})` : ''}: −${rs(l.amount)}`),
       `This bill: +${rs(Number(b.total))}`,
-      `Total balance due: ${rs(data.totalDue)}`,
-      `(${amountInWords(Math.max(0, data.totalDue))})`,
+      ...data.returns.map((rt) => `Less: Goods returned (Return No. ${rt.return_no}, ${formatDate(rt.date)}): −${rs(rt.amount)}`),
+      `Total balance due: ${rs(dueHere)}`,
+      `(${amountInWords(Math.max(0, dueHere))})`,
       '',
       'Thank you.'
     ].join('\n')
@@ -161,12 +164,19 @@
         <dd class="less">− ₹{inr(l.amount)}</dd>
       {/each}
       <dt>This bill</dt><dd>+ ₹{inr(cancelled ? 0 : Number(b.total))}</dd>
+      {#each data.returns as rt (rt.id)}
+        <dt class="less">
+          Less: Goods returned · Return No. {rt.return_no} · {formatDate(rt.date)}
+          <span class="cols">{#each groupLines(rt.lines) as g, gi (gi)}{#if g.design}{#each g.lines as l (l.line_no)}<span class="chip">{l.colour ?? g.design} <b>× {Number(l.qty)}</b></span>{/each}{:else}<span class="chip">{g.lines[0].description} <b>× {qtyText({ qty: g.qty, unit: g.unit })}</b></span>{/if}{/each}</span>
+        </dt>
+        <dd class="less">− ₹{inr(rt.amount)}</dd>
+      {/each}
     </dl>
     <div class="due">
       <span>Total balance due</span>
-      <strong>₹{inr(data.totalDue)}</strong>
+      <strong>₹{inr(dueHere)}</strong>
     </div>
-    <p class="words"><span class="cap">In words</span>{amountInWords(Math.max(0, data.totalDue))}</p>
+    <p class="words"><span class="cap">In words</span>{amountInWords(Math.max(0, dueHere))}</p>
   </section>
 
   {#if b.notes}<p class="note"><span class="cap">Note</span>{b.notes}</p>{/if}

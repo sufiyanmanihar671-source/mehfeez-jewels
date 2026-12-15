@@ -126,7 +126,14 @@ createServer(async (req, res) => {
   else if (table === 'credit_bills') rows = user?.role === 'admin' ? eqf([creditBill, creditBill2, creditBill3], q, ['id', 'party_id']) : [];
   else if (table === 'credit_bill_items') rows = user?.role === 'admin' ? creditItems.filter((r) => (!q.bill_id || (q.bill_id.startsWith('in.(') ? q.bill_id.slice(4, -1).split(',').includes(r.bill_id) : r.bill_id === q.bill_id.replace('eq.', ''))) && (!q.id || (q.id.startsWith('in.(') ? q.id.slice(4, -1).split(',').includes(r.id) : r.id === q.id.replace('eq.', '')))).map((r) => ({ ...r, bill: { bill_no: [creditBill, creditBill2, creditBill3].find((b) => b.id === r.bill_id)?.bill_no } })) : [];
   else if (table === 'credit_returns') rows = user?.role === 'admin' ? eqf([creditReturn], q, ['id', 'party_id']) : [];
-  else if (table === 'credit_return_items') rows = user?.role === 'admin' ? creditReturnItems.filter((r) => !q.return_id || (q.return_id.startsWith('in.(') ? q.return_id.slice(4, -1).split(',').includes(r.return_id) : r.return_id === q.return_id.replace('eq.', ''))) : [];
+  else if (table === 'credit_return_items') {
+    const inList = (v, x) => (v.startsWith('in.(') ? v.slice(4, -1).split(',').includes(x) : x === v.replace('eq.', ''));
+    rows = user?.role === 'admin'
+      ? creditReturnItems
+          .filter((r) => (!q.return_id || inList(q.return_id, r.return_id)) && (!q.bill_item_id || inList(q.bill_item_id, r.bill_item_id)))
+          .map((r) => ({ ...r, ret: creditReturn }))
+      : [];
+  }
   else if (table === 'party_payments') rows = user?.role === 'admin' ? eqf(payments, q, ['party_id']) : [];
   else if (table === 'rpc/submit_enquiry') {
     enquiries.push(JSON.parse(body));

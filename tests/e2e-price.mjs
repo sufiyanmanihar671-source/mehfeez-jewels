@@ -367,6 +367,8 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(rv.body, /47,500/, 'balance after the return');
   const b3 = await get('/admin/khata/bill/b3333333-3333-4333-8333-333333333333', 'admin-token');
   assert.match(b3.body, /2\.5 kg/);
+  assert.match(b3.body, /Goods returned · Return No\. 1/, 'the return shows on the bill the goods came from');
+  assert.match(b3.body, /67,500/, '1,07,500 − 40,000 returned');
   for (const path of ['/admin/khata', `/admin/khata/${party}`, `/admin/khata/bill/${bill}`, '/admin/khata/bill/new', `/admin/khata/return/new?party=${sana}`, '/admin/khata/return/e1111111-1111-4111-8111-111111111111']) {
     for (const token of [undefined, 'approved-token', 'pending-token']) {
       const x = await get(path, token);

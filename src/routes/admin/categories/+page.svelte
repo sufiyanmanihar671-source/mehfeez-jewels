@@ -58,7 +58,7 @@
     <li><strong>Subcategory</strong> = a smaller group inside it, e.g. <em>Earrings → Jhumka</em>, <em>Earrings → Studs</em>. Tap <strong>+ Add subcategory</strong> on a category.</li>
     <li>A category <strong>with</strong> subcategories shows photo boxes on the website: “All …” (every design) and one per subcategory. Put its products in a subcategory.</li>
     <li>A category <strong>without</strong> subcategories shows its products directly.</li>
-    <li>Buyers see them in the website menu, the Discover button on phones, the homepage boxes and the Categories page — in the order shown here (▲ ▼).</li>
+    <li>Buyers see them in the website menu, the Discover button on phones, the homepage boxes and the Categories page — in the order shown here (▲ ▼ move one step, “⤒ Top” moves it to first place).</li>
     <li>Give each one a <strong>photo</strong>. <strong>Hide</strong> takes it off the website without deleting anything.</li>
   </ol>
 </details>
@@ -198,6 +198,7 @@
       <button class="btn btn--sm btn--outline" type="submit">{c.is_active ? 'Hide' : 'Show'}</button>
     </form>
     <span class="ord">
+      <form method="POST" action="?/move" use:enhance><input type="hidden" name="id" value={c.id} /><input type="hidden" name="dir" value="top" /><button class="top" disabled={i === 0} aria-label={`Move ${c.name} to the top`} title="Move to the top">⤒ Top</button></form>
       <form method="POST" action="?/move" use:enhance><input type="hidden" name="id" value={c.id} /><input type="hidden" name="dir" value="up" /><button disabled={i === 0} aria-label={`Move ${c.name} up`}>▲</button></form>
       <form method="POST" action="?/move" use:enhance><input type="hidden" name="id" value={c.id} /><input type="hidden" name="dir" value="down" /><button disabled={i === siblings.length - 1} aria-label={`Move ${c.name} down`}>▼</button></form>
     </span>
@@ -313,6 +314,7 @@
   .ord form { display: inline; }
   .ord button { border: 1px solid var(--charcoal-15); background: var(--white); border-radius: 8px; cursor: pointer; width: 34px; height: 34px; color: var(--burgundy); }
   .ord button:disabled { opacity: 0.3; cursor: default; }
+  .ord button.top { width: auto; padding: 0 10px; font: inherit; font-size: 0.82rem; font-weight: 600; }
 
   .subs { margin: 10px 0 0 22px; padding-left: 12px; border-left: 2px solid var(--cream, #f1e6da); display: grid; gap: 10px; }
   .addsub { justify-self: start; background: none; border: 1px dashed var(--burgundy, #650d26); color: var(--burgundy-deep, #650d26); border-radius: 999px; padding: 7px 14px; cursor: pointer; font: inherit; font-size: 0.88rem; }

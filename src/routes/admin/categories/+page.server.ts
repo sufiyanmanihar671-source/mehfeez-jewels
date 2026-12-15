@@ -83,7 +83,7 @@ export const actions: Actions = {
     const supabase = requireAdmin(locals);
     const form = await request.formData();
     const id = String(form.get('id'));
-    const dir = form.get('dir') === 'up' ? -1 : 1;
+    const how = String(form.get('dir'));
     // Move among its own level: main categories among main ones, subcategories inside their main category.
     const { data: me } = await supabase.from('categories').select('parent_id').eq('id', id).maybeSingle();
     let q = supabase.from('categories').select('id, sort_order');
@@ -91,9 +91,16 @@ export const actions: Actions = {
     const { data } = await q.order('sort_order').order('name');
     const list = data ?? [];
     const i = list.findIndex((c) => c.id === id);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= list.length) return { moved: false };
-    [list[i], list[j]] = [list[j], list[i]];
+    if (i < 0) return { moved: false };
+    if (how === 'top') {
+      // Straight to first place; the rest keep their order.
+      if (i === 0) return { moved: false };
+      list.unshift(...list.splice(i, 1));
+    } else {
+      const j = i + (how === 'up' ? -1 : 1);
+      if (j < 0 || j >= list.length) return { moved: false };
+      [list[i], list[j]] = [list[j], list[i]];
+    }
     await Promise.all(list.map((c, idx) => supabase.from('categories').update({ sort_order: idx + 1 }).eq('id', c.id)));
     return { moved: true };
   }

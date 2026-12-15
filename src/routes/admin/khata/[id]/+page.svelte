@@ -125,7 +125,7 @@
     <ul>
       {#each data.goods as g (g.id)}
         <li>
-          <span><strong>{g.description}</strong><span class="muted"> · Bill No. {g.bill_no}</span></span>
+          <span><strong>{g.description}</strong> · <a class="billno" href={`/admin/khata/bill/${g.bill_id}`}>Bill No. {g.bill_no}</a></span>
           <span class="q">{Number(g.left)} {g.unit}{g.back ? ` (of ${Number(g.given)})` : ''}</span>
         </li>
       {/each}
@@ -146,8 +146,10 @@
           <span class="what">
             {#if l.kind === 'bill'}
               <a href={`/admin/khata/bill/${l.id}`}><strong>{l.label}</strong></a>
+              <a class="open no-print" href={`/admin/khata/bill/${l.id}`}>Open bill ›</a>
             {:else if l.kind === 'return'}
               <a href={`/admin/khata/return/${l.id}`}><strong>{l.label}</strong></a>
+              <a class="open no-print" href={`/admin/khata/return/${l.id}`}>Open return ›</a>
             {:else if l.kind === 'opening'}
               <strong>{l.label}</strong>
             {:else}
@@ -214,6 +216,9 @@
   .goods h2 { font-size: 1.3rem; margin: 0; }
   .goods ul { list-style: none; margin: 0; padding: 0; }
   .goods li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--charcoal-08); font-size: 0.92rem; }
+  .billno { color: var(--burgundy); font-size: 0.88rem; text-decoration: underline; }
+  .open { display: inline-block; margin-left: 8px; padding: 3px 10px; border: 1px solid var(--burgundy); border-radius: 999px; font-size: 0.78rem; font-weight: 600; color: var(--burgundy); text-decoration: none !important; white-space: nowrap; }
+  .open:hover { background: var(--burgundy); color: var(--white); }
   .goods .q { font-weight: 700; white-space: nowrap; color: var(--burgundy); }
   .small { font-size: 0.82rem; margin: 0; }
   @media (max-width: 600px) {

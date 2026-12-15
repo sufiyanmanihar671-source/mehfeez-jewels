@@ -164,7 +164,7 @@ export async function goodsWithParty(supabase: SupabaseClient, partyId: string) 
       const b = billOf.get(i.bill_id)!;
       const given = Number(i.qty);
       const backQty = returned.get(i.id) ?? 0;
-      return { id: i.id, bill_no: String(b.bill_no), bill_date: String(b.bill_date), description: String(i.description), unit: String(i.unit ?? 'pcs'), given, back: backQty, left: Math.round((given - backQty) * 1000) / 1000, rate: Number(i.rate) };
+      return { id: i.id, bill_id: String(i.bill_id), bill_no: String(b.bill_no), bill_date: String(b.bill_date), description: String(i.description), unit: String(i.unit ?? 'pcs'), given, back: backQty, left: Math.round((given - backQty) * 1000) / 1000, rate: Number(i.rate) };
     })
     .filter((l) => l.left > 0)
     .sort((a, b) => a.bill_date.localeCompare(b.bill_date) || Number(a.bill_no) - Number(b.bill_no));

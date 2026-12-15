@@ -117,10 +117,12 @@ export async function accountEntries(supabase: SupabaseClient, partyId: string):
 export const sign = (e: Entry) => e.signed;
 
 /**
- * Account summary around one bill or return: earlier entries (last `show`, older ones folded into one
- * balance), the document itself, and payments/returns after it until the next bill.
+ * Account summary around one bill or return, kept short so a bill always fits on A4:
+ * the previous bill and the payments/returns after it are listed; everything older is one
+ * "Balance brought forward" line (at most `show` lines are listed). Then the document itself,
+ * and payments/returns after it until the next bill.
  */
-export function summaryAround(all: Entry[], kind: 'bill' | 'return', id: string, show = 12) {
+export function summaryAround(all: Entry[], kind: 'bill' | 'return', id: string, show = 8) {
   const live = all.filter((e) => !e.cancelled || (e.kind === kind && e.id === id));
   const me = live.findIndex((e) => e.kind === kind && e.id === id);
   const self = live[me];
@@ -128,13 +130,18 @@ export function summaryAround(all: Entry[], kind: 'bill' | 'return', id: string,
   const nextBill = live.findIndex((e, i) => i > me && e.kind === 'bill');
   const after = live.slice(me + 1, nextBill === -1 ? undefined : nextBill);
   const previous = before.reduce((a, e) => a + sign(e), 0);
-  const hidden = before.slice(0, Math.max(0, before.length - show));
+  let lastBill = -1;
+  before.forEach((e, k) => {
+    if (e.kind === 'bill') lastBill = k;
+  });
+  const from = Math.max(lastBill === -1 ? 0 : lastBill, before.length - show, 0);
+  const hidden = before.slice(0, from);
   const selfAmount = self && !self.cancelled ? sign(self) : 0;
   const totalDue = previous + selfAmount;
   const afterBalance = totalDue + after.reduce((a, e) => a + sign(e), 0);
   const balanceNow = all.filter((e) => !e.cancelled).reduce((a, e) => a + sign(e), 0);
   return {
-    previousLines: before.slice(-show),
+    previousLines: before.slice(from),
     earlier: { balance: hidden.reduce((a, e) => a + sign(e), 0), count: hidden.length },
     previous,
     totalDue,

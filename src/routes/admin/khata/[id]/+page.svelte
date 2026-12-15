@@ -228,7 +228,10 @@
     .cxf { grid-column: 1; }
   }
   @media print {
-    :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), .acts, .back, .no-print, .head button { display: none !important; }
+    :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), :global(.toast), :global(.topbar), .acts, .back, .no-print, .head button, .box, .goods { display: none !important; }
+    :global(.admin) { display: block !important; min-height: 0 !important; background: #fff !important; }
+    :global(.content) { padding: 0 !important; font-size: 10.5pt; }
+    .lines li { break-inside: avoid; padding: 5px 0; }
     .print-only { display: inline; }
     .bal { color: #000; background: none !important; border: 1px solid #000; }
     .statement { box-shadow: none; border: 0; padding: 0; }

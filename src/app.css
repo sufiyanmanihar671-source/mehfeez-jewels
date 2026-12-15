@@ -568,3 +568,15 @@ tr:last-child td {
     scroll-behavior: auto !important;
   }
 }
+
+/* Printing (khata bills, returns, statements): A4 paper, white background, no site chrome. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm 12mm 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+}

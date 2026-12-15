@@ -5,6 +5,7 @@
   import { amountInWords, inr } from '$lib/gst';
   import { colourList, groupLines, groupRate } from '$lib/khataGroups';
   import { waLink } from '$lib/whatsapp';
+  import { downloadBlob, safeFileName, sheetToPdf, shareFile } from '$lib/pdfShare';
   let { data, form } = $props();
   const r = $derived(data.ret);
   const p = $derived(data.party);
@@ -30,6 +31,55 @@
       'Thank you.'
     ].join('\n')
   );
+
+  // ---- Share the bill as a PDF (Share window → WhatsApp → customer) ----
+  let sheetEl = $state<HTMLElement>();
+  let sharing = $state(false);
+  let shareNote = $state('');
+  let pendingFile = $state<File | null>(null);
+  const fileName = $derived(`Return-${r.return_no}-${safeFileName(p?.name ?? 'customer')}.pdf`);
+  const shareText = $derived(`Mehfeez Jewels — Return No. ${r.return_no} for ${p?.name ?? ''}`);
+  async function sharePdf() {
+    if (!sheetEl || sharing) return;
+    sharing = true;
+    shareNote = '';
+    pendingFile = null;
+    try {
+      const file = new File([await sheetToPdf(sheetEl)], fileName, { type: 'application/pdf' });
+      const res = await shareFile(file, shareText);
+      if (res === 'tap-again') {
+        pendingFile = file;
+        shareNote = 'PDF ready — tap “Share PDF now”, then pick WhatsApp.';
+      } else if (res === 'unsupported') {
+        downloadBlob(file, fileName);
+        shareNote = `PDF downloaded (${fileName}). WhatsApp is opening — tap 📎 → Document and pick this file.`;
+        window.open(wa ? waLink(wa, shareText) : `https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener');
+      }
+    } catch (err) {
+      console.error(err);
+      shareNote = 'The PDF could not be made. Please use “Print / Save PDF”.';
+    }
+    sharing = false;
+  }
+  async function shareAgain() {
+    if (!pendingFile) return;
+    const res = await shareFile(pendingFile, shareText);
+    if (res !== 'tap-again') {
+      pendingFile = null;
+      shareNote = '';
+    }
+  }
+  async function downloadPdf() {
+    if (!sheetEl || sharing) return;
+    sharing = true;
+    try {
+      downloadBlob(await sheetToPdf(sheetEl), fileName);
+    } catch (err) {
+      console.error(err);
+      shareNote = 'The PDF could not be made. Please use “Print / Save PDF”.';
+    }
+    sharing = false;
+  }
 </script>
 
 <Seo title={`Return ${r.return_no} — ${p?.name ?? 'Khata'}`} noindex />
@@ -40,12 +90,15 @@
 {#if form?.cancelled}<div class="alert alert--success no-print">Return cancelled. Its value is back on the balance and catalogue stock is taken out again.</div>{/if}
 
 <div class="acts no-print">
-  <button class="btn" type="button" onclick={() => window.print()}>Print / Save PDF</button>
-  {#if wa && !cancelled}<a class="btn btn--outline" href={waLink(wa, message)} target="_blank" rel="noopener">Send on WhatsApp</a>{/if}
+  <button class="btn" type="button" disabled={sharing} onclick={sharePdf}>{sharing ? 'Preparing PDF…' : 'Share on WhatsApp'}</button>
+  <button class="btn btn--outline" type="button" disabled={sharing} onclick={downloadPdf}>Download PDF</button>
+  <button class="btn btn--outline" type="button" onclick={() => window.print()}>Print (A4)</button>
+  {#if wa && !cancelled}<a class="btn btn--outline" href={waLink(wa, message)} target="_blank" rel="noopener">WhatsApp text</a>{/if}
   <a class="btn btn--outline" href={`/admin/khata/${r.party_id}`}>Customer account</a>
 </div>
+{#if shareNote}<div class="alert alert--success no-print">{shareNote} {#if pendingFile}<button class="btn btn--sm" type="button" onclick={shareAgain}>Share PDF now</button>{/if}</div>{/if}
 
-<article class="sheet" class:is-cancelled={cancelled}>
+<article class="sheet" class:is-cancelled={cancelled} bind:this={sheetEl}>
   <header>
     <div class="brand">
       <img src={data.shop.logo || '/brand/mehfeez-jewels-burgundy.png'} alt="Mehfeez Jewels" height="54" />
@@ -98,7 +151,7 @@
       <tbody>
         {#if data.previousLines.length}
           <tr class="sub"><td colspan="3">Previous account</td></tr>
-          {#if data.earlier.count}<tr><td></td><td>Earlier balance ({data.earlier.count} older entries)</td><td class="n">{inr(data.earlier.balance)}</td></tr>{/if}
+          {#if data.earlier.count}<tr><td></td><td>Balance brought forward <span class="bf">(older bills and payments — see the full statement)</span></td><td class="n">{inr(data.earlier.balance)}</td></tr>{/if}
           {#each data.previousLines as l (l.kind + l.id)}
             <tr class:pay={l.signed < 0}><td class="dt">{l.kind === 'opening' ? '' : formatDate(l.date)}</td><td>{l.label}</td><td class="n">{l.signed < 0 ? '− ' : '+ '}{inr(Math.abs(l.signed))}</td></tr>
           {/each}
@@ -173,6 +226,7 @@
   .grand td { font-weight: 700; font-size: 1.1rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); }
   .words { margin: -6px 0 0; font-size: 0.88rem; font-style: italic; }
   .words .cap { font-style: normal; }
+  .bf { font-size: 0.75rem; color: var(--muted, #756666); }
   .note { margin: 0; font-size: 0.9rem; }
   .hisaab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; border: 1px solid var(--charcoal-08); border-radius: 12px; padding: 14px; }
   .hisaab h2 { font-size: 1.2rem; margin: 0; }
@@ -207,8 +261,18 @@
     .due strong { font-size: 1.1rem; }
   }
   @media print {
-    :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), .no-print { display: none !important; }
-    .sheet { border: 0; padding: 0; max-width: none; }
-    th, .due, .items tbody tr:nth-child(even) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), :global(.toast), :global(.topbar), .no-print { display: none !important; }
+    :global(.admin) { display: block !important; min-height: 0 !important; background: #fff !important; }
+    :global(.content) { padding: 0 !important; }
+    .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; gap: 10px; font-size: 10.5pt; box-shadow: none; }
+    header img { height: 44px; }
+    .kind { font-size: 1.5rem; }
+    table { font-size: 9.5pt; }
+    th, td { padding: 5px 6px; }
+    thead { display: table-header-group; }
+    tr, .due, .to, footer { break-inside: avoid; }
+    .hisaab { border-color: #ccc; padding: 10px; }
+    .due strong { font-size: 1.1rem; }
+    th, .due, .to, .items tbody tr:nth-child(even) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>

@@ -4,7 +4,6 @@
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
   import { waLink } from '$lib/whatsapp';
-  import { splitDescription } from '$lib/khataGroups';
   let { data, form } = $props();
   const p = $derived(data.party);
   let editing = $state(false);
@@ -24,18 +23,6 @@
   $effect(() => {
     if (form?.payErrors) paying = true;
     if (form?.editErrors) editing = true;
-  });
-  const goodsByDesign = $derived.by(() => {
-    const m = new Map<string, { key: string; design: string; unit: string; total: number; colours: Map<string, number> }>();
-    for (const g of data.goods) {
-      const sp = splitDescription(g.description);
-      const key = `${sp.design ?? g.description}|${g.unit}`;
-      const e = m.get(key) ?? { key, design: sp.design ?? g.description, unit: g.unit, total: 0, colours: new Map<string, number>() };
-      e.total += Number(g.left);
-      if (sp.colour) e.colours.set(sp.colour, (e.colours.get(sp.colour) ?? 0) + Number(g.left));
-      m.set(key, e);
-    }
-    return [...m.values()].map((e) => ({ ...e, colours: [...e.colours.entries()] }));
   });
   const METHODS: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank transfer', cheque: 'Cheque', other: 'Other' };
   const digits = $derived((p.phone ?? '').replace(/\D/g, ''));
@@ -140,27 +127,6 @@
   </form>
 {/if}
 
-{#if goodsByDesign.length}
-  <section class="card goods">
-    <div class="g-head">
-      <h2>Goods with customer</h2>
-      <span class="muted small">{goodsByDesign.length} design{goodsByDesign.length === 1 ? '' : 's'} · not returned yet</span>
-    </div>
-    <ul>
-      {#each goodsByDesign as g (g.key)}
-        <li>
-          <div class="g-row">
-            <strong>{g.design}</strong>
-            <span class="q">{Number(g.total.toFixed(3))} {g.unit}</span>
-          </div>
-          {#if g.colours.length}
-            <div class="g-cols">{#each g.colours as [c, n] (c)}<span class="chip">{c} <b>{Number(n.toFixed(3))}</b></span>{/each}</div>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-  </section>
-{/if}
 
 <section class="card statement">
   <div class="st-head">
@@ -251,17 +217,6 @@
   .toggle { margin-top: 10px; background: none; border: 0; padding: 4px 0; color: var(--burgundy); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.88rem; }
   .print-only { display: none; }
   .old { padding: 12px; border-radius: 12px; background: var(--cream, #f8f1e9); }
-  .goods { display: grid; gap: 8px; margin-bottom: 14px; }
-  .g-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .goods h2 { font-size: 1.3rem; margin: 0; }
-  .goods ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .goods li { padding: 10px 12px; border: 1px solid var(--charcoal-08); border-radius: 10px; background: #fdfbf8; }
-  .g-row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 0.95rem; }
-  .goods .q { font-weight: 700; white-space: nowrap; color: var(--burgundy); }
-  .g-cols { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-  .chip { padding: 2px 9px; border: 1px solid var(--charcoal-15, #ddd); border-radius: 999px; font-size: 0.8rem; background: #fff; white-space: nowrap; }
-  .chip b { color: var(--burgundy); }
-  .small { font-size: 0.82rem; margin: 0; }
   @media (max-width: 700px) {
     .lhead { display: none; }
     .lines li { grid-template-columns: minmax(0, 1fr) auto 14px; gap: 2px 10px; padding: 10px 6px; }
@@ -272,7 +227,7 @@
     .go { grid-column: 3; grid-row: 1 / span 2; }
   }
   @media print {
-    :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), :global(.toast), :global(.topbar), .acts, .back, .no-print, .head button, .box, .goods { display: none !important; }
+    :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), :global(.toast), :global(.topbar), .acts, .back, .no-print, .head button, .box { display: none !important; }
     :global(.admin) { display: block !important; min-height: 0 !important; background: #fff !important; }
     :global(.content) { padding: 0 !important; font-size: 10.5pt; }
     .lines li { break-inside: avoid; padding: 5px 0; }

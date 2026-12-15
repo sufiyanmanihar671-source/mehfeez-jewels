@@ -20,7 +20,7 @@
       `Mehfeez Jewels — Goods Return No. ${r.return_no}, dated ${formatDate(r.return_date)}`,
       '',
       'Goods received back:',
-      ...data.items.map((i) => `• ${i.description} — ${qtyText(i)} × ${rs(Number(i.rate))}${i.unit === 'kg' ? '/kg' : ''} = ${rs(Number(i.amount))}`),
+      ...data.items.map((i) => `• ${i.description} — ${qtyText(i)} × ${rs(Number(i.rate))} = ${rs(Number(i.amount))}`),
       `Return value: ${rs(Number(r.total))}`,
       '',
       `Balance before this return: ${rs(data.previous)}`,
@@ -133,7 +133,7 @@
           <td>{#if g.design}<strong>{g.design}</strong><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b></span>{/each}</span>{:else}{i.description}{/if}</td>
           <td>{i.bill_no ? `No. ${i.bill_no}` : ''}</td>
           <td class="n">{qtyText({ qty: g.qty, unit: g.unit })}</td>
-          <td class="n">{rate === null ? '—' : inr(rate)}{g.unit === 'kg' ? '/kg' : ''}</td>
+          <td class="n">{rate === null ? '—' : inr(rate)}</td>
           <td class="n">{inr(g.amount)}</td>
         </tr>
       {/each}

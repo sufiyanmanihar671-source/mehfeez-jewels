@@ -3,7 +3,7 @@
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
   import { amountInWords, inr } from '$lib/gst';
-  import { colourList, groupLines, groupRate } from '$lib/khataGroups';
+  import { colourList, groupLines, groupRate, splitDescription } from '$lib/khataGroups';
   import { waLink } from '$lib/whatsapp';
   import { downloadBlob, safeFileName, sheetToPdf, shareFile } from '$lib/pdfShare';
   let { data, form } = $props();
@@ -25,14 +25,14 @@
       ...groupLines(data.items).map((g) => {
         const rate = groupRate(g);
         const name = g.design ? `${g.design} (${g.lines.length > 1 ? colourList(g) : g.lines[0].colour})` : g.lines[0].description;
-        return `• ${name} — ${qtyText({ qty: g.qty, unit: g.unit })}${rate === null ? '' : ` × ${rs(rate)}${g.unit === 'kg' ? '/kg' : ''}`} = ${rs(g.amount)}`;
+        return `• ${name} — ${qtyText({ qty: g.qty, unit: g.unit })}${rate === null ? '' : ` × ${rs(rate)}`} = ${rs(g.amount)}`;
       }),
       `Bill total: ${rs(Number(b.total))}`,
       '',
       `Previous balance: ${rs(data.base)}`,
       ...data.since.map((l) => `Less: ${l.kind === 'pay' ? 'Payment received' : 'Goods returned'} ${formatDate(l.date)}${l.kind === 'pay' ? ` (${l.label.replace(/^Payment · /, '')})` : ''}: −${rs(l.amount)}`),
       `This bill: +${rs(Number(b.total))}`,
-      ...data.returns.map((rt) => `Less: Goods returned (Return No. ${rt.return_no}, ${formatDate(rt.date)}): −${rs(rt.amount)}`),
+      ...data.returns.map((rt) => `Less: Goods returned ${formatDate(rt.date)} (${rt.lines.map((l) => `${qtyText(l)}${l.unit === 'kg' ? '' : ' pcs'} ${splitDescription(l.description).colour ?? l.description}`).join(', ')}): −${rs(rt.amount)}`),
       `Total balance due: ${rs(dueHere)}`,
       `(${amountInWords(Math.max(0, dueHere))})`,
       '',
@@ -143,7 +143,7 @@
             {#if g.design}<strong>{g.design}</strong><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b></span>{/each}</span>{:else}{i.description}{/if}
           </td>
           <td class="n">{qtyText({ qty: g.qty, unit: g.unit })}</td>
-          <td class="n">{rate === null ? '—' : inr(rate)}{g.unit === 'kg' ? '/kg' : ''}</td>
+          <td class="n">{rate === null ? '—' : inr(rate)}</td>
           <td class="n">{inr(g.amount)}</td>
         </tr>
       {/each}
@@ -166,8 +166,13 @@
       <dt>This bill</dt><dd>+ ₹{inr(cancelled ? 0 : Number(b.total))}</dd>
       {#each data.returns as rt (rt.id)}
         <dt class="less">
-          Less: Goods returned · Return No. {rt.return_no} · {formatDate(rt.date)}
-          <span class="cols">{#each groupLines(rt.lines) as g, gi (gi)}{#if g.design}{#each g.lines as l (l.line_no)}<span class="chip">{l.colour ?? g.design} <b>× {Number(l.qty)}</b></span>{/each}{:else}<span class="chip">{g.lines[0].description} <b>× {qtyText({ qty: g.qty, unit: g.unit })}</b></span>{/if}{/each}</span>
+          Less: Goods returned · {formatDate(rt.date)}
+          <span class="back">
+            {#each rt.lines as l (l.line_no)}
+              {@const sp = splitDescription(l.description)}
+              <span><b>{qtyText(l)}{l.unit === 'kg' ? '' : ' pcs'}</b> — {sp.colour ? `${sp.colour} (${sp.design})` : l.description}</span>
+            {/each}
+          </span>
         </dt>
         <dd class="less">− ₹{inr(rt.amount)}</dd>
       {/each}
@@ -242,6 +247,8 @@
   .totals dt { color: var(--muted, #756666); }
   .totals dd { margin: 0; text-align: right; font-weight: 600; }
   .totals .less { color: #1d7a3e; }
+  .back { display: grid; gap: 1px; margin-top: 3px; font-size: 0.8rem; color: #302323; }
+  .back b { color: var(--burgundy); }
   .note { margin: 0; font-size: 0.9rem; }
   .due { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--burgundy); color: var(--white); font-weight: 600; }
   .due strong { font-size: 1.3rem; font-variant-numeric: tabular-nums lining-nums; }

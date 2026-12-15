@@ -222,7 +222,7 @@
 <Seo title={`${i.invoice_no} — Invoice`} noindex />
 
 <div class="bar no-print">
-  <a href="/admin/invoices">← All invoices</a>
+  <a class="backbtn" href="/admin/invoices"><span class="arr">←</span> All invoices</a>
   <div class="btns">
     <button class="btn" type="button" disabled={!!busy} onclick={send}>{busy === 'send' ? 'Preparing…' : 'Share on WhatsApp'}</button>
     <button class="btn btn--outline" type="button" disabled={!!busy} onclick={download}>{busy === 'download' ? 'Preparing…' : 'Download PDF'}</button>

@@ -61,7 +61,7 @@
 
 <Seo title="New invoice — Admin" noindex />
 
-<p><a href="/admin/invoices">← All invoices</a></p>
+<p><a class="backbtn" href="/admin/invoices"><span class="arr">←</span> All invoices</a></p>
 <h1>New GST invoice</h1>
 
 {#if !data.gstin}

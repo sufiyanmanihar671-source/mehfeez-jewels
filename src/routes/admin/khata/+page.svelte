@@ -11,11 +11,11 @@
   });
 </script>
 
-<Seo title="Udhaar khata — Admin" noindex />
+<Seo title="Credit billing — Admin" noindex />
 
 <div class="toolbar">
   <div>
-    <h1>Udhaar khata</h1>
+    <h1>Credit billing</h1>
     <p class="muted sub">Shop bills on credit and payments — every customer’s bills are numbered 1, 2, 3 … Separate from GST invoices.</p>
   </div>
   <div class="acts">
@@ -66,7 +66,7 @@
       <input id="p-addr" name="address" value={v.address ?? ''} />
     </div>
     <div class="old">
-      <p class="old-h">Old balance <span class="muted">(purana baaki, from before the khata — leave empty if none)</span></p>
+      <p class="old-h">Old balance <span class="muted">(amount due from before — leave empty if none)</span></p>
       <div>
         <div class="field">
           <label for="p-open">Amount due ₹</label>

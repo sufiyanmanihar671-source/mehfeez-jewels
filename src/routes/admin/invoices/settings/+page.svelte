@@ -9,7 +9,7 @@
 
 <Seo title="Bill details — Admin" noindex />
 
-<p><a href="/admin/invoices">← All invoices</a></p>
+<p><a class="backbtn" href="/admin/invoices"><span class="arr">←</span> All invoices</a></p>
 <h1>Bill details</h1>
 <p class="muted">These are printed on every invoice. Only admins can see them here; they are not shown on the website.</p>
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}

@@ -12,7 +12,7 @@
 
 <Seo title={`${c.company_name} — Customer`} noindex />
 
-<p><a href="/admin/customers">← All customers</a></p>
+<p><a class="backbtn" href="/admin/customers"><span class="arr">←</span> All customers</a></p>
 <h1>{c.company_name || c.full_name}</h1>
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
 {#if form?.saved}<div class="alert alert--success">Saved.</div>{/if}

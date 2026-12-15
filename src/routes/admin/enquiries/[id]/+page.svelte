@@ -13,7 +13,7 @@
 
 <Seo title={`Enquiry from ${e.business_name}`} noindex />
 
-<p><a href="/admin/enquiries">← All enquiries</a></p>
+<p><a class="backbtn" href="/admin/enquiries"><span class="arr">←</span> All enquiries</a></p>
 <h1>{e.business_name}</h1>
 <p class="muted">Received {formatDate(e.created_at)}</p>
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}

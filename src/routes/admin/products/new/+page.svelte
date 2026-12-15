@@ -8,7 +8,7 @@
 
 <Seo title="New product — Admin" noindex />
 
-<p><a href="/admin/products">← All products</a></p>
+<p><a class="backbtn" href="/admin/products"><span class="arr">←</span> All products</a></p>
 <h1>Add product</h1>
 <p class="muted lead">Fill in the design, add its colours with photos, then tap <b>Save product</b>.</p>
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}

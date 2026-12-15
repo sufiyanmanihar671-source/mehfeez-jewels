@@ -7,7 +7,7 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals, url }) => {
   const supabase = requireAdmin(locals);
   const partyId = url.searchParams.get('party') ?? '';
-  if (!/^[0-9a-f-]{36}$/i.test(partyId)) error(400, 'Open goods return from a customer’s khata.');
+  if (!/^[0-9a-f-]{36}$/i.test(partyId)) error(400, 'Open goods return from a customer’s account.');
   const { data: party } = await supabase.from('parties').select('id, name, city').eq('id', partyId).maybeSingle();
   if (!party) error(404, 'Customer not found');
   const lines = await goodsWithParty(supabase, partyId);

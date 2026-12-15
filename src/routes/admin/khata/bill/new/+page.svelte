@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { tick, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import Seo from '$lib/components/Seo.svelte';
   import { formatPrice } from '$lib/format';
   import { splitDescription } from '$lib/khataGroups';
@@ -15,7 +15,57 @@
   }));
   let rows = $state<Row[]>(start.rows.map((r) => ({ ...r })));
   let party = $state(start.party);
+  let billDate = $state(String(untrack(() => form?.values?.bill_date ?? data.today)));
+  let notes = $state(String(untrack(() => form?.values?.notes ?? '')));
   let busy = $state(false);
+
+  // Unsaved bill = a draft in this browser, so going back by mistake loses nothing.
+  // It is brought back next time "New bill" is opened, and removed once the bill is saved.
+  type Draft = { party: string; rows: Row[]; billDate: string; notes: string };
+  const DRAFT_KEY = 'mehfeez-credit-bill-draft';
+  const hasItems = (rs: Row[]) => rs.some((r) => r.description.trim() || String(r.qty ?? '').trim());
+  let ready = $state(false);
+  let restored = $state(false);
+  let otherDraft = $state<Draft | null>(null);
+  function readDraft(): Draft | null {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
+      return d && Array.isArray(d.rows) && hasItems(d.rows) ? d : null;
+    } catch {
+      return null;
+    }
+  }
+  function useDraft(d: Draft) {
+    party = d.party || party;
+    rows = d.rows.map((r) => ({ ...r }));
+    if (!rows.some((x) => !x.description.trim())) rows.push(blank());
+    billDate = d.billDate || billDate;
+    notes = d.notes ?? '';
+    restored = true;
+    otherDraft = null;
+  }
+  function startFresh() {
+    localStorage.removeItem(DRAFT_KEY);
+    rows = [blank(), blank()];
+    notes = '';
+    billDate = data.today;
+    restored = false;
+    otherDraft = null;
+  }
+  onMount(() => {
+    const d = untrack(() => (form?.values ? null : readDraft()));
+    if (d) {
+      if (!data.party || !d.party || d.party === data.party) useDraft(d);
+      else otherDraft = d;
+    }
+    ready = true;
+  });
+  $effect(() => {
+    if (!ready) return;
+    const d: Draft = { party, rows: $state.snapshot(rows) as Row[], billDate, notes };
+    if (hasItems(d.rows)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    else if (!otherDraft) localStorage.removeItem(DRAFT_KEY);
+  });
 
   type Pick = (typeof data.picks)[number];
   const byLabel = $derived(new Map(data.picks.map((p) => [p.label.toLowerCase(), p])));
@@ -84,13 +134,28 @@
   const prevBal = $derived(Number(data.balances[party] ?? 0));
 </script>
 
-<Seo title="New khata bill" noindex />
+<Seo title="New credit bill" noindex />
 
-<p class="back"><a href={party ? `/admin/khata/${party}` : '/admin/khata'}>← Back to khata</a></p>
-<h1>New khata bill</h1>
+<p class="back"><a class="backbtn" href={party ? `/admin/khata/${party}` : '/admin/khata'}><span class="arr">←</span> Back</a></p>
+<h1>New credit bill</h1>
 <p class="muted sub">No GST. The bill number (1, 2, 3 … for this customer) is given when you save. Catalogue colours lower the stock.</p>
 
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
+
+{#if restored}
+  <div class="draft">
+    <span>Your unsaved bill was brought back — carry on where you left off.</span>
+    <button type="button" class="btn btn--sm btn--outline" onclick={startFresh}>Start a fresh bill</button>
+  </div>
+{:else if otherDraft}
+  <div class="draft">
+    <span>You have an unsaved bill for <strong>{data.parties.find((x) => x.id === otherDraft?.party)?.name ?? 'another customer'}</strong>.</span>
+    <span class="dbtns">
+      <button type="button" class="btn btn--sm" onclick={() => otherDraft && useDraft(otherDraft)}>Continue that bill</button>
+      <button type="button" class="btn btn--sm btn--outline" onclick={startFresh}>Discard it</button>
+    </span>
+  </div>
+{/if}
 
 <form
   class="card bill"
@@ -98,7 +163,11 @@
   action="?/create"
   use:enhance={() => {
     busy = true;
-    return async ({ update }) => {
+    return async ({ result, update }) => {
+      if (result.type === 'redirect') {
+        ready = false;
+        localStorage.removeItem(DRAFT_KEY);
+      }
       await update({ reset: false });
       busy = false;
     };
@@ -115,7 +184,7 @@
     </div>
     <div class="field">
       <label for="b-date">Bill date *</label>
-      <input id="b-date" name="bill_date" type="date" required value={form?.values?.bill_date ?? data.today} />
+      <input id="b-date" name="bill_date" type="date" required bind:value={billDate} />
     </div>
   </div>
 
@@ -180,7 +249,7 @@
 
   <div class="field">
     <label for="b-notes">Note (optional)</label>
-    <input id="b-notes" name="notes" value={form?.values?.notes ?? ''} placeholder="e.g. Delivered by hand" />
+    <input id="b-notes" name="notes" bind:value={notes} placeholder="e.g. Delivered by hand" />
   </div>
 
   <div class="foot">
@@ -200,7 +269,9 @@
 </form>
 
 <style>
-  .back { margin: 0 0 6px; font-size: 0.9rem; }
+  .back { margin: 0 0 14px; }
+  .draft { display: flex; justify-content: space-between; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 0 0 12px; padding: 12px 14px; border: 1px solid rgba(101, 13, 38, 0.25); border-left: 4px solid var(--burgundy); border-radius: 10px; background: #fbf3f5; color: #302323; font-size: 0.92rem; }
+  .dbtns { display: flex; gap: 8px; flex-wrap: wrap; }
   .sub { margin: -6px 0 14px; }
   .bill { display: grid; gap: 14px; }
   .items { display: grid; gap: 0; border: 1px solid var(--charcoal-08); border-radius: 12px; overflow: hidden; background: var(--white); }

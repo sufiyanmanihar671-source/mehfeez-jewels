@@ -32,9 +32,9 @@
   );
 </script>
 
-<Seo title={`${p.name} — Khata`} noindex />
+<Seo title={`${p.name} — Account`} noindex />
 
-<p class="back"><a href="/admin/khata">← All customers</a></p>
+<p class="back"><a class="backbtn" href="/admin/khata"><span class="arr">←</span> All customers</a></p>
 
 <div class="head">
   <div>
@@ -115,7 +115,7 @@
       <div class="field">
         <label for="e-open">Old balance ₹ (purana baaki)</label>
         <input id="e-open" name="opening_balance" type="number" inputmode="decimal" step="0.01" value={ev.opening_balance ?? ''} placeholder="0" />
-        <span class="hint">Amount due from before the khata. Minus = advance.</span>
+        <span class="hint">Amount due from before you started billing here. Minus = advance.</span>
         {#if ee.opening_balance}<span class="field-error">{ee.opening_balance}</span>{/if}
       </div>
 
@@ -179,7 +179,7 @@
 </section>
 
 <style>
-  .back { margin: 0 0 6px; font-size: 0.9rem; }
+  .back { margin: 0 0 14px; }
   .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
   .head h1 { margin: 0 0 2px; }
   .bal { margin: 14px 0; padding: 16px; border-radius: 14px; background: var(--burgundy); color: var(--white); display: grid; gap: 2px; }

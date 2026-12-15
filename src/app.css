@@ -580,3 +580,23 @@ tr:last-child td {
     background: #fff !important;
   }
 }
+
+/* Admin "← Back" link: a clear button, easy to see and tap. */
+.backbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 16px 7px 12px;
+  border: 1.5px solid var(--burgundy);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--burgundy) !important;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none !important;
+  transition: background 0.15s, color 0.15s;
+}
+.backbtn:hover { background: var(--burgundy); color: #fff !important; }
+.backbtn .arr { font-size: 1.15rem; line-height: 1; }

@@ -18,7 +18,7 @@
 
 <Seo title={`${p.name} — Admin`} noindex />
 
-<p class="crumbs"><a href="/admin/products">← All products</a><a href={`/products/${p.slug}`} target="_blank">View on website ↗</a></p>
+<p class="crumbs"><a class="backbtn" href="/admin/products"><span class="arr">←</span> All products</a><a href={`/products/${p.slug}`} target="_blank">View on website ↗</a></p>
 <h1>{p.name}</h1>
 {#if page.url.searchParams.get('created')}<div class="alert alert--success">Product created{page.url.searchParams.get('photo_error') ? '' : ' with its photos'}. You can add more photos below.</div>{/if}
 {#if page.url.searchParams.get('photo_error')}<div class="alert alert--error">The product was saved, but some photos could not be uploaded. Please add them again below.</div>{/if}
@@ -104,7 +104,7 @@
   .layout { display: grid; gap: 20px; }
   .photos { margin-bottom: 20px; }
   .photos .imgs { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
-  .crumbs { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; }
+  .crumbs { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; }
   .savebar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 18px; }
   .savebar .ok { color: #2f6b3a; font-weight: 600; font-size: 0.9rem; }
   @media (max-width: 959px) {

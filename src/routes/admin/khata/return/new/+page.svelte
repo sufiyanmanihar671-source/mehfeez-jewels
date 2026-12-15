@@ -37,7 +37,7 @@
 
 <Seo title={`Goods return — ${data.party.name}`} noindex />
 
-<p class="back"><a href={`/admin/khata/${data.party.id}`}>← {data.party.name}</a></p>
+<p class="back"><a class="backbtn" href={`/admin/khata/${data.party.id}`}><span class="arr">←</span> {data.party.name}</a></p>
 <h1>Goods return</h1>
 <p class="muted sub">Write only the quantity that came back. The rest is worked out for you: the balance goes down and catalogue stock goes back up.</p>
 
@@ -119,7 +119,7 @@
 {/if}
 
 <style>
-  .back { margin: 0 0 6px; font-size: 0.9rem; }
+  .back { margin: 0 0 14px; }
   .sub { margin: -6px 0 14px; }
   .ret { display: grid; gap: 14px; max-width: 860px; }
   .date { max-width: 220px; }

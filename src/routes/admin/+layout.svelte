@@ -1,6 +1,13 @@
 <script lang="ts">
   import { page } from '$app/state';
   import Icon from '$lib/components/Icon.svelte';
+  import { onMount } from 'svelte';
+  import { backup } from '$lib/backup.svelte';
+
+  // Weekly backup into the chosen folder when the admin panel is opened on a computer.
+  onMount(() => {
+    backup.auto();
+  });
 
   let { data, children } = $props();
 
@@ -42,6 +49,25 @@
   <span class="here">{current}</span>
   <a class="site" href="/" target="_blank" aria-label="View website"><Icon name="globe" size={20} stroke={1.5} /></a>
 </header>
+
+<!-- Weekly backup status (computer only; see Settings > Backup) -->
+{#if backup.busy || backup.needsAllow || (backup.result && !page.url.pathname.startsWith('/admin/settings')) || (backup.error && !page.url.pathname.startsWith('/admin/settings'))}
+  <div class="bk" role="status">
+    {#if backup.busy}
+      <span>💾 Backing up… {backup.progress}</span>
+    {:else if backup.needsAllow}
+      <span>💾 Weekly backup is due.</span>
+      <button type="button" onclick={() => backup.now()}>Allow & back up</button>
+      <button type="button" class="x" aria-label="Later" onclick={() => (backup.needsAllow = false)}>✕</button>
+    {:else if backup.error}
+      <span>⚠ Backup failed: {backup.error}</span>
+      <button type="button" class="x" aria-label="Close" onclick={() => (backup.error = '')}>✕</button>
+    {:else if backup.result}
+      <span>✓ Backup saved in {backup.result.folder}</span>
+      <button type="button" class="x" aria-label="Close" onclick={() => (backup.result = null)}>✕</button>
+    {/if}
+  </div>
+{/if}
 
 <div class="admin">
   <!-- Desktop sidebar -->
@@ -318,6 +344,43 @@
   .sheet-grid a.active {
     border-color: var(--burgundy);
     color: var(--burgundy);
+  }
+
+  /* backup status bar */
+  .bk {
+    position: fixed;
+    right: 16px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    z-index: 75;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100vw - 32px);
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--charcoal, #302323);
+    color: var(--white);
+    font-size: 0.88rem;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  }
+  @media (min-width: 960px) {
+    .bk {
+      bottom: 20px;
+    }
+  }
+  .bk button {
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: none;
+    color: var(--white);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .bk .x {
+    border: 0;
+    padding: 4px 6px;
   }
 
   /* phone app bar */

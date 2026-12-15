@@ -5,8 +5,9 @@
  * Phones and other browsers fall back to a normal download.
  */
 
-type DirHandle = {
+export type DirHandle = {
   name: string;
+  getDirectoryHandle(name: string, o: { create: boolean }): Promise<DirHandle>;
   queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>;
   requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState>;
   getFileHandle(name: string, o: { create: boolean }): Promise<{ createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> }>;
@@ -14,7 +15,8 @@ type DirHandle = {
 
 const DB = 'mehfeez-admin';
 const STORE = 'handles';
-const KEY = 'invoice-folder';
+/** Which remembered folder: bills (default) or backups. */
+export type FolderKind = 'invoice-folder' | 'backup-folder';
 
 export const folderSupported = (): boolean => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
@@ -37,26 +39,26 @@ async function idb<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
 }
 
 /** The remembered folder, if any (no prompt). */
-export async function savedFolder(): Promise<DirHandle | null> {
+export async function savedFolder(kind: FolderKind = 'invoice-folder'): Promise<DirHandle | null> {
   if (!folderSupported()) return null;
   try {
-    return (await idb<DirHandle | undefined>('readonly', (s) => s.get(KEY))) ?? null;
+    return (await idb<DirHandle | undefined>('readonly', (s) => s.get(kind))) ?? null;
   } catch {
     return null;
   }
 }
 
 /** Ask the admin to choose the folder (needs a click). */
-export async function chooseFolder(): Promise<DirHandle | null> {
+export async function chooseFolder(kind: FolderKind = 'invoice-folder'): Promise<DirHandle | null> {
   if (!folderSupported()) return null;
   let dir: DirHandle;
   try {
-    dir = await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ id: 'invoices', mode: 'readwrite', startIn: 'documents' });
+    dir = await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ id: kind === 'backup-folder' ? 'backups' : 'invoices', mode: 'readwrite', startIn: 'documents' });
   } catch {
     return null; // cancelled
   }
   try {
-    await idb('readwrite', (s) => s.put(dir, KEY)); // remember it for next time
+    await idb('readwrite', (s) => s.put(dir, kind)); // remember it for next time
   } catch {
     /* could not remember: it still works for this bill */
   }
@@ -68,9 +70,9 @@ export async function chooseFolder(): Promise<DirHandle | null> {
  * returns a folder that is ready to write to, asking for the folder / permission if needed.
  * Returns null when not supported or the admin cancels -> caller downloads normally.
  */
-export async function readyFolder(): Promise<DirHandle | null> {
+export async function readyFolder(kind: FolderKind = 'invoice-folder'): Promise<DirHandle | null> {
   if (!folderSupported()) return null;
-  let dir = await savedFolder();
+  let dir = await savedFolder(kind);
   if (dir) {
     try {
       if ((await dir.queryPermission({ mode: 'readwrite' })) === 'granted') return dir;
@@ -79,7 +81,7 @@ export async function readyFolder(): Promise<DirHandle | null> {
       /* folder moved or deleted: choose again */
     }
   }
-  dir = await chooseFolder();
+  dir = await chooseFolder(kind);
   return dir;
 }
 

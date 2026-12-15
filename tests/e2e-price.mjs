@@ -303,5 +303,18 @@ await check('GST invoices: admin sees the bill with GST split and bank details; 
   }
 });
 
+await check('Backup data: only the admin gets it (never cached); guests and customers are kept out', async () => {
+  const r = await get('/admin/backup', 'admin-token');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('cache-control') ?? '', /no-store/);
+  const j = JSON.parse(r.body);
+  assert.ok(j.tables.products.length && j.tables.invoices.length, 'backup must contain products and bills');
+  for (const token of [undefined, 'approved-token', 'pending-token']) {
+    const x = await get('/admin/backup', token);
+    assert.notEqual(x.status, 200, `backup must not open for ${token ?? 'guests'}`);
+    assert.ok(!x.body.includes('ADBHUT') && !x.body.includes('cost_price'), `backup leaked to ${token ?? 'guests'}`);
+  }
+});
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll end-to-end checks passed');
 process.exit(failures ? 1 : 0);

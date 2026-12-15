@@ -3,6 +3,7 @@
   import Seo from '$lib/components/Seo.svelte';
   import { compressImages } from '$lib/compress';
   import { waLink } from '$lib/whatsapp';
+  import BackupPanel from '$lib/components/admin/BackupPanel.svelte';
   let { data, form } = $props();
   const s = $derived(data.current);
   const v = $derived((form?.values as Record<string, any>) ?? s);
@@ -112,6 +113,7 @@
   </form>
 
   <div class="side">
+    <BackupPanel />
     <section class="card tip">
       <h2>Homepage photos</h2>
       <p class="muted small">To change the big photo on the homepage, add slides in <a href="/admin/hero">Homepage Slides</a>. Until then the bridal photo is shown.</p>

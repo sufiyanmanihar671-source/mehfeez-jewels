@@ -353,13 +353,13 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   // Sale-or-return customer: 1,07,500 billed (incl. 2.5 kg), 20,000 paid, 40 pcs returned -> 47,500
   const sana = 'a2222222-2222-4222-8222-222222222222';
   const ss = await get(`/admin/khata/${sana}`, 'admin-token');
-  assert.match(ss.body, /Goods return No\. 1/);
+  assert.match(ss.body, /Goods returned/);
   assert.match(ss.body, /Goods with customer/);
-  assert.match(ss.body, /60 pcs \(of 100\)/);
+  assert.match(ss.body, />60 pcs</, 'goods still with the customer, one line per design');
   const rn = await get(`/admin/khata/return/new?party=${sana}`, 'admin-token');
   assert.equal(rn.status, 200);
-  assert.match(rn.body, /with customer 60 pcs/);
-  assert.match(rn.body, /with customer 2\.5 kg/);
+  assert.match(rn.body, /60 pcs with customer/);
+  assert.match(rn.body, /2\.5 kg with customer/);
   const rv = await get('/admin/khata/return/e1111111-1111-4111-8111-111111111111', 'admin-token');
   assert.match(rv.body, /Goods return/);
   assert.match(rv.body, /Indian Rupees Forty Seven Thousand Five Hundred Only/);

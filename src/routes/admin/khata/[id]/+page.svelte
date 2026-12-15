@@ -3,6 +3,7 @@
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
   import { waLink } from '$lib/whatsapp';
+  import { splitDescription } from '$lib/khataGroups';
   let { data, form } = $props();
   const p = $derived(data.party);
   let editing = $state(false);
@@ -14,6 +15,18 @@
   $effect(() => {
     if (form?.payErrors) paying = true;
     if (form?.editErrors) editing = true;
+  });
+  const goodsByDesign = $derived.by(() => {
+    const m = new Map<string, { key: string; design: string; unit: string; total: number; colours: Map<string, number> }>();
+    for (const g of data.goods) {
+      const sp = splitDescription(g.description);
+      const key = `${sp.design ?? g.description}|${g.unit}`;
+      const e = m.get(key) ?? { key, design: sp.design ?? g.description, unit: g.unit, total: 0, colours: new Map<string, number>() };
+      e.total += Number(g.left);
+      if (sp.colour) e.colours.set(sp.colour, (e.colours.get(sp.colour) ?? 0) + Number(g.left));
+      m.set(key, e);
+    }
+    return [...m.values()].map((e) => ({ ...e, colours: [...e.colours.entries()] }));
   });
   const METHODS: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank transfer', cheque: 'Cheque', other: 'Other' };
   const digits = $derived((p.phone ?? '').replace(/\D/g, ''));
@@ -118,15 +131,22 @@
   </form>
 {/if}
 
-{#if data.goods.length}
+{#if goodsByDesign.length}
   <section class="card goods">
-    <h2>Goods with customer</h2>
-    <p class="muted small">Given on bills and not returned yet.</p>
+    <div class="g-head">
+      <h2>Goods with customer</h2>
+      <span class="muted small">{goodsByDesign.length} design{goodsByDesign.length === 1 ? '' : 's'} · not returned yet</span>
+    </div>
     <ul>
-      {#each data.goods as g (g.id)}
+      {#each goodsByDesign as g (g.key)}
         <li>
-          <span><strong>{g.description}</strong> · <a class="billno" href={`/admin/khata/bill/${g.bill_id}`}>Bill No. {g.bill_no}</a></span>
-          <span class="q">{Number(g.left)} {g.unit}{g.back ? ` (of ${Number(g.given)})` : ''}</span>
+          <div class="g-row">
+            <strong>{g.design}</strong>
+            <span class="q">{Number(g.total.toFixed(3))} {g.unit}</span>
+          </div>
+          {#if g.colours.length}
+            <div class="g-cols">{#each g.colours as [c, n] (c)}<span class="chip">{c} <b>{Number(n.toFixed(3))}</b></span>{/each}</div>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -139,41 +159,38 @@
     <span class="muted print-only">{p.name} · Mehfeez Jewels · {formatDate(new Date().toISOString())}</span>
   </div>
   {#if data.lines.length}
+    <div class="lhead" aria-hidden="true"><span>Date</span><span>Entry</span><span class="r">Amount</span><span class="r">Balance</span><span></span></div>
     <ul class="lines">
       {#each data.lines as l (l.kind + l.id)}
-        <li class:cx={l.cancelled}>
+        {@const href = l.kind === 'bill' ? `/admin/khata/bill/${l.id}` : l.kind === 'return' ? `/admin/khata/return/${l.id}` : ''}
+        <li class:cx={l.cancelled} class:link={!!href}>
           <span class="d">{l.kind === 'opening' ? 'Old account' : formatDate(l.date)}</span>
           <span class="what">
-            {#if l.kind === 'bill'}
-              <a href={`/admin/khata/bill/${l.id}`}><strong>{l.label}</strong></a>
-              <a class="open no-print" href={`/admin/khata/bill/${l.id}`}>Open bill ›</a>
-            {:else if l.kind === 'return'}
-              <a href={`/admin/khata/return/${l.id}`}><strong>{l.label}</strong></a>
-              <a class="open no-print" href={`/admin/khata/return/${l.id}`}>Open return ›</a>
+            {#if href}
+              <a class="stretch" {href}>{l.kind === 'return' ? 'Goods returned' : l.label}</a>
             {:else if l.kind === 'opening'}
-              <strong>{l.label}</strong>
+              Old balance
             {:else}
-              <strong>Payment · {METHODS[l.method ?? 'cash']}</strong>
-              {#if l.reference}<span class="muted"> · {l.reference}</span>{/if}
-              {#if l.notes}<span class="muted"> · {l.notes}</span>{/if}
+              Payment · {METHODS[l.method ?? 'cash']}{#if l.reference}<span class="muted"> · {l.reference}</span>{/if}{#if l.notes}<span class="muted"> · {l.notes}</span>{/if}
             {/if}
             {#if l.cancelled}<span class="badge">cancelled</span>{/if}
+            {#if l.kind === 'pay' && !l.cancelled}
+              <form
+                class="cxf no-print"
+                method="POST"
+                action="?/cancelPayment"
+                use:enhance={({ cancel }) => {
+                  if (!confirm(`Cancel this payment of ${formatPrice(l.minus)}? The amount goes back on the balance. It stays in the history as cancelled.`)) cancel();
+                }}
+              >
+                <input type="hidden" name="id" value={l.id} />
+                <button class="linkbtn" type="submit">Cancel</button>
+              </form>
+            {/if}
           </span>
-          <span class="money" class:plus={l.plus} class:minus={l.minus}>{l.plus ? `+ ${formatPrice(l.plus)}` : `− ${formatPrice(l.minus)}`}</span>
-          <span class="run">Balance {formatPrice(l.balance)}</span>
-          {#if l.kind === 'pay' && !l.cancelled}
-            <form
-              class="cxf no-print"
-              method="POST"
-              action="?/cancelPayment"
-              use:enhance={({ cancel }) => {
-                if (!confirm(`Cancel this payment of ${formatPrice(l.minus)}? The amount goes back on the balance. It stays in the history as cancelled.`)) cancel();
-              }}
-            >
-              <input type="hidden" name="id" value={l.id} />
-              <button class="linkbtn" type="submit">Cancel payment</button>
-            </form>
-          {/if}
+          <span class="money" class:plus={l.plus} class:minus={l.minus}>{l.plus ? `+${formatPrice(l.plus)}` : `−${formatPrice(l.minus)}`}</span>
+          <span class="run">{formatPrice(l.balance)}</span>
+          {#if href}<span class="go no-print" aria-hidden="true">›</span>{/if}
         </li>
       {/each}
     </ul>
@@ -198,34 +215,47 @@
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .st-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
   .lines { list-style: none; margin: 0; padding: 0; }
-  .lines li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--charcoal-08); align-items: baseline; }
+  .lhead, .lines li { display: grid; grid-template-columns: 100px minmax(0, 1fr) 130px 130px 16px; gap: 2px 12px; align-items: center; }
+  .lhead { padding: 6px 10px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #756666); border-bottom: 1px solid var(--charcoal-08); }
+  .lhead .r { text-align: right; }
+  .lines li { position: relative; padding: 11px 10px; border-bottom: 1px solid var(--charcoal-08); border-radius: 8px; }
+  .lines li.link:hover { background: var(--cream, #f8f1e9); }
   .lines li.cx { opacity: 0.5; }
   .lines li.cx .money { text-decoration: line-through; }
-  .d { font-size: 0.82rem; color: var(--muted, #756666); }
-  .what { min-width: 0; font-size: 0.92rem; }
+  .d { font-size: 0.84rem; color: var(--muted, #756666); }
+  .what { min-width: 0; font-size: 0.95rem; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .what .muted { font-weight: 400; }
+  .stretch { color: var(--burgundy); text-decoration: none !important; }
+  .stretch::after { content: ''; position: absolute; inset: 0; }
   .money { font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
   .money.plus { color: var(--burgundy); }
   .money.minus { color: #1d7a3e; }
-  .run { grid-column: 3; text-align: right; font-size: 0.78rem; color: var(--muted, #756666); white-space: nowrap; }
-  .cxf { grid-column: 2; }
-  .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; }
+  .run { text-align: right; font-size: 0.88rem; color: var(--muted, #756666); white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
+  .go { color: var(--burgundy); font-size: 1.2rem; text-align: right; }
+  .cxf { display: inline; position: relative; z-index: 1; }
+  .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.78rem; font-weight: 400; }
   .badge { margin-left: 6px; }
   .print-only { display: none; }
   .old { padding: 12px; border-radius: 12px; background: var(--cream, #f8f1e9); }
-  .goods { display: grid; gap: 6px; margin-bottom: 14px; }
+  .goods { display: grid; gap: 8px; margin-bottom: 14px; }
+  .g-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .goods h2 { font-size: 1.3rem; margin: 0; }
-  .goods ul { list-style: none; margin: 0; padding: 0; }
-  .goods li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--charcoal-08); font-size: 0.92rem; }
-  .billno { color: var(--burgundy); font-size: 0.88rem; text-decoration: underline; }
-  .open { display: inline-block; margin-left: 8px; padding: 3px 10px; border: 1px solid var(--burgundy); border-radius: 999px; font-size: 0.78rem; font-weight: 600; color: var(--burgundy); text-decoration: none !important; white-space: nowrap; }
-  .open:hover { background: var(--burgundy); color: var(--white); }
+  .goods ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .goods li { padding: 10px 12px; border: 1px solid var(--charcoal-08); border-radius: 10px; background: #fdfbf8; }
+  .g-row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 0.95rem; }
   .goods .q { font-weight: 700; white-space: nowrap; color: var(--burgundy); }
+  .g-cols { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .chip { padding: 2px 9px; border: 1px solid var(--charcoal-15, #ddd); border-radius: 999px; font-size: 0.8rem; background: #fff; white-space: nowrap; }
+  .chip b { color: var(--burgundy); }
   .small { font-size: 0.82rem; margin: 0; }
-  @media (max-width: 600px) {
-    .lines li { grid-template-columns: minmax(0, 1fr) auto; }
-    .d { grid-column: 1 / -1; }
-    .run { grid-column: 2; }
-    .cxf { grid-column: 1; }
+  @media (max-width: 700px) {
+    .lhead { display: none; }
+    .lines li { grid-template-columns: minmax(0, 1fr) auto 14px; gap: 2px 10px; padding: 10px 6px; }
+    .d { grid-column: 1; grid-row: 2; font-size: 0.76rem; }
+    .what { grid-column: 1; grid-row: 1; }
+    .money { grid-column: 2; grid-row: 1; }
+    .run { grid-column: 2; grid-row: 2; font-size: 0.76rem; }
+    .go { grid-column: 3; grid-row: 1 / span 2; }
   }
   @media print {
     :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), :global(.toast), :global(.topbar), .acts, .back, .no-print, .head button, .box, .goods { display: none !important; }

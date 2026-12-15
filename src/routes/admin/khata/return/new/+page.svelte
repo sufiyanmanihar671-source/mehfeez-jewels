@@ -3,6 +3,7 @@
   import { untrack } from 'svelte';
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
+  import { splitDescription } from '$lib/khataGroups';
   let { data, form } = $props();
   // Start values (after a failed save, keep what was typed).
   const start = untrack(() => {
@@ -14,6 +15,24 @@
   const n = (v: number) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 1000) / 1000));
   const total = $derived(Math.round(data.lines.reduce((a, l) => a + (Number(qty[l.id]) || 0) * l.rate, 0)));
   const over = (l: (typeof data.lines)[number]) => Number(qty[l.id]) > l.left;
+  type L = (typeof data.lines)[number];
+  // Bills (newest first) → designs → colour lines.
+  const bills = $derived.by(() => {
+    const m = new Map<string, { no: string; date: string; designs: Map<string, { design: string; lines: (L & { colour: string | null })[] }> }>();
+    for (const l of data.lines) {
+      const b = m.get(l.bill_no) ?? { no: l.bill_no, date: l.bill_date, designs: new Map() };
+      const sp = splitDescription(l.description);
+      const key = sp.design ?? l.description;
+      const d = b.designs.get(key) ?? { design: key, lines: [] };
+      d.lines.push({ ...l, colour: sp.colour });
+      b.designs.set(key, d);
+      m.set(l.bill_no, b);
+    }
+    return [...m.values()]
+      .sort((a, b) => b.date.localeCompare(a.date) || Number(b.no) - Number(a.no))
+      .map((b) => ({ ...b, designs: [...b.designs.values()], count: [...b.designs.values()].reduce((a, d) => a + d.lines.length, 0) }));
+  });
+  const billTyped = (no: string) => data.lines.some((l) => l.bill_no === no && Number(qty[l.id]) > 0);
 </script>
 
 <Seo title={`Goods return — ${data.party.name}`} noindex />
@@ -42,31 +61,42 @@
       <input id="r-date" name="return_date" type="date" required value={data.today} />
     </div>
 
-    <div class="lines">
-      {#each data.lines as l (l.id)}
-        <div class="line" class:on={Number(qty[l.id]) > 0} class:bad={over(l)}>
-          <div class="what">
-            <strong>{l.description}</strong>
-            <span class="muted">Bill No. {l.bill_no} · {formatDate(l.bill_date)} · {formatPrice(l.rate)}{l.unit === 'kg' ? '/kg' : '/pc'}</span>
-            <span class="have">Given {n(l.given)} {l.unit}{l.back ? ` · already back ${n(l.back)}` : ''} · <strong>with customer {n(l.left)} {l.unit}</strong></span>
-          </div>
-          <div class="field q">
-            <label for={`q-${l.id}`}>Came back ({l.unit})</label>
-            <input type="hidden" name="item_id" value={l.id} />
-            <input
-              id={`q-${l.id}`}
-              name="item_qty"
-              type="number"
-              inputmode="decimal"
-              min="0"
-              max={l.left}
-              step={l.unit === 'kg' ? '0.001' : '1'}
-              bind:value={qty[l.id]}
-              placeholder="0"
-            />
-            {#if over(l)}<span class="field-error">Only {n(l.left)} {l.unit} is with the customer</span>{/if}
-          </div>
-        </div>
+    <p class="hint">Open the bill the goods came from, then write how many came back.</p>
+    <div class="bills">
+      {#each bills as b, bi (b.no)}
+        <details class="bill" open={bi === 0 || billTyped(b.no)}>
+          <summary>
+            <span><strong>Bill No. {b.no}</strong> <span class="muted">· {formatDate(b.date)}</span></span>
+            <span class="muted small">{b.count} item{b.count === 1 ? '' : 's'} with customer</span>
+          </summary>
+          {#each b.designs as d (d.design)}
+            <div class="design">
+              <div class="dname">{d.design}</div>
+              {#each d.lines as l (l.id)}
+                <div class="row" class:on={Number(qty[l.id]) > 0} class:bad={over(l)}>
+                  <span class="cname">{l.colour ?? (l.unit === 'kg' ? 'Weight' : 'Pieces')}</span>
+                  <span class="left">{n(l.left)} {l.unit} with customer</span>
+                  <span class="qbox">
+                    <input type="hidden" name="item_id" value={l.id} />
+                    <input
+                      id={`q-${l.id}`}
+                      name="item_qty"
+                      type="number"
+                      inputmode="decimal"
+                      min="0"
+                      max={l.left}
+                      step={l.unit === 'kg' ? '0.001' : '1'}
+                      bind:value={qty[l.id]}
+                      placeholder="Back"
+                      aria-label={`${d.design} ${l.colour ?? ''} came back (${l.unit})`}
+                    />
+                  </span>
+                  {#if over(l)}<span class="err">Only {n(l.left)} {l.unit} is with the customer</span>{/if}
+                </div>
+              {/each}
+            </div>
+          {/each}
+        </details>
       {/each}
     </div>
 
@@ -89,19 +119,32 @@
   .sub { margin: -6px 0 14px; }
   .ret { display: grid; gap: 14px; }
   .date { max-width: 220px; }
-  .lines { display: grid; gap: 8px; }
-  .line { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--charcoal-08); border-radius: 12px; background: var(--ivory); }
-  .line.on { border-color: var(--burgundy); background: var(--white); }
-  .line.bad { border-color: #a3122b; }
-  .what { display: grid; gap: 2px; min-width: 0; }
-  .what .muted { font-size: 0.82rem; }
-  .have { font-size: 0.85rem; }
-  .q { margin: 0; }
+  .hint { margin: 0; }
+  .bills { display: grid; gap: 10px; }
+  .bill { border: 1px solid var(--charcoal-08); border-radius: 12px; background: var(--white); overflow: hidden; }
+  .bill summary { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 14px; cursor: pointer; background: var(--cream, #f8f1e9); list-style: none; }
+  .bill summary::-webkit-details-marker { display: none; }
+  .bill summary::before { content: '▸'; color: var(--burgundy); margin-right: 6px; }
+  .bill[open] summary::before { content: '▾'; }
+  .bill summary > span:first-child { flex: 1; }
+  .small { font-size: 0.8rem; }
+  .design { padding: 8px 14px 10px; border-top: 1px solid var(--charcoal-08); }
+  .dname { font-weight: 600; font-size: 0.92rem; margin-bottom: 4px; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto 110px; gap: 4px 12px; align-items: center; padding: 5px 0 5px 14px; border-left: 3px solid transparent; }
+  .row.on { border-left-color: var(--burgundy); }
+  .row.bad { border-left-color: #a3122b; }
+  .cname { font-size: 0.92rem; }
+  .left { font-size: 0.82rem; color: var(--muted, #756666); white-space: nowrap; }
+  .qbox input { min-height: 38px; padding: 4px 10px; text-align: right; border-radius: 8px; }
+  .row.bad input { border-color: #a3122b; background: #fff5f5; }
+  .err { grid-column: 1 / -1; font-size: 0.76rem; font-weight: 600; color: #a3122b; }
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--charcoal-08); padding-top: 12px; }
   .tot { display: grid; }
   .tot strong { font-size: 1.6rem; color: var(--burgundy); font-variant-numeric: tabular-nums lining-nums; }
   @media (max-width: 600px) {
-    .line { grid-template-columns: 1fr; }
+    .row { grid-template-columns: minmax(0, 1fr) 90px; }
+    .left { grid-column: 1; grid-row: 2; }
+    .qbox { grid-column: 2; grid-row: 1 / span 2; }
     .foot .btn { width: 100%; }
   }
 </style>

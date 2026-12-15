@@ -23,7 +23,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const METHOD: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank', cheque: 'Cheque', other: 'Other' };
   // The customer's whole account in date order (cancelled entries do not count).
   const all: Entry[] = [
-    ...(bills ?? []).filter((b) => b.status === 'issued' || b.id === bill.id).map((b) => ({ kind: 'bill' as const, id: b.id, date: b.bill_date, at: b.created_at, label: `Bill ${b.bill_no}`, amount: Number(b.total) })),
+    ...(bills ?? []).filter((b) => b.status === 'issued' || b.id === bill.id).map((b) => ({ kind: 'bill' as const, id: b.id, date: b.bill_date, at: b.created_at, label: `Bill No. ${b.bill_no}`, amount: Number(b.total) })),
     ...(pays ?? []).filter((p) => p.status === 'received').map((p) => ({
       kind: 'pay' as const,
       id: p.id,

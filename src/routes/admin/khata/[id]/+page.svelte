@@ -19,7 +19,7 @@
   const digits = $derived((p.phone ?? '').replace(/\D/g, ''));
   const wa = $derived(digits.length === 10 ? `91${digits}` : digits);
   const reminder = $derived(
-    `Namaste ${p.name},\nMehfeez Jewels ke khaate me aapka ${formatPrice(data.balance)} baaki hai.\nKripya jaldi payment kar dijiye. Dhanyavaad 🙏`
+    `Dear ${p.name},\nThis is a gentle reminder from Mehfeez Jewels: a balance of ${formatPrice(data.balance)} is due on your account.\nKindly arrange the payment at the earliest. Thank you.`
   );
 </script>
 
@@ -36,7 +36,7 @@
 </div>
 
 <div class="bal" class:clear={data.balance <= 0}>
-  <span class="l">{data.balance < 0 ? 'Advance (paid extra)' : data.balance === 0 ? 'Khata clear' : 'Baaki (to receive)'}</span>
+  <span class="l">{data.balance < 0 ? 'Advance (paid extra)' : data.balance === 0 ? 'Account settled' : 'Balance due'}</span>
   <span class="v">{formatPrice(Math.abs(data.balance))}</span>
   <span class="s">Bills {formatPrice(data.billed)} · Paid {formatPrice(data.paid)}</span>
 </div>
@@ -109,7 +109,7 @@
 
 <section class="card statement">
   <div class="st-head">
-    <h2>Khata statement</h2>
+    <h2>Account statement</h2>
     <span class="muted print-only">{p.name} · Mehfeez Jewels · {formatDate(new Date().toISOString())}</span>
   </div>
   {#if data.lines.length}
@@ -128,14 +128,14 @@
             {#if l.cancelled}<span class="badge">cancelled</span>{/if}
           </span>
           <span class="money" class:plus={l.plus} class:minus={l.minus}>{l.plus ? `+ ${formatPrice(l.plus)}` : `− ${formatPrice(l.minus)}`}</span>
-          <span class="run">Baaki {formatPrice(l.balance)}</span>
+          <span class="run">Balance {formatPrice(l.balance)}</span>
           {#if l.kind === 'pay' && !l.cancelled}
             <form
               class="cxf no-print"
               method="POST"
               action="?/cancelPayment"
               use:enhance={({ cancel }) => {
-                if (!confirm(`Cancel this payment of ${formatPrice(l.minus)}? The amount goes back on the baaki. It stays in the history as cancelled.`)) cancel();
+                if (!confirm(`Cancel this payment of ${formatPrice(l.minus)}? The amount goes back on the balance. It stays in the history as cancelled.`)) cancel();
               }}
             >
               <input type="hidden" name="id" value={l.id} />

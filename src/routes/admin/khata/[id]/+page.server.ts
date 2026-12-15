@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   // Statement: bills (+) and payments (−) by date, with a running balance. Cancelled rows are shown but not counted.
   type Line = { kind: 'bill' | 'pay'; id: string; date: string; at: string; label: string; plus: number; minus: number; cancelled: boolean; balance: number; method?: string; reference?: string | null; notes?: string | null };
   const lines: Line[] = [
-    ...((bills ?? []) as Bill[]).map((b) => ({ kind: 'bill' as const, id: b.id, date: b.bill_date, at: b.created_at, label: `Bill ${b.bill_no}`, plus: Number(b.total), minus: 0, cancelled: b.status !== 'issued', balance: 0 })),
+    ...((bills ?? []) as Bill[]).map((b) => ({ kind: 'bill' as const, id: b.id, date: b.bill_date, at: b.created_at, label: `Bill No. ${b.bill_no}`, plus: Number(b.total), minus: 0, cancelled: b.status !== 'issued', balance: 0 })),
     ...((pays ?? []) as Payment[]).map((p) => ({ kind: 'pay' as const, id: p.id, date: p.pay_date, at: p.created_at, label: 'Payment', plus: 0, minus: Number(p.amount), cancelled: p.status !== 'received', balance: 0, method: p.method, reference: p.reference, notes: p.notes }))
   ].sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at));
   let run = 0;

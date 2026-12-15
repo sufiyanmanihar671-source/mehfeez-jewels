@@ -357,8 +357,8 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.ok(!/Goods with customer/.test(ss.body), 'goods list lives on the Goods return page only');
   const rn = await get(`/admin/khata/return/new?party=${sana}`, 'admin-token');
   assert.equal(rn.status, 200);
-  assert.match(rn.body, /60 pcs with customer/);
-  assert.match(rn.body, /2\.5 kg with customer/);
+  assert.match(rn.body, />60<\/b> pcs/);
+  assert.match(rn.body, />2\.5<\/b> kg/);
   const rv = await get('/admin/khata/return/e1111111-1111-4111-8111-111111111111', 'admin-token');
   assert.match(rv.body, /Goods return/);
   assert.match(rv.body, /Indian Rupees Forty Seven Thousand Five Hundred Only/);

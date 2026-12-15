@@ -66,16 +66,17 @@
       {#each bills as b, bi (b.no)}
         <details class="bill" open={bi === 0 || billTyped(b.no)}>
           <summary>
-            <span><strong>Bill No. {b.no}</strong> <span class="muted">· {formatDate(b.date)}</span></span>
-            <span class="muted small">{b.count} item{b.count === 1 ? '' : 's'} with customer</span>
+            <span class="bt"><strong>Bill No. {b.no}</strong><span class="bd">{formatDate(b.date)}</span></span>
+            <span class="bc">{b.count} item{b.count === 1 ? '' : 's'}</span>
           </summary>
+          <div class="thead" aria-hidden="true"><span>Colour</span><span>With customer</span><span>Came back</span></div>
           {#each b.designs as d (d.design)}
             <div class="design">
               <div class="dname">{d.design}</div>
               {#each d.lines as l (l.id)}
                 <div class="row" class:on={Number(qty[l.id]) > 0} class:bad={over(l)}>
                   <span class="cname">{l.colour ?? (l.unit === 'kg' ? 'Weight' : 'Pieces')}</span>
-                  <span class="left">{n(l.left)} {l.unit} with customer</span>
+                  <span class="left"><b>{n(l.left)}</b> {l.unit}<span class="wc">&nbsp;with customer</span><button class="all" type="button" onclick={() => (qty[l.id] = String(l.left))}>All</button></span>
                   <span class="qbox">
                     <input type="hidden" name="item_id" value={l.id} />
                     <input
@@ -87,7 +88,7 @@
                       max={l.left}
                       step={l.unit === 'kg' ? '0.001' : '1'}
                       bind:value={qty[l.id]}
-                      placeholder="Back"
+                      placeholder="0"
                       aria-label={`${d.design} ${l.colour ?? ''} came back (${l.unit})`}
                     />
                   </span>
@@ -107,7 +108,10 @@
 
     <div class="foot">
       <div class="tot"><span class="muted">Return value (comes off the balance)</span><strong>{formatPrice(total)}</strong></div>
-      <button class="btn" type="submit" disabled={busy || total <= 0 || data.lines.some(over)}>{busy ? 'Saving…' : 'Save return'}</button>
+      <div class="go">
+        <button class="btn" type="submit" disabled={busy || total <= 0 || data.lines.some(over)}>{busy ? 'Saving…' : 'Save return'}</button>
+        {#if total <= 0}<span class="note">Write how many came back to save</span>{/if}
+      </div>
     </div>
   </form>
 {:else}
@@ -117,34 +121,52 @@
 <style>
   .back { margin: 0 0 6px; font-size: 0.9rem; }
   .sub { margin: -6px 0 14px; }
-  .ret { display: grid; gap: 14px; }
+  .ret { display: grid; gap: 14px; max-width: 860px; }
   .date { max-width: 220px; }
-  .hint { margin: 0; }
-  .bills { display: grid; gap: 10px; }
-  .bill { border: 1px solid var(--charcoal-08); border-radius: 12px; background: var(--white); overflow: hidden; }
-  .bill summary { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 14px; cursor: pointer; background: var(--cream, #f8f1e9); list-style: none; }
+  .hint { margin: 0; color: var(--ink, #302323); font-weight: 500; }
+  .bills { display: grid; gap: 12px; }
+  .bill { border: 1px solid rgba(101, 13, 38, 0.18); border-radius: 12px; background: #fff; overflow: hidden; }
+  .bill summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 16px; cursor: pointer; list-style: none; background: #fff; }
   .bill summary::-webkit-details-marker { display: none; }
-  .bill summary::before { content: '▸'; color: var(--burgundy); margin-right: 6px; }
+  .bill summary::before { content: '▸'; color: var(--burgundy); font-size: 1rem; width: 14px; }
   .bill[open] summary::before { content: '▾'; }
-  .bill summary > span:first-child { flex: 1; }
-  .small { font-size: 0.8rem; }
-  .design { padding: 8px 14px 10px; border-top: 1px solid var(--charcoal-08); }
-  .dname { font-weight: 600; font-size: 0.92rem; margin-bottom: 4px; }
-  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto 110px; gap: 4px 12px; align-items: center; padding: 5px 0 5px 14px; border-left: 3px solid transparent; }
-  .row.on { border-left-color: var(--burgundy); }
-  .row.bad { border-left-color: #a3122b; }
-  .cname { font-size: 0.92rem; }
-  .left { font-size: 0.82rem; color: var(--muted, #756666); white-space: nowrap; }
-  .qbox input { min-height: 38px; padding: 4px 10px; text-align: right; border-radius: 8px; }
+  .bill[open] summary { background: var(--burgundy); color: #fff; }
+  .bill[open] summary::before, .bill[open] .bd, .bill[open] .bc { color: #fff; }
+  .bt { flex: 1; display: flex; align-items: baseline; gap: 10px; font-size: 1.02rem; }
+  .bd { color: #5c4a4a; font-size: 0.9rem; }
+  .bc { font-size: 0.82rem; font-weight: 600; color: var(--burgundy); padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; }
+  .thead, .row { display: grid; grid-template-columns: minmax(0, 1fr) 170px 110px; gap: 4px 14px; align-items: center; }
+  .thead { padding: 8px 16px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #5c4a4a; background: var(--cream, #f8f1e9); }
+  .thead span:nth-child(2) { text-align: right; }
+  .design { padding: 10px 16px 8px; border-top: 1px solid rgba(48, 35, 35, 0.1); }
+  .dname { font-weight: 700; font-size: 0.95rem; color: var(--ink, #302323); margin-bottom: 4px; }
+  .row { padding: 6px 8px; margin: 0 -8px; border-radius: 8px; }
+  .row.on { background: #fbf3f5; }
+  .row.bad { background: #fff3f3; }
+  .cname { font-size: 0.95rem; color: var(--ink, #302323); padding-left: 10px; }
+  .left { text-align: right; font-size: 0.92rem; color: var(--ink, #302323); white-space: nowrap; }
+  .left b { font-size: 1rem; }
+  .wc { display: none; }
+  .all { margin-left: 10px; padding: 3px 10px; border: 1px solid var(--burgundy); border-radius: 999px; background: #fff; color: var(--burgundy); font: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
+  .all:hover { background: var(--burgundy); color: #fff; }
+  .qbox input { width: 100%; min-height: 40px; padding: 4px 12px; text-align: center; font-size: 1rem; font-weight: 700; color: var(--ink, #302323); border: 1.5px solid rgba(48, 35, 35, 0.25); border-radius: 8px; background: #fff; }
+  .qbox input:focus { border-color: var(--burgundy); outline: none; box-shadow: 0 0 0 3px rgba(101, 13, 38, 0.12); }
+  .row.on input { border-color: var(--burgundy); }
   .row.bad input { border-color: #a3122b; background: #fff5f5; }
-  .err { grid-column: 1 / -1; font-size: 0.76rem; font-weight: 600; color: #a3122b; }
-  .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--charcoal-08); padding-top: 12px; }
+  .err { grid-column: 1 / -1; font-size: 0.78rem; font-weight: 600; color: #a3122b; padding-left: 10px; }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid rgba(48, 35, 35, 0.12); padding-top: 14px; }
   .tot { display: grid; }
+  .tot .muted { color: #5c4a4a; }
   .tot strong { font-size: 1.6rem; color: var(--burgundy); font-variant-numeric: tabular-nums lining-nums; }
+  .go { display: grid; justify-items: end; gap: 4px; }
+  .note { font-size: 0.78rem; color: #5c4a4a; }
   @media (max-width: 600px) {
-    .row { grid-template-columns: minmax(0, 1fr) 90px; }
-    .left { grid-column: 1; grid-row: 2; }
+    .thead { display: none; }
+    .row { grid-template-columns: minmax(0, 1fr) 84px; }
+    .left { grid-column: 1; grid-row: 2; text-align: left; padding-left: 10px; font-size: 0.82rem; }
+    .wc { display: inline; }
     .qbox { grid-column: 2; grid-row: 1 / span 2; }
-    .foot .btn { width: 100%; }
+    .go, .foot .btn { width: 100%; justify-items: stretch; }
+    .note { text-align: center; }
   }
 </style>

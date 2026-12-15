@@ -322,19 +322,28 @@ await check('Udhaar khata: admin sees balances, statement and K-bills; guests an
   const list = await get('/admin/khata', 'admin-token');
   assert.equal(list.status, 200);
   assert.match(list.body, /Raju Jewellers/);
-  assert.match(list.body, /7,500/);
+  assert.match(list.body, /10,00,000/);
   const st = await get(`/admin/khata/${party}`, 'admin-token');
   assert.match(st.body, /Bill K-1/);
   assert.match(st.body, /UTR998/);
   const b = await get(`/admin/khata/bill/${bill}`, 'admin-token');
   assert.match(b.body, /Bill K-1/);
   assert.match(b.body, /not a GST invoice/);
+  assert.match(b.body, /Iske baad aaya payment/, 'K-1 lists the payments made after it');
+  assert.match(b.body, /6,00,000/, 'K-1: 10 lakh - 2 - 2 = 6 lakh left');
+  // K-2 carries the old 6 lakh forward: previous hisaab + this bill = 10 lakh
+  const b2 = await get('/admin/khata/bill/b2222222-2222-4222-8222-222222222222', 'admin-token');
+  assert.match(b2.body, /Pichla hisaab/);
+  assert.match(b2.body, /Bill K-1/);
+  assert.match(b2.body, /Pichla baaki/);
+  assert.match(b2.body, /6,00,000/);
+  assert.match(b2.body, /10,00,000/);
   assert.equal((await get('/admin/khata/bill/new', 'admin-token')).status, 200);
   for (const path of ['/admin/khata', `/admin/khata/${party}`, `/admin/khata/bill/${bill}`, '/admin/khata/bill/new']) {
     for (const token of [undefined, 'approved-token', 'pending-token']) {
       const x = await get(path, token);
       assert.notEqual(x.status, 200, `${path} must not open for ${token ?? 'guests'}`);
-      assert.ok(!x.body.includes('Raju Jewellers') && !x.body.includes('7,500'), `${path} leaked khata to ${token ?? 'guests'}`);
+      assert.ok(!x.body.includes('Raju Jewellers') && !x.body.includes('10,00,000'), `${path} leaked khata to ${token ?? 'guests'}`);
     }
   }
 });

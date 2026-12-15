@@ -9,13 +9,19 @@
   const cancelled = $derived(b.status !== 'issued');
   const digits = $derived((p?.phone ?? '').replace(/\D/g, ''));
   const wa = $derived(digits.length === 10 ? `91${digits}` : digits);
+  const rs = (n: number) => formatPrice(n);
   const message = $derived(
     [
       `Namaste ${p?.name ?? ''},`,
       `Mehfeez Jewels — Bill ${b.bill_no} (${formatDate(b.bill_date)})`,
-      ...data.items.map((i) => `• ${i.description} — ${i.qty} × ${formatPrice(Number(i.rate))} = ${formatPrice(Number(i.amount))}`),
-      `Bill total: ${formatPrice(Number(b.total))}`,
-      `Total baaki in your khata: ${formatPrice(data.balance)}`,
+      '',
+      ...data.items.map((i) => `• ${i.description} — ${i.qty} × ${rs(Number(i.rate))} = ${rs(Number(i.amount))}`),
+      `Is bill ka maal: ${rs(Number(b.total))}`,
+      ...(data.previous ? ['', 'Pichla hisaab:', ...data.previousLines.map((l) => `${formatDate(l.date)}  ${l.label}  ${l.kind === 'pay' ? '−' : '+'}${rs(l.amount)}`), `Pichla baaki: ${rs(data.previous)}`] : []),
+      '',
+      `Kul baaki (is bill ke saath): ${rs(data.totalDue)}`,
+      ...(data.after.length ? ['', 'Iske baad payment:', ...data.after.map((l) => `${formatDate(l.date)}  ${l.label}  −${rs(l.amount)}`), `Ab baaki: ${rs(data.afterBalance)}`] : []),
+      '',
       'Dhanyavaad 🙏'
     ].join('\n')
   );
@@ -53,7 +59,7 @@
     {#if p?.address || p?.city}<span>{[p?.address, p?.city].filter(Boolean).join(', ')}</span>{/if}
     {#if p?.phone}<span>{p.phone}</span>{/if}
   </div>
-  <table>
+  <table class="items">
     <thead><tr><th>#</th><th>Item</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead>
     <tbody>
       {#each data.items as i (i.line_no)}
@@ -62,10 +68,44 @@
     </tbody>
     <tfoot>
       {#if Number(b.round_off)}<tr><td colspan="4" class="n">Round off</td><td class="n">{formatPrice(Number(b.round_off))}</td></tr>{/if}
-      <tr class="grand"><td colspan="4" class="n">Bill total</td><td class="n">{formatPrice(Number(b.total))}</td></tr>
-      <tr><td colspan="4" class="n">Total baaki in khata (today)</td><td class="n">{formatPrice(data.balance)}</td></tr>
+      <tr class="grand"><td colspan="4" class="n">Is bill ka maal</td><td class="n">{formatPrice(Number(b.total))}</td></tr>
     </tfoot>
   </table>
+
+  <!-- The customer's account: earlier bills and payments, then this bill, then payments since -->
+  <section class="hisaab">
+    <h2>Hisaab</h2>
+    <table class="ledger">
+      <tbody>
+        {#if data.previousLines.length}
+          <tr class="sub"><td colspan="3">Pichla hisaab</td></tr>
+          {#if data.earlier.count}
+            <tr><td></td><td>Earlier balance ({data.earlier.count} older entries)</td><td class="n">{formatPrice(data.earlier.balance)}</td></tr>
+          {/if}
+          {#each data.previousLines as l (l.kind + l.id)}
+            <tr class:pay={l.kind === 'pay'}>
+              <td class="dt">{formatDate(l.date)}</td>
+              <td>{l.label}</td>
+              <td class="n">{l.kind === 'pay' ? '− ' : '+ '}{formatPrice(l.amount)}</td>
+            </tr>
+          {/each}
+          <tr class="line"><td></td><td><strong>Pichla baaki</strong></td><td class="n"><strong>{formatPrice(data.previous)}</strong></td></tr>
+        {:else}
+          <tr><td></td><td>Pichla baaki</td><td class="n">{formatPrice(0)}</td></tr>
+        {/if}
+        <tr><td class="dt">{formatDate(b.bill_date)}</td><td>Is bill ka maal ({b.bill_no}){#if cancelled} — cancelled{/if}</td><td class="n">+ {formatPrice(cancelled ? 0 : Number(b.total))}</td></tr>
+        <tr class="big"><td></td><td>Kul baaki</td><td class="n">{formatPrice(data.totalDue)}</td></tr>
+        {#if data.after.length}
+          <tr class="sub"><td colspan="3">Iske baad aaya payment</td></tr>
+          {#each data.after as l (l.id)}
+            <tr class="pay"><td class="dt">{formatDate(l.date)}</td><td>{l.label}</td><td class="n">− {formatPrice(l.amount)}</td></tr>
+          {/each}
+          <tr class="big"><td></td><td>{data.hasNextBill ? 'Baaki (agle bill se pehle)' : 'Ab baaki'}</td><td class="n">{formatPrice(data.afterBalance)}</td></tr>
+        {/if}
+      </tbody>
+    </table>
+    {#if data.hasNextBill}<p class="muted small">Is customer ka agla bill bhi ban chuka hai. Aaj ka kul baaki: <strong>{formatPrice(data.balanceNow)}</strong> (khata page par).</p>{/if}
+  </section>
   {#if b.notes}<p class="note">Note: {b.notes}</p>{/if}
   <p class="muted small">This is not a GST invoice.</p>
 </article>
@@ -103,12 +143,20 @@
   tfoot td { border: 0; padding: 4px 6px; }
   .grand td { font-weight: 700; font-size: 1.05rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); padding-top: 8px; }
   .note { margin: 0; font-size: 0.9rem; }
+  .hisaab h2 { font-size: 1.15rem; margin: 0 0 6px; }
+  .ledger td { border-bottom: 1px dashed var(--charcoal-08); padding: 6px; }
+  .ledger .dt { width: 96px; color: var(--muted, #756666); font-size: 0.84rem; white-space: nowrap; }
+  .ledger .sub td { padding-top: 12px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #756666); border-bottom: 0; }
+  .ledger .pay .n { color: #1d7a3e; }
+  .ledger .line td { border-bottom: 1px solid var(--charcoal-15, #ddd); }
+  .ledger .big td { font-weight: 700; font-size: 1.05rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); border-bottom: 0; padding-top: 8px; }
   .small { font-size: 0.78rem; margin: 0; }
   .cxform { margin-top: 14px; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; }
   @media (max-width: 600px) {
     .sheet { padding: 14px; }
-    th:first-child, td:first-child { display: none; }
+    .items th, .items td { padding: 6px 3px; }
+    .ledger .dt { width: 70px; font-size: 0.76rem; }
     table { font-size: 0.82rem; }
   }
   @media print {

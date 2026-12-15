@@ -47,14 +47,19 @@ const INVOICE_ID = '33333333-3333-4333-8333-333333333333';
 // Udhaar khata sample (admin-only)
 const partyA = { id: 'a1111111-1111-4111-8111-111111111111', name: 'Raju Jewellers', phone: '9820012345', city: 'Surat', address: null, gstin: null, notes: null, created_at: '2026-12-01T10:00:00Z' };
 const partyB = { id: 'a2222222-2222-4222-8222-222222222222', name: 'Sana Collection', phone: null, city: 'Pune', address: null, gstin: null, notes: null, created_at: '2026-12-02T10:00:00Z' };
-const creditBill = { id: 'b1111111-1111-4111-8111-111111111111', bill_no: 'K-1', n: 1, party_id: partyA.id, bill_date: '2026-12-05', status: 'issued', subtotal: 12500, round_off: 0, total: 12500, notes: null, created_at: '2026-12-05T10:00:00Z' };
+// Raju: K-1 ₹10 lakh (1 Dec), paid ₹2 lakh (5 Dec) + ₹2 lakh (12 Dec), then K-2 ₹4 lakh (15 Dec) -> ₹10 lakh baaki
+const creditBill = { id: 'b1111111-1111-4111-8111-111111111111', bill_no: 'K-1', n: 1, party_id: partyA.id, bill_date: '2026-12-01', status: 'issued', subtotal: 1000000, round_off: 0, total: 1000000, notes: null, created_at: '2026-12-01T10:00:00Z' };
+const creditBill2 = { id: 'b2222222-2222-4222-8222-222222222222', bill_no: 'K-2', n: 2, party_id: partyA.id, bill_date: '2026-12-15', status: 'issued', subtotal: 400000, round_off: 0, total: 400000, notes: null, created_at: '2026-12-15T10:00:00Z' };
 const creditItems = [
-  { bill_id: creditBill.id, line_no: 1, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Ruby Red', qty: 2, rate: 5100, amount: 10200 },
-  { bill_id: creditBill.id, line_no: 2, description: 'Loose jhumka', qty: 10, rate: 230, amount: 2300 }
+  { bill_id: creditBill.id, line_no: 1, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Ruby Red', qty: 200, rate: 5000, amount: 1000000 },
+  { bill_id: creditBill2.id, line_no: 1, description: 'Loose jhumka', qty: 1000, rate: 400, amount: 400000 }
 ];
-const payments = [{ id: 'c1111111-1111-4111-8111-111111111111', party_id: partyA.id, pay_date: '2026-12-10', amount: 5000, method: 'upi', reference: 'UTR998', notes: null, status: 'received', created_at: '2026-12-10T10:00:00Z' }];
+const payments = [
+  { id: 'c1111111-1111-4111-8111-111111111111', party_id: partyA.id, pay_date: '2026-12-05', amount: 200000, method: 'cash', reference: null, notes: null, status: 'received', created_at: '2026-12-05T10:00:00Z' },
+  { id: 'c2222222-2222-4222-8222-222222222222', party_id: partyA.id, pay_date: '2026-12-12', amount: 200000, method: 'upi', reference: 'UTR998', notes: null, status: 'received', created_at: '2026-12-12T10:00:00Z' }
+];
 const partyBalances = [
-  { party_id: partyA.id, billed: 12500, paid: 5000, balance: 7500, last_activity: '2026-12-10' },
+  { party_id: partyA.id, billed: 1400000, paid: 400000, balance: 1000000, last_activity: '2026-12-15' },
   { party_id: partyB.id, billed: 0, paid: 0, balance: 0, last_activity: null }
 ];
 const eqf = (list, q, keys) => list.filter((r) => keys.every((k) => !q[k] || String(r[k]) === q[k].replace('eq.', '')));
@@ -109,7 +114,7 @@ createServer(async (req, res) => {
   else if (table === 'enquiries' || table === 'stock_movements' || table === 'product_variants') rows = [];
   else if (table === 'parties') rows = user?.role === 'admin' ? eqf([partyA, partyB], q, ['id']) : [];
   else if (table === 'party_balances') rows = user?.role === 'admin' ? partyBalances : [];
-  else if (table === 'credit_bills') rows = user?.role === 'admin' ? eqf([creditBill], q, ['id', 'party_id']) : [];
+  else if (table === 'credit_bills') rows = user?.role === 'admin' ? eqf([creditBill, creditBill2], q, ['id', 'party_id']) : [];
   else if (table === 'credit_bill_items') rows = user?.role === 'admin' ? eqf(creditItems, q, ['bill_id']) : [];
   else if (table === 'party_payments') rows = user?.role === 'admin' ? eqf(payments, q, ['party_id']) : [];
   else if (table === 'rpc/submit_enquiry') {

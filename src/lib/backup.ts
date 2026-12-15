@@ -170,6 +170,40 @@ export async function runBackup(root: DirHandle, onProgress: Progress = () => {}
     )
   );
 
+  // Udhaar khata: balance per customer, and every bill / payment.
+  const parties = byId(t('parties'));
+  const bal = new Map<string, { billed: number; paid: number }>();
+  const addTo = (id: unknown, k: 'billed' | 'paid', v: unknown) => {
+    const b = bal.get(String(id)) ?? { billed: 0, paid: 0 };
+    b[k] += Number(v) || 0;
+    bal.set(String(id), b);
+  };
+  for (const b of t('credit_bills')) if (b.status === 'issued') addTo(b.party_id, 'billed', b.total);
+  for (const p of t('party_payments')) if (p.status === 'received') addTo(p.party_id, 'paid', p.amount);
+  await put(
+    'Khata.csv',
+    csv(
+      ['Customer', 'Phone', 'City', 'Bills ₹', 'Paid ₹', 'Baaki ₹'],
+      t('parties').map((p) => {
+        const b = bal.get(String(p.id)) ?? { billed: 0, paid: 0 };
+        return [p.name, p.phone, p.city, b.billed, b.paid, Math.round((b.billed - b.paid) * 100) / 100];
+      })
+    )
+  );
+  const entries = [
+    ...t('credit_bills').map((b) => [b.bill_date, parties.get(String(b.party_id))?.name ?? '', `Bill ${b.bill_no}`, b.total, '', b.status]),
+    ...t('party_payments').map((p) => [p.pay_date, parties.get(String(p.party_id))?.name ?? '', `Payment (${p.method}${p.reference ? ' ' + p.reference : ''})`, '', p.amount, p.status])
+  ].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  await put('Khata entries.csv', csv(['Date', 'Customer', 'Entry', 'Bill ₹', 'Paid ₹', 'Status'], entries));
+  const cbills = byId(t('credit_bills'));
+  await put(
+    'Khata bill items.csv',
+    csv(
+      ['Bill no.', 'Line', 'Item', 'Qty', 'Rate ₹', 'Amount ₹'],
+      t('credit_bill_items').map((i) => [cbills.get(String(i.bill_id))?.bill_no ?? '', i.line_no, i.description, i.qty, i.rate, i.amount])
+    )
+  );
+
   await put('data.json', new Blob([JSON.stringify(dump, null, 1)], { type: 'application/json' }));
 
   // Photos, named so they can be recognised in Windows.

@@ -316,5 +316,28 @@ await check('Backup data: only the admin gets it (never cached); guests and cust
   }
 });
 
+await check('Udhaar khata: admin sees balances, statement and K-bills; guests and customers are kept out', async () => {
+  const party = 'a1111111-1111-4111-8111-111111111111';
+  const bill = 'b1111111-1111-4111-8111-111111111111';
+  const list = await get('/admin/khata', 'admin-token');
+  assert.equal(list.status, 200);
+  assert.match(list.body, /Raju Jewellers/);
+  assert.match(list.body, /7,500/);
+  const st = await get(`/admin/khata/${party}`, 'admin-token');
+  assert.match(st.body, /Bill K-1/);
+  assert.match(st.body, /UTR998/);
+  const b = await get(`/admin/khata/bill/${bill}`, 'admin-token');
+  assert.match(b.body, /Bill K-1/);
+  assert.match(b.body, /not a GST invoice/);
+  assert.equal((await get('/admin/khata/bill/new', 'admin-token')).status, 200);
+  for (const path of ['/admin/khata', `/admin/khata/${party}`, `/admin/khata/bill/${bill}`, '/admin/khata/bill/new']) {
+    for (const token of [undefined, 'approved-token', 'pending-token']) {
+      const x = await get(path, token);
+      assert.notEqual(x.status, 200, `${path} must not open for ${token ?? 'guests'}`);
+      assert.ok(!x.body.includes('Raju Jewellers') && !x.body.includes('7,500'), `${path} leaked khata to ${token ?? 'guests'}`);
+    }
+  }
+});
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll end-to-end checks passed');
 process.exit(failures ? 1 : 0);

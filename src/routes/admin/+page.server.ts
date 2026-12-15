@@ -1,4 +1,5 @@
 import { requireAdmin } from '$lib/server/admin';
+import { balances } from '$lib/server/khata';
 import type { StockStatus } from '$lib/types';
 import type { PageServerLoad } from './$types';
 
@@ -53,5 +54,7 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
     supabase.from('enquiries').select('id, full_name, business_name, country, status, created_at').order('created_at', { ascending: false }).limit(6),
     stock()
   ]);
-  return { stats: (stats ?? {}) as Record<string, number>, pending: pending ?? [], enquiries: enquiries ?? [], lowStock, lowStockQty: threshold };
+  // Udhaar khata: total still to receive (0 before the khata tables exist).
+  const khataDue = [...(await balances(supabase)).values()].reduce((a, b) => a + Math.max(0, b.balance), 0);
+  return { stats: (stats ?? {}) as Record<string, number>, pending: pending ?? [], enquiries: enquiries ?? [], lowStock, lowStockQty: threshold, khataDue };
 };

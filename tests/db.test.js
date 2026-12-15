@@ -399,3 +399,60 @@ test('subcategories: one level only, public can read the link, only admins write
   const left = await as('anon', null, `select parent_id from public.categories where id = $1`, [sub]);
   assert.equal(left.rows[0].parent_id, null, 'the subcategory is kept and becomes a main category');
 });
+
+test('udhaar khata: K-bills (no GST, gap-free K-1, K-2), stock goes down and comes back on cancel, payments lower the balance, admin-only', async () => {
+  const P = '11111111-1111-1111-1111-111111111111';
+  const adm = (sql, params) => as('authenticated', ADMIN, sql, params);
+  const { rows: [party] } = await adm(`insert into public.parties (name, phone, city) values ('Raju Jewellers', '9820000000', 'Surat') returning id`);
+  const { rows: [v] } = await db.query(`insert into public.product_variants (product_id, name, colour_slug, stock_quantity) values ('${P}', 'Khata Red', 'khata-red', 10) returning id`);
+  const bill = (items) => adm(`select public.admin_create_credit_bill($1::jsonb) id`, [JSON.stringify({ party_id: party.id, bill_date: '2026-12-10', items })]);
+
+  // K-1: 3 pcs from stock + a typed item; total rounded to the rupee
+  const b1 = (await bill([{ variant_id: v.id, qty: 3, rate: 450.4 }, { description: 'Loose jhumka', qty: 12, rate: 85 }])).rows[0].id;
+  const r1 = (await adm(`select * from public.credit_bills where id = $1`, [b1])).rows[0];
+  assert.equal(r1.bill_no, 'K-1');
+  assert.equal(Number(r1.subtotal), 2371.2);
+  assert.equal(Number(r1.total), 2371);
+  const stock = async () => (await db.query(`select stock_quantity from public.product_variants where id = '${v.id}'`)).rows[0].stock_quantity;
+  assert.equal(await stock(), 7, 'sold pieces leave the stock');
+  const items = (await adm(`select description, stock_taken from public.credit_bill_items where bill_id = $1 order by line_no`, [b1])).rows;
+  assert.match(items[0].description, /Khata Red/);
+  assert.equal(items[0].stock_taken, true);
+  assert.equal(items[1].stock_taken, false);
+
+  // not enough stock: nothing is saved, and the number is not used up
+  await assert.rejects(bill([{ variant_id: v.id, qty: 50, rate: 1 }]), /not enough stock/);
+  const b2 = (await bill([{ description: 'Bangles', qty: 2, rate: 500 }])).rows[0].id;
+  assert.equal((await adm(`select bill_no from public.credit_bills where id = $1`, [b2])).rows[0].bill_no, 'K-2', 'gap-free');
+
+  // payments against the whole account
+  await adm(`select public.admin_add_payment($1, 1000, '2026-12-12', 'cash')`, [party.id]);
+  const { rows: [pay2] } = await adm(`select public.admin_add_payment($1, 500, '2026-12-14', 'upi', 'UTR123') id`, [party.id]);
+  const bal = async () => Number((await adm(`select balance from public.party_balances where party_id = $1`, [party.id])).rows[0].balance);
+  assert.equal(await bal(), 2371 + 1000 - 1500);
+  await assert.rejects(adm(`select public.admin_add_payment($1, 0)`, [party.id]), /check constraint/);
+
+  // cancel: payment back on the balance; bill off the balance and stock returned
+  await adm(`select public.admin_cancel_payment($1)`, [pay2.id]);
+  assert.equal(await bal(), 2371 + 1000 - 1000);
+  await adm(`select public.admin_cancel_credit_bill($1)`, [b1]);
+  assert.equal(await bal(), 0);
+  assert.equal(await stock(), 10, 'cancelled bill puts the pieces back');
+  await adm(`select public.admin_cancel_credit_bill($1)`, [b1]);
+  assert.equal(await stock(), 10, 'cancelling twice does nothing');
+
+  // never edited or deleted directly
+  const e = await adm(`update public.credit_bills set total = 1 where id = $1 returning id`, [b2]).catch(() => ({ rows: [] }));
+  assert.equal(e.rows.length, 0);
+  const d = await adm(`delete from public.party_payments returning id`).catch(() => ({ rows: [] }));
+  assert.equal(d.rows.length, 0);
+  // customers and guests see nothing and cannot write
+  for (const [role, uid] of [['anon', null], ['authenticated', APPROVED], ['authenticated', PENDING]]) {
+    for (const t of ['parties', 'credit_bills', 'credit_bill_items', 'party_payments', 'party_balances']) {
+      const r = await as(role, uid, `select * from public.${t}`).catch(() => ({ rows: [] }));
+      assert.equal(r.rows.length, 0, `${uid ?? 'guest'} must not see ${t}`);
+    }
+  }
+  await assert.rejects(as('authenticated', APPROVED, `select public.admin_add_payment($1, 10)`, [party.id]), /Admins only|permission/);
+  await assert.rejects(as('authenticated', APPROVED, `insert into public.parties (name) values ('Hacker')`), /row-level security|permission/);
+});

@@ -21,7 +21,11 @@ const TABLES = [
   'enquiries',
   'invoices',
   'invoice_items',
-  'invoice_settings'
+  'invoice_settings',
+  'parties',
+  'credit_bills',
+  'credit_bill_items',
+  'party_payments'
 ] as const;
 
 const PAGE = 1000;

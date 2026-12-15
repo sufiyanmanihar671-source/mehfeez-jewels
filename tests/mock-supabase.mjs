@@ -44,6 +44,21 @@ export const enquiries = [];
 
 // GST invoice (admin-only, like the RLS policies)
 const INVOICE_ID = '33333333-3333-4333-8333-333333333333';
+// Udhaar khata sample (admin-only)
+const partyA = { id: 'a1111111-1111-4111-8111-111111111111', name: 'Raju Jewellers', phone: '9820012345', city: 'Surat', address: null, gstin: null, notes: null, created_at: '2026-12-01T10:00:00Z' };
+const partyB = { id: 'a2222222-2222-4222-8222-222222222222', name: 'Sana Collection', phone: null, city: 'Pune', address: null, gstin: null, notes: null, created_at: '2026-12-02T10:00:00Z' };
+const creditBill = { id: 'b1111111-1111-4111-8111-111111111111', bill_no: 'K-1', n: 1, party_id: partyA.id, bill_date: '2026-12-05', status: 'issued', subtotal: 12500, round_off: 0, total: 12500, notes: null, created_at: '2026-12-05T10:00:00Z' };
+const creditItems = [
+  { bill_id: creditBill.id, line_no: 1, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Ruby Red', qty: 2, rate: 5100, amount: 10200 },
+  { bill_id: creditBill.id, line_no: 2, description: 'Loose jhumka', qty: 10, rate: 230, amount: 2300 }
+];
+const payments = [{ id: 'c1111111-1111-4111-8111-111111111111', party_id: partyA.id, pay_date: '2026-12-10', amount: 5000, method: 'upi', reference: 'UTR998', notes: null, status: 'received', created_at: '2026-12-10T10:00:00Z' }];
+const partyBalances = [
+  { party_id: partyA.id, billed: 12500, paid: 5000, balance: 7500, last_activity: '2026-12-10' },
+  { party_id: partyB.id, billed: 0, paid: 0, balance: 0, last_activity: null }
+];
+const eqf = (list, q, keys) => list.filter((r) => keys.every((k) => !q[k] || String(r[k]) === q[k].replace('eq.', '')));
+
 const invoice = {
   id: INVOICE_ID, invoice_no: '1', fy: '26-27', invoice_date: '2026-12-08', status: 'issued',
   seller_name: 'Mehfeez Jewels', seller_gstin: '27KTWPM0334Q1ZM', seller_address: 'Room No. 4, Moriya Niwas, Malad West, Mumbai - 400064', seller_phone: '+91 93212 45814', seller_state_code: '27',
@@ -92,6 +107,11 @@ createServer(async (req, res) => {
   else if (table === 'product_costs') rows = user?.role === 'admin' ? [{ variant_id: 'v1111111-1111-4111-8111-111111111111', cost_price: 2000 }] : [];
   else if (table === 'invoice_settings') rows = user?.role === 'admin' ? [invoiceSettings] : [];
   else if (table === 'enquiries' || table === 'stock_movements' || table === 'product_variants') rows = [];
+  else if (table === 'parties') rows = user?.role === 'admin' ? eqf([partyA, partyB], q, ['id']) : [];
+  else if (table === 'party_balances') rows = user?.role === 'admin' ? partyBalances : [];
+  else if (table === 'credit_bills') rows = user?.role === 'admin' ? eqf([creditBill], q, ['id', 'party_id']) : [];
+  else if (table === 'credit_bill_items') rows = user?.role === 'admin' ? eqf(creditItems, q, ['bill_id']) : [];
+  else if (table === 'party_payments') rows = user?.role === 'admin' ? eqf(payments, q, ['party_id']) : [];
   else if (table === 'rpc/submit_enquiry') {
     enquiries.push(JSON.parse(body));
     return send(res, 200, 'e-1');

@@ -1,6 +1,6 @@
 <script lang="ts">
   import Seo from '$lib/components/Seo.svelte';
-  import { formatDate } from '$lib/format';
+  import { formatDate, formatPrice } from '$lib/format';
   import Icon from '$lib/components/Icon.svelte';
   let { data } = $props();
   const s = $derived(data.stats);
@@ -27,6 +27,8 @@
   const actions = $derived([
     { href: '/admin/products/new', label: 'Add product', icon: 'designs' as const, primary: true },
     { href: '/admin/invoices/new', label: 'New GST bill', icon: 'tag' as const },
+    { href: '/admin/khata', label: 'Udhaar khata', icon: 'handshake' as const, sub: data.khataDue > 0 ? `${formatPrice(data.khataDue)} baaki` : '' },
+    { href: '/admin/khata/bill/new', label: 'New K-bill', icon: 'box' as const },
     { href: '/admin/customers?status=pending', label: 'Approve customers', icon: 'user' as const, count: s.customers_pending },
     { href: '/admin/enquiries?status=new', label: 'New enquiries', icon: 'mail' as const, count: s.enquiries_new }
   ]);
@@ -63,7 +65,7 @@
   {#each actions as a (a.href)}
     <a class:primary={a.primary} href={a.href}>
       <span class="qi"><Icon name={a.icon} size={20} stroke={1.5} /></span>
-      <span class="ql">{a.label}</span>
+      <span class="ql">{a.label}{#if 'sub' in a && a.sub}<small>{a.sub}</small>{/if}</span>
       {#if a.count}<span class="qc">{a.count}</span>{/if}
     </a>
   {/each}
@@ -199,6 +201,14 @@
   .primary .qi {
     background: rgba(255, 249, 243, 0.16);
     color: var(--white);
+  }
+  .ql {
+    display: grid;
+  }
+  .ql small {
+    font-weight: 600;
+    font-size: 0.74rem;
+    color: var(--burgundy);
   }
   .qc {
     position: absolute;

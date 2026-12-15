@@ -11,20 +11,21 @@
 
   let { data, children } = $props();
 
-  type Item = { href: string; label: string; short: string; icon: 'home' | 'user' | 'designs' | 'mail' | 'grid' | 'image' | 'settings' | 'tag'; exact?: boolean; count?: number };
+  type Item = { href: string; label: string; short: string; icon: 'home' | 'user' | 'designs' | 'mail' | 'grid' | 'image' | 'settings' | 'tag' | 'handshake'; exact?: boolean; count?: number };
   const nav = $derived<Item[]>([
     { href: '/admin', label: 'Dashboard', short: 'Home', icon: 'home', exact: true },
     { href: '/admin/customers', label: 'Customers', short: 'Customers', icon: 'user', count: data.pendingCount },
     { href: '/admin/products', label: 'Products & Prices', short: 'Products', icon: 'designs' },
+    { href: '/admin/khata', label: 'Udhaar Khata', short: 'Khata', icon: 'handshake' },
     { href: '/admin/enquiries', label: 'Enquiries', short: 'Enquiries', icon: 'mail', count: data.newEnquiries },
     { href: '/admin/invoices', label: 'GST Invoices', short: 'Invoices', icon: 'tag' },
     { href: '/admin/categories', label: 'Categories', short: 'Categories', icon: 'grid' },
     { href: '/admin/hero', label: 'Homepage Slides', short: 'Slides', icon: 'image' },
     { href: '/admin/settings', label: 'Settings', short: 'Settings', icon: 'settings' }
   ]);
-  // Phone bottom bar: the four most used sections + "More" for the rest.
-  const main = $derived(nav.slice(0, 4));
-  const more = $derived(nav.slice(4));
+  // Phone bottom bar: the five most used sections + "More" for the rest.
+  const main = $derived(nav.slice(0, 5));
+  const more = $derived(nav.slice(5));
 
   const isActive = (href: string, exact?: boolean) => (exact ? page.url.pathname === href : page.url.pathname.startsWith(href));
   const moreActive = $derived(more.some((n) => isActive(n.href)));

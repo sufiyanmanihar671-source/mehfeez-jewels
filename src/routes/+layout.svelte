@@ -18,7 +18,10 @@
   </div>
 {/if}
 
-<Header settings={data.settings} categories={data.categories} profile={data.profile} loggedIn={!!data.user} />
+<!-- On phones the admin panel uses its own compact app bar instead of the website header. -->
+<div class="pub-head" class:in-admin={isAdmin}>
+  <Header settings={data.settings} categories={data.categories} profile={data.profile} loggedIn={!!data.user} />
+</div>
 
 <main id="main">
   {@render children()}
@@ -53,5 +56,13 @@
   }
   main {
     min-height: 60vh;
+  }
+  .pub-head {
+    display: contents;
+  }
+  @media (max-width: 959px) {
+    .pub-head.in-admin {
+      display: none;
+    }
   }
 </style>

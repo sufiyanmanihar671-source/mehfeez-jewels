@@ -21,6 +21,7 @@
 
   const isActive = (href: string, exact?: boolean) => (exact ? page.url.pathname === href : page.url.pathname.startsWith(href));
   const moreActive = $derived(more.some((n) => isActive(n.href)));
+  const current = $derived([...nav].reverse().find((n) => isActive(n.href, n.exact))?.short ?? '');
 
   let sheet = $state(false);
   $effect(() => {
@@ -31,6 +32,16 @@
 
 <svelte:head><meta name="robots" content="noindex, nofollow" /></svelte:head>
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (sheet = false)} />
+
+<!-- Phone: compact app bar (the website header is hidden in the admin on phones) -->
+<header class="appbar">
+  <a class="brand" href="/admin" aria-label="Admin dashboard">
+    <img src="/brand/mehfeez-jewels-white.png" alt="Mehfeez Jewels" height="34" />
+    <span class="tag">Admin</span>
+  </a>
+  <span class="here">{current}</span>
+  <a class="site" href="/" target="_blank" aria-label="View website"><Icon name="globe" size={20} stroke={1.5} /></a>
+</header>
 
 <div class="admin">
   <!-- Desktop sidebar -->
@@ -179,6 +190,8 @@
 
   .content {
     min-width: 0;
+    /* Normal-height numbers (the display font otherwise draws 0 like a small "o"). */
+    font-variant-numeric: lining-nums;
     padding: clamp(16px, 3vw, 40px) var(--gutter) clamp(24px, 3vw, 40px);
   }
   @media (max-width: 959px) {
@@ -211,10 +224,9 @@
     background: none;
     color: var(--ivory-70);
     font: inherit;
-    font-size: 0.6rem;
+    font-size: 0.68rem;
     font-weight: 500;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
     white-space: nowrap;
     text-decoration: none !important;
     cursor: pointer;
@@ -222,8 +234,16 @@
   .tabs .on {
     color: var(--white);
   }
-  .tabs .on > span:last-child {
-    border-bottom: 1px solid var(--ivory);
+  .tabs .on {
+    font-weight: 600;
+  }
+  .tabs .ic {
+    padding: 4px 14px;
+    border-radius: 999px;
+    transition: background 0.2s;
+  }
+  .tabs .on .ic {
+    background: rgba(255, 249, 243, 0.16);
   }
   .ic {
     position: relative;
@@ -231,8 +251,8 @@
   }
   .dot {
     position: absolute;
-    top: -6px;
-    right: -12px;
+    top: -4px;
+    right: 2px;
     min-width: 17px;
     height: 17px;
     padding: 0 4px;
@@ -270,7 +290,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+  .sheet :global(.btn) {
+    min-height: 46px;
+    border-radius: 12px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-transform: none;
+  }
   .sheet-grid a {
+    border-radius: 12px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -289,6 +318,67 @@
   .sheet-grid a.active {
     border-color: var(--burgundy);
     color: var(--burgundy);
+  }
+
+  /* phone app bar */
+  .appbar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 56px;
+    padding: 0 12px 0 var(--gutter);
+    background: var(--burgundy-deep);
+    color: var(--ivory);
+    box-shadow: 0 2px 10px rgba(30, 4, 12, 0.18);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none !important;
+  }
+  .brand img {
+    height: 34px;
+    width: auto;
+  }
+  .tag {
+    padding: 2px 8px;
+    border: 1px solid var(--ivory-20);
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ivory);
+  }
+  .here {
+    flex: 1;
+    text-align: right;
+    font-size: 0.85rem;
+    color: var(--ivory-70);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .site {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    color: var(--ivory);
+  }
+  .site:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  @media (min-width: 960px) {
+    .appbar {
+      display: none;
+    }
   }
 
   /* shared admin helpers */
@@ -328,6 +418,36 @@
   .content :global(.chips .btn) {
     flex: none;
   }
+  @media (max-width: 959px) {
+    .admin {
+      min-height: calc(100vh - 56px);
+    }
+    .content {
+      padding-top: 18px;
+    }
+    .content :global(h1) {
+      font-size: 1.75rem;
+    }
+    /* Calmer buttons on phones: normal case, readable size */
+    .content :global(.btn) {
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      text-transform: none;
+    }
+    .content :global(.btn--sm) {
+      min-height: 38px;
+      padding: 0 12px;
+      font-size: 0.84rem;
+    }
+    .content :global(.card) {
+      border-radius: 14px;
+      box-shadow: 0 1px 4px rgba(48, 35, 35, 0.06);
+    }
+  }
   @media (max-width: 759px) {
     .content :global(.card) {
       padding: 16px;
@@ -356,19 +476,34 @@
     }
     .content :global(table.rt tr) {
       margin-bottom: 12px;
-      padding: 12px 14px;
+      padding: 10px 14px;
       background: var(--white);
       border: 1px solid var(--burgundy-15);
       border-left: 3px solid var(--burgundy);
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(48, 35, 35, 0.05);
     }
     .content :global(table.rt td) {
       padding: 5px 0;
       border: 0;
     }
+    /* label on the left, value on the right: half the height of label-above-value */
+    .content :global(table.rt td[data-label]) {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 2px 10px;
+      align-items: baseline;
+    }
+    /* every piece of a value stays in the value column */
+    .content :global(table.rt td[data-label] > *) {
+      grid-column: 2;
+      justify-self: start;
+      max-width: 100%;
+    }
     .content :global(table.rt td[data-label]::before) {
       content: attr(data-label);
       display: block;
-      margin-bottom: 2px;
+      margin-bottom: 0;
       font-size: 0.64rem;
       font-weight: 600;
       letter-spacing: 0.14em;

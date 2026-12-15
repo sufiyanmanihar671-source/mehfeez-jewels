@@ -1,23 +1,44 @@
 <script lang="ts">
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate } from '$lib/format';
+  import Icon from '$lib/components/Icon.svelte';
   let { data } = $props();
   const s = $derived(data.stats);
-  const tiles = $derived([
-    { label: 'Total customers', value: s.customers_total, href: '/admin/customers' },
-    { label: 'Approved', value: s.customers_approved, href: '/admin/customers?status=approved' },
-    { label: 'Pending approval', value: s.customers_pending, href: '/admin/customers?status=pending', hot: true },
-    { label: 'Rejected', value: s.customers_rejected, href: '/admin/customers?status=rejected' },
-    { label: 'Products (published)', value: `${s.products_published ?? 0} / ${s.products_total ?? 0}`, href: '/admin/products' },
-    { label: 'Categories', value: s.categories_total, href: '/admin/categories' },
-    { label: 'New enquiries', value: s.enquiries_new, href: '/admin/enquiries?status=new', hot: true },
-    { label: 'All enquiries', value: s.enquiries_total, href: '/admin/enquiries' }
+  const groups = $derived([
+    {
+      title: 'Customers',
+      items: [
+        { label: 'Total', value: s.customers_total, href: '/admin/customers' },
+        { label: 'Approved', value: s.customers_approved, href: '/admin/customers?status=approved' },
+        { label: 'Pending', value: s.customers_pending, href: '/admin/customers?status=pending', hot: true },
+        { label: 'Rejected', value: s.customers_rejected, href: '/admin/customers?status=rejected' }
+      ]
+    },
+    {
+      title: 'Catalogue & enquiries',
+      items: [
+        { label: 'Live designs', value: `${s.products_published ?? 0}/${s.products_total ?? 0}`, href: '/admin/products' },
+        { label: 'Categories', value: s.categories_total, href: '/admin/categories' },
+        { label: 'New enquiries', value: s.enquiries_new, href: '/admin/enquiries?status=new', hot: true },
+        { label: 'All enquiries', value: s.enquiries_total, href: '/admin/enquiries' }
+      ]
+    }
   ]);
+  const actions = $derived([
+    { href: '/admin/products/new', label: 'Add product', icon: 'designs' as const, primary: true },
+    { href: '/admin/invoices/new', label: 'New GST bill', icon: 'tag' as const },
+    { href: '/admin/customers?status=pending', label: 'Approve customers', icon: 'user' as const, count: s.customers_pending },
+    { href: '/admin/enquiries?status=new', label: 'New enquiries', icon: 'mail' as const, count: s.enquiries_new }
+  ]);
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 </script>
 
 <Seo title="Admin dashboard" noindex />
 
-<h1>Dashboard</h1>
+<div class="hello">
+  <h1>Dashboard</h1>
+  <p class="muted">{today}</p>
+</div>
 
 {#if data.lowStock.length}
   <section class="alert-box" aria-label="Low stock alert">
@@ -38,21 +59,29 @@
   </section>
 {/if}
 
-<div class="quick">
-  <a class="btn" href="/admin/products/new">+ Add product</a>
-  <a class="btn btn--outline" href="/admin/customers?status=pending">Approve customers{#if s.customers_pending} ({s.customers_pending}){/if}</a>
-  <a class="btn btn--outline" href="/admin/enquiries?status=new">New enquiries{#if s.enquiries_new} ({s.enquiries_new}){/if}</a>
-  <a class="btn btn--outline" href="/" target="_blank">View website ↗</a>
-</div>
-
-<div class="tiles">
-  {#each tiles as t}
-    <a class="tile" class:hot={t.hot && Number(t.value) > 0} href={t.href}>
-      <span class="v">{t.value ?? 0}</span>
-      <span class="l">{t.label}</span>
+<nav class="quick" aria-label="Quick actions">
+  {#each actions as a (a.href)}
+    <a class:primary={a.primary} href={a.href}>
+      <span class="qi"><Icon name={a.icon} size={20} stroke={1.5} /></span>
+      <span class="ql">{a.label}</span>
+      {#if a.count}<span class="qc">{a.count}</span>{/if}
     </a>
   {/each}
-</div>
+</nav>
+
+{#each groups as g (g.title)}
+  <section class="stats" aria-label={g.title}>
+    <h2 class="sh">{g.title}</h2>
+    <div class="row">
+      {#each g.items as t (t.label)}
+        <a class="stat" class:hot={t.hot && Number(t.value) > 0} href={t.href}>
+          <span class="v">{t.value ?? 0}</span>
+          <span class="l">{t.label}</span>
+        </a>
+      {/each}
+    </div>
+  </section>
+{/each}
 
 <div class="two">
   <section class="card">
@@ -108,58 +137,130 @@
   .issues.out {
     color: var(--burgundy);
   }
+  .hello {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .hello h1 {
+    margin: 0;
+  }
+  .hello p {
+    margin: 0;
+    font-size: 0.85rem;
+  }
   .quick {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 18px;
-  }
-  .quick .btn {
-    min-height: 46px;
-    padding: 0 10px;
-    font-size: 0.7rem;
+    gap: 10px;
+    margin-bottom: 22px;
   }
   @media (min-width: 900px) {
     .quick {
-      display: flex;
-      flex-wrap: wrap;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  .tiles {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 26px;
-  }
-  @media (min-width: 900px) {
-    .tiles {
-      grid-template-columns: repeat(4, 1fr);
-    }
-  }
-  .tile {
+  .quick a {
+    position: relative;
     display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 16px;
+    align-items: center;
+    gap: 10px;
+    min-height: 60px;
+    padding: 10px 12px;
     background: var(--white);
     border: 1px solid var(--charcoal-08);
-    border-radius: var(--radius-lg);
+    border-radius: 14px;
+    box-shadow: 0 1px 4px rgba(48, 35, 35, 0.06);
+    color: var(--charcoal);
+    font-weight: 600;
+    font-size: 0.9rem;
+    line-height: 1.2;
+    text-decoration: none !important;
+  }
+  .quick a.primary {
+    background: var(--burgundy);
+    border-color: var(--burgundy);
+    color: var(--white);
+  }
+  .qi {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--cream, #f8f1e9);
+    color: var(--burgundy);
+  }
+  .primary .qi {
+    background: rgba(255, 249, 243, 0.16);
+    color: var(--white);
+  }
+  .qc {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--burgundy);
+    color: var(--white);
+    font-size: 0.72rem;
+    text-align: center;
+  }
+  .stats {
+    margin-bottom: 18px;
+    padding: 14px;
+    background: var(--white);
+    border: 1px solid var(--charcoal-08);
+    border-radius: 14px;
+    box-shadow: 0 1px 4px rgba(48, 35, 35, 0.06);
+  }
+  .sh {
+    font-family: var(--font-body);
+    font-size: 0.72rem !important;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted, #756666);
+    margin: 0 0 10px !important;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 6px;
+    border-radius: 10px;
+    text-align: center;
     color: var(--charcoal);
     text-decoration: none !important;
   }
-  .tile.hot {
-    border-color: var(--burgundy);
-    box-shadow: inset 4px 0 0 var(--burgundy);
+  .stat:hover {
+    background: var(--cream, #f8f1e9);
+  }
+  .stat.hot {
+    background: var(--burgundy-08, #f3e6ea);
   }
   .v {
-    font-family: var(--font-display);
-    font-size: clamp(1.6rem, 5vw, 2.2rem);
-    font-weight: 700;
+    font-family: var(--font-body);
+    font-size: 1.45rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
     color: var(--burgundy);
-    line-height: 1;
+    line-height: 1.1;
   }
   .l {
-    font-size: 0.82rem;
+    font-size: 0.74rem;
+    line-height: 1.2;
     color: var(--charcoal-70);
   }
   .two {

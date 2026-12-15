@@ -72,6 +72,12 @@
     rows = rows.filter((x) => !(x.pick && splitDescription(x.description).design === design));
     if (!rows.some((x) => !x.description.trim())) rows.push(blank());
   }
+  // A colour can't be sold beyond its stock: show it on the line and keep Save off.
+  const over = (r: Row) => {
+    const pk = pickOf(r);
+    return !!pk && pk.stock !== null && Number(r.qty) > pk.stock;
+  };
+  const overCount = $derived(rows.filter(over).length);
   const amount = (r: Row) => (Number(r.qty) || 0) * (Number(r.rate) || 0);
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
   const partyName = $derived(data.parties.find((p) => p.id === party)?.name ?? '');
@@ -156,7 +162,8 @@
         </div>
         <div class="c">
           <label class="mini" for={`q${i}`}>{r.unit === 'kg' ? 'Kg' : 'Qty'}</label>
-          <input id={`q${i}`} name="item_qty" type="number" inputmode="decimal" min={r.unit === 'kg' ? '0.001' : '1'} step={r.unit === 'kg' ? '0.001' : '1'} bind:value={r.qty} placeholder={r.unit === 'kg' ? '0.000' : '0'} />
+          <input id={`q${i}`} name="item_qty" type="number" inputmode="decimal" min={r.unit === 'kg' ? '0.001' : '1'} step={r.unit === 'kg' ? '0.001' : '1'} bind:value={r.qty} placeholder={r.unit === 'kg' ? '0.000' : '0'} class:bad={over(r)} aria-invalid={over(r)} />
+          {#if over(r)}<span class="over">Only {pickOf(r)?.stock} in stock</span>{/if}
         </div>
         <div class="c">
           <label class="mini" for={`r${i}`}>Rate ₹{r.unit === 'kg' ? '/kg' : ''}</label>
@@ -184,7 +191,11 @@
         <dt class="big">Total balance due</dt><dd class="big">{formatPrice(prevBal + total)}</dd>
       {/if}
     </dl>
-    <button class="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save bill'}</button>
+    <div class="save">
+      {#if overCount}<p class="warn">Lower the quantity on {overCount === 1 ? 'the red line' : `the ${overCount} red lines`} — more than the stock.</p>{/if}
+      {#if form?.message}<p class="warn">{form.message}</p>{/if}
+      <button class="btn" type="submit" disabled={busy || overCount > 0}>{busy ? 'Saving…' : 'Save bill'}</button>
+    </div>
   </div>
 </form>
 
@@ -203,6 +214,10 @@
   .colname { display: flex; align-items: center; gap: 8px; min-height: 40px; padding-left: 12px; flex-wrap: wrap; }
   .colname .hint { margin: 0; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--burgundy); flex: none; }
+  .item input.bad { border-color: #a3122b; background: #fff5f5; }
+  .over { display: block; margin-top: 3px; font-size: 0.75rem; font-weight: 600; color: #a3122b; }
+  .save { display: grid; gap: 6px; justify-items: end; }
+  .warn { margin: 0; color: #a3122b; font-weight: 600; font-size: 0.88rem; text-align: right; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; }
   .item input, .item select { min-height: 40px; padding: 6px 10px; font-size: 0.95rem; border-radius: 8px; }
   .item .hint { display: block; margin-top: 3px; font-size: 0.75rem; }

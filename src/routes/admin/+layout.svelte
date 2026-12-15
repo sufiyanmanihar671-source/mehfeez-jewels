@@ -3,6 +3,7 @@
   import Icon from '$lib/components/Icon.svelte';
   import { onMount } from 'svelte';
   import { backup } from '$lib/backup.svelte';
+  import SaveToast from '$lib/components/admin/SaveToast.svelte';
 
   // Weekly backup into the chosen folder when the admin panel is opened on a computer.
   onMount(() => {
@@ -40,6 +41,8 @@
 
 <svelte:head><meta name="robots" content="noindex, nofollow" /></svelte:head>
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (sheet = false)} />
+
+<SaveToast />
 
 <!-- Phone: compact app bar (the website header is hidden in the admin on phones) -->
 <header class="appbar">

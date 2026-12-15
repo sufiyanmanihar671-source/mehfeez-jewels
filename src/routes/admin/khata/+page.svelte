@@ -26,11 +26,11 @@
 
 <div class="sum">
   <div class="due">
-    <span class="l">Total baaki (to receive)</span>
+    <span class="l">Total due (to receive)</span>
     <span class="v">{formatPrice(data.totalDue)}</span>
   </div>
   <div>
-    <span class="l">Customers with baaki</span>
+    <span class="l">Customers with dues</span>
     <span class="v small">{data.dueCount}</span>
   </div>
 </div>
@@ -89,7 +89,7 @@
   <button class="btn btn--sm" type="submit">Search</button>
 </form>
 <nav class="chips" aria-label="Show">
-  <a class="btn btn--sm" class:btn--outline={data.show !== 'due' || data.q} href="/admin/khata">With baaki</a>
+  <a class="btn btn--sm" class:btn--outline={data.show !== 'due' || data.q} href="/admin/khata">With dues</a>
   <a class="btn btn--sm" class:btn--outline={data.show !== 'all' || data.q} href="/admin/khata?show=all">All customers ({data.allCount})</a>
 </nav>
 
@@ -111,7 +111,7 @@
     </a>
   {:else}
     <p class="muted empty">
-      {#if data.q}No customer matches “{data.q}”.{:else if data.show === 'due'}No baaki — everyone has paid. <a href="/admin/khata?show=all">See all customers</a>{:else}No customers yet — tap “+ Customer”.{/if}
+      {#if data.q}No customer matches “{data.q}”.{:else if data.show === 'due'}Nothing due — everyone has paid. <a href="/admin/khata?show=all">See all customers</a>{:else}No customers yet — tap “+ Customer”.{/if}
     </p>
   {/each}
 </div>

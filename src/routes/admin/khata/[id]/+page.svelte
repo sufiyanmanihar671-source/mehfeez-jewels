@@ -113,7 +113,7 @@
     <div class="field"><label for="e-notes">Note</label><input id="e-notes" name="notes" value={ev.notes ?? ''} /></div>
     <div class="old">
       <div class="field">
-        <label for="e-open">Old balance ₹ (purana baaki)</label>
+        <label for="e-open">Old balance ₹ (due from before)</label>
         <input id="e-open" name="opening_balance" type="number" inputmode="decimal" step="0.01" value={ev.opening_balance ?? ''} placeholder="0" />
         <span class="hint">Amount due from before you started billing here. Minus = advance.</span>
         {#if ee.opening_balance}<span class="field-error">{ee.opening_balance}</span>{/if}

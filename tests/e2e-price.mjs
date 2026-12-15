@@ -328,17 +328,18 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(st.body, /UTR998/, 'payments are still loaded for the full statement');
   assert.match(st.body, /Show payments &amp; returns too/);
   const b = await get(`/admin/khata/bill/${bill}`, 'admin-token');
-  assert.match(b.body, /<dt[^>]*>Bill No\.<\/dt>\s*<dd[^>]*>1<\/dd>/);
+  assert.match(b.body, /<th[^>]*>Bill No\.<\/th>\s*<td[^>]*>1<\/td>/);
   assert.match(b.body, /not a GST invoice/);
   assert.match(b.body, /Indian Rupees Ten Lakh Only/, 'amount in words');
   assert.match(b.body, /Previous balance/, 'the bill shows the previous balance');
   assert.match(b.body, /Ruby Red <b[^>]*>× 100/, 'colours are shown under the design');
   assert.ok(!/Account summary/.test(b.body), 'no long account summary on the bill');
-  // bill 2 carries the old 6 lakh forward: previous hisaab + this bill = 10 lakh
+  // bill 2 carries the old 6 lakh forward: previous balance + this bill = 10 lakh
   const b2 = await get('/admin/khata/bill/b2222222-2222-4222-8222-222222222222', 'admin-token');
   assert.match(b2.body, /Previous balance/);
-  assert.match(b2.body, /Payment received · 05 Dec 2026/, 'payments since the last bill are listed');
-  assert.match(b2.body, /Payment received · 12 Dec 2026/);
+  assert.match(b2.body, /Payment received<small[^>]*>05 Dec 2026/, 'payments since the last bill are listed');
+  assert.match(b2.body, /Payment received<small[^>]*>12 Dec 2026/);
+  assert.ok(!/Received after this bill/.test(b2.body), 'no payment after the latest bill yet');
   assert.match(b2.body, /10,00,000/);
   // Adding a customer with only the fields of the "+ Customer" form (no Note box) must save.
   const add = await fetch(BASE + '/admin/khata?/addParty', {
@@ -366,11 +367,14 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(rv.body, /47,500/, 'balance after the return');
   const b3 = await get('/admin/khata/bill/b3333333-3333-4333-8333-333333333333', 'admin-token');
   assert.match(b3.body, /2\.5 kg/);
-  assert.match(b3.body, /40 pcs<\/b> — MJ-ER-014/, 'returned quantity is written first');
+  assert.match(b3.body, /40 pcs<\/b> MJ-ER-014/, 'returned quantity is written first');
   assert.ok(!/\/kg/.test(b3.body), 'no /kg after the rate');
   assert.ok(!/Authorised signatory/.test(b3.body), 'no signature on a khata bill');
-  assert.match(b3.body, /Goods returned · 25 Jan 2027/, 'the return shows on the bill the goods came from');
-  assert.match(b3.body, /67,500/, '1,07,500 − 40,000 returned');
+  assert.match(b3.body, /Goods returned<small[^>]*>25 Jan 2027/, 'the return shows on the bill the goods came from');
+  assert.match(b3.body, /Received after this bill/, 'the latest bill lists payments received after it');
+  assert.match(b3.body, /Payment received<small[^>]*>10 Jan 2027/);
+  assert.match(b3.body, /Balance due as on/);
+  assert.match(b3.body, /47,500/, '1,07,500 − 40,000 returned − 20,000 paid after the bill');
   for (const path of ['/admin/khata', `/admin/khata/${party}`, `/admin/khata/bill/${bill}`, '/admin/khata/bill/new', `/admin/khata/return/new?party=${sana}`, '/admin/khata/return/e1111111-1111-4111-8111-111111111111']) {
     for (const token of [undefined, 'approved-token', 'pending-token']) {
       const x = await get(path, token);

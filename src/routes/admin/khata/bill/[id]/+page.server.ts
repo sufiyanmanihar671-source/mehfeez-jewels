@@ -32,13 +32,24 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     byReturn.set(r.return_id, g);
   }
   const returns = [...byReturn.values()].sort((a, b) => a.date.localeCompare(b.date) || Number(a.return_no) - Number(b.return_no));
+  const sum = summaryAround(all, 'bill', bill.id);
+  // The LATEST bill keeps itself up to date: payments received after it (and goods returned
+  // from older bills after it) are listed on it, so its last line is always today's balance.
+  // An older bill stays as it was — later payments show on the next bill instead.
+  const latest = !sum.hasNextBill && bill.status === 'issued';
+  const ownReturnIds = new Set(returns.map((r) => r.id));
+  const paidAfter = latest ? sum.after.filter((e) => e.kind === 'pay') : [];
+  const otherReturnsAfter = latest ? sum.after.filter((e) => e.kind === 'return' && !ownReturnIds.has(e.id)) : [];
   return {
+    latest,
+    paidAfter,
+    otherReturnsAfter,
     returns,
     returnedTotal: returns.reduce((a, r) => a + r.amount, 0),
     bill,
     items: items ?? [],
     party,
-    ...summaryAround(all, 'bill', bill.id),
+    ...sum,
     shop: { phone: settings.contact_phone, address: settings.address, logo: settings.logo_url }
   };
 };

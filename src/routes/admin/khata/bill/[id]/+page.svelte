@@ -14,8 +14,13 @@
   const wa = $derived(digits.length === 10 ? `91${digits}` : digits);
   const rs = (n: number) => formatPrice(n);
   const groups = $derived(groupLines(data.items));
-  // This bill's own total due: previous balance + this bill − goods returned from this bill.
-  const dueHere = $derived(data.totalDue - data.returnedTotal);
+  // Previous balance + this bill − goods returned from this bill. On the LATEST bill, payments
+  // received after it (and returns from older bills after it) come off too = today's balance.
+  const paidAfterTotal = $derived(data.paidAfter.reduce((a, e) => a + e.amount, 0));
+  const otherReturnsTotal = $derived(data.otherReturnsAfter.reduce((a, e) => a + e.amount, 0));
+  const dueHere = $derived(data.totalDue - data.returnedTotal - paidAfterTotal - otherReturnsTotal);
+  const method = (label: string) => label.replace(/^Payment · /, '');
+  const today = new Date().toISOString().slice(0, 10);
   const qtyText = (i: { qty: number | string; unit?: string | null }) => (i.unit === 'kg' ? `${Number(i.qty)} kg` : `${Number(i.qty)}`);
   const message = $derived(
     [
@@ -33,7 +38,9 @@
       ...data.since.map((l) => `Less: ${l.kind === 'pay' ? 'Payment received' : 'Goods returned'} ${formatDate(l.date)}${l.kind === 'pay' ? ` (${l.label.replace(/^Payment · /, '')})` : ''}: −${rs(l.amount)}`),
       `This bill: +${rs(Number(b.total))}`,
       ...data.returns.map((rt) => `Less: Goods returned ${formatDate(rt.date)} (${rt.lines.map((l) => `${qtyText(l)}${l.unit === 'kg' ? '' : ' pcs'} ${splitDescription(l.description).colour ?? l.description}`).join(', ')}): −${rs(rt.amount)}`),
-      `Total balance due: ${rs(dueHere)}`,
+      ...data.paidAfter.map((l) => `Less: Payment received ${formatDate(l.date)} (${method(l.label)}): −${rs(l.amount)}`),
+      ...data.otherReturnsAfter.map((l) => `Less: Goods returned ${formatDate(l.date)} (earlier bill): −${rs(l.amount)}`),
+      `${data.paidAfter.length || data.otherReturnsAfter.length ? `Balance due as on ${formatDate(today)}` : 'Total balance due'}: ${rs(dueHere)}`,
       `(${amountInWords(Math.max(0, dueHere))})`,
       '',
       'Thank you.'
@@ -107,89 +114,103 @@
 {#if shareNote}<div class="alert alert--success no-print">{shareNote} {#if pendingFile}<button class="btn btn--sm" type="button" onclick={shareAgain}>Share PDF now</button>{/if}</div>{/if}
 
 <article class="sheet" class:is-cancelled={cancelled} bind:this={sheetEl}>
-  <header>
+  <header class="top">
     <div class="brand">
-      <img src={data.shop.logo || '/brand/mehfeez-jewels-burgundy.png'} alt="Mehfeez Jewels" height="54" />
-      {#if data.shop.address}<span>{data.shop.address}</span>{/if}
-      {#if data.shop.phone}<span>Phone: {data.shop.phone}</span>{/if}
+      <img src={data.shop.logo || '/brand/mehfeez-jewels-burgundy.png'} alt="Mehfeez Jewels" height="52" />
+      {#if data.shop.address}<p>{data.shop.address}</p>{/if}
+      {#if data.shop.phone}<p>Phone: {data.shop.phone}</p>{/if}
     </div>
     <div class="doc">
-      <span class="kind">Bill</span>
-      <dl>
-        <dt>Bill No.</dt><dd>{b.bill_no}</dd>
-        <dt>Date</dt><dd>{formatDate(b.bill_date)}</dd>
-      </dl>
+      <h2 class="kind">Bill</h2>
+      <table class="meta">
+        <tbody>
+          <tr><th>Bill No.</th><td>{b.bill_no}</td></tr>
+          <tr><th>Date</th><td>{formatDate(b.bill_date)}</td></tr>
+        </tbody>
+      </table>
     </div>
   </header>
   {#if cancelled}<p class="cx">CANCELLED</p>{/if}
 
-  <div class="to">
+  <section class="to">
     <span class="cap">Bill to</span>
-    <strong>{p?.name}</strong>
+    <strong class="who">{p?.name}</strong>
     {#if p?.address || p?.city}<span>{[p?.address, p?.city].filter(Boolean).join(', ')}</span>{/if}
     {#if p?.phone}<span>Phone: {p.phone}</span>{/if}
     {#if p?.gstin}<span>GSTIN: {p.gstin}</span>{/if}
-  </div>
+  </section>
 
   <table class="items">
-    <thead><tr><th>Sr.</th><th>Item description</th><th class="n">Qty</th><th class="n">Rate (₹)</th><th class="n">Amount (₹)</th></tr></thead>
+    <thead><tr><th class="sr">#</th><th>Item</th><th class="n">Qty</th><th class="n">Rate (₹)</th><th class="n">Amount (₹)</th></tr></thead>
     <tbody>
       {#each groups as g, gi (gi)}
         {@const i = g.lines[0]}
         {@const rate = groupRate(g)}
         <tr>
-          <td>{gi + 1}</td>
+          <td class="sr">{gi + 1}</td>
           <td>
-            {#if g.design}<strong>{g.design}</strong><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b></span>{/each}</span>{:else}{i.description}{/if}
+            {#if g.design}<span class="dn">{g.design}</span><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b></span>{/each}</span>{:else}<span class="dn">{i.description}</span>{/if}
           </td>
           <td class="n">{qtyText({ qty: g.qty, unit: g.unit })}</td>
           <td class="n">{rate === null ? '—' : inr(rate)}</td>
-          <td class="n">{inr(g.amount)}</td>
+          <td class="n amt">{inr(g.amount)}</td>
         </tr>
       {/each}
     </tbody>
     <tfoot>
-      {#if Number(b.round_off)}<tr><td colspan="4" class="n">Round off</td><td class="n">{inr(Number(b.round_off))}</td></tr>{/if}
-      <tr class="grand"><td colspan="4" class="n">Bill total</td><td class="n">₹{inr(Number(b.total))}</td></tr>
+      {#if Number(b.round_off)}<tr class="ro"><td colspan="4" class="n">Round off</td><td class="n">{inr(Number(b.round_off))}</td></tr>{/if}
+      <tr class="grand"><td colspan="4" class="n">Bill total</td><td class="n">₹ {inr(Number(b.total))}</td></tr>
     </tfoot>
   </table>
 
-  <!-- The customer's account: earlier bills and payments, then this bill, then payments since -->
-  <!-- Simple total: previous due carried forward + this bill -->
-  <section class="totals">
-    <dl>
-      <dt>Previous balance</dt><dd>₹{inr(data.base)}</dd>
-      {#each data.since as l (l.kind + l.id)}
-        <dt class="less">Less: {l.kind === 'pay' ? 'Payment received' : 'Goods returned'} · {formatDate(l.date)}{l.kind === 'pay' ? ` (${l.label.replace(/^Payment · /, '')})` : ''}</dt>
-        <dd class="less">− ₹{inr(l.amount)}</dd>
-      {/each}
-      <dt>This bill</dt><dd>+ ₹{inr(cancelled ? 0 : Number(b.total))}</dd>
-      {#each data.returns as rt (rt.id)}
-        <dt class="less">
-          Less: Goods returned · {formatDate(rt.date)}
-          <span class="back">
-            {#each rt.lines as l (l.line_no)}
-              {@const sp = splitDescription(l.description)}
-              <span><b>{qtyText(l)}{l.unit === 'kg' ? '' : ' pcs'}</b> — {sp.colour ? `${sp.colour} (${sp.design})` : l.description}</span>
+  <div class="bottom">
+    <div class="left">
+      <p class="words"><span class="cap">Balance due in words</span>{amountInWords(Math.max(0, dueHere))}</p>
+      {#if b.notes}<p class="note"><span class="cap">Note</span>{b.notes}</p>{/if}
+    </div>
+    <section class="totals" aria-label="Account">
+      <table class="acc">
+        <tbody>
+          <tr><th>Previous balance</th><td>₹ {inr(data.base)}</td></tr>
+          {#each data.since as l (l.kind + l.id)}
+            <tr class="less"><th>Less: Payment received<small>{formatDate(l.date)} · {method(l.label)}</small></th><td>− ₹ {inr(l.amount)}</td></tr>
+          {/each}
+          <tr class="plus"><th>Add: This bill</th><td>+ ₹ {inr(cancelled ? 0 : Number(b.total))}</td></tr>
+          {#each data.returns as rt (rt.id)}
+            <tr class="less">
+              <th>
+                Less: Goods returned<small>{formatDate(rt.date)}</small>
+                <span class="back">
+                  {#each rt.lines as l (l.line_no)}
+                    {@const sp = splitDescription(l.description)}
+                    <span><b>{qtyText(l)}{l.unit === 'kg' ? '' : ' pcs'}</b> {sp.colour ? `${sp.colour} (${sp.design})` : l.description}</span>
+                  {/each}
+                </span>
+              </th>
+              <td>− ₹ {inr(rt.amount)}</td>
+            </tr>
+          {/each}
+          {#if data.paidAfter.length || data.otherReturnsAfter.length}
+            <tr class="sub"><th colspan="2">Received after this bill</th></tr>
+            {#each data.paidAfter as l (l.id)}
+              <tr class="less"><th>Less: Payment received<small>{formatDate(l.date)} · {method(l.label)}</small></th><td>− ₹ {inr(l.amount)}</td></tr>
             {/each}
-          </span>
-        </dt>
-        <dd class="less">− ₹{inr(rt.amount)}</dd>
-      {/each}
-    </dl>
-    <div class="due">
-      <span>Total balance due</span>
-      <strong>₹{inr(dueHere)}</strong>
-    </div>
-    <p class="words"><span class="cap">In words</span>{amountInWords(Math.max(0, dueHere))}</p>
-  </section>
+            {#each data.otherReturnsAfter as l (l.id)}
+              <tr class="less"><th>Less: Goods returned (earlier bill)<small>{formatDate(l.date)}</small></th><td>− ₹ {inr(l.amount)}</td></tr>
+            {/each}
+          {/if}
+        </tbody>
+      </table>
+      <div class="due">
+        <span>{data.paidAfter.length || data.otherReturnsAfter.length ? `Balance due as on ${formatDate(today)}` : 'Total balance due'}</span>
+        <strong>₹ {inr(dueHere)}</strong>
+      </div>
+    </section>
+  </div>
 
-  {#if b.notes}<p class="note"><span class="cap">Note</span>{b.notes}</p>{/if}
   <footer>
-    <div>
-      <p class="thanks">Thank you for your business!</p>
-      <p class="muted small">This is not a GST invoice.</p>
-    </div>
+    <p class="thanks">Thank you for your business!</p>
+    <p class="fine">This is not a GST invoice.{#if data.shop.phone} For any query, call {data.shop.phone}.{/if}</p>
   </footer>
 </article>
 
@@ -210,77 +231,104 @@
   .backrow { margin: 0 0 14px; }
   .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 14px; }
   @media (max-width: 959px) { .acts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
-  .sheet { position: relative; max-width: 800px; background: var(--white); border: 1px solid var(--charcoal-08); border-radius: 14px; padding: 26px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; color: #302323; }
-  header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px; border-bottom: 2px solid var(--burgundy); padding-bottom: 14px; }
-  .brand { display: grid; gap: 2px; max-width: 380px; font-size: 0.82rem; color: var(--muted, #756666); }
-  .brand img { height: 54px; width: auto; margin-bottom: 6px; }
-  .doc { text-align: right; }
-  .kind { display: block; font-family: var(--font-display); font-size: 2rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--burgundy); line-height: 1; margin-bottom: 8px; }
-  .doc dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: 0.9rem; justify-content: end; }
-  .doc dt { color: var(--muted, #756666); }
-  .doc dd { margin: 0; font-weight: 700; text-align: right; }
+  .sheet { position: relative; max-width: 820px; background: #fff; border: 1px solid rgba(48, 35, 35, 0.1); border-radius: 14px; padding: 32px 34px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; color: #302323; font-family: var(--font-body); font-size: 0.95rem; line-height: 1.45; box-shadow: 0 6px 24px rgba(48, 35, 35, 0.06); }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 20px; padding-bottom: 18px; border-bottom: 2px solid var(--burgundy); }
+  .brand { display: grid; gap: 1px; max-width: 400px; font-size: 0.84rem; color: #5c4a4a; }
+  .brand p { margin: 0; }
+  .brand img { height: 52px; width: auto; margin-bottom: 8px; }
+  .doc { display: grid; justify-items: end; gap: 10px; }
+  .kind { margin: 0; font-family: var(--font-display); font-size: 2.3rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--burgundy); line-height: 1; }
+  .meta { border-collapse: collapse; font-size: 0.9rem; }
+  .meta th, .meta td { padding: 5px 12px; border: 1px solid rgba(101, 13, 38, 0.25); }
+  .meta th { font-weight: 500; font-size: 0.85rem; color: #5c4a4a; text-align: left; background: #fbf6f1; }
+  .meta td { font-weight: 700; text-align: right; min-width: 110px; }
   .cx { margin: 0; text-align: center; color: #a3122b; font-weight: 700; letter-spacing: 0.3em; border: 2px solid #a3122b; padding: 4px; }
-  .is-cancelled table { opacity: 0.6; }
-  .cap { display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted, #756666); margin-bottom: 2px; }
-  .to { display: grid; gap: 1px; font-size: 0.92rem; padding: 12px 14px; background: var(--cream, #f8f1e9); border-radius: 10px; }
-  .to strong { font-size: 1.05rem; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums lining-nums; }
-  th, td { padding: 8px; text-align: left; }
-  th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--white); background: var(--burgundy); }
-  .items tbody td { vertical-align: top; }
-  .items tbody tr:nth-child(even) { background: #fbf7f2; }
-  .cols { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-  .chip { display: inline-block; padding: 1px 8px; border: 1px solid var(--charcoal-15, #ddd); border-radius: 999px; font-size: 0.76rem; color: #302323; background: #fff; white-space: nowrap; }
-  .chip b { color: var(--burgundy); }
-  .items tbody td { border-bottom: 1px solid var(--charcoal-08); }
-  .n { text-align: right; white-space: nowrap; }
-  tfoot td { padding: 6px 8px; }
-  .grand td { font-weight: 700; font-size: 1.1rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); }
-  .words { margin: -6px 0 0; font-size: 0.88rem; font-style: italic; }
-  .words .cap { font-style: normal; }
-  .totals { display: grid; gap: 8px; margin-left: auto; width: min(100%, 460px); }
-  .totals dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; margin: 0; font-size: 0.95rem; font-variant-numeric: tabular-nums lining-nums; }
-  .totals dt { color: var(--muted, #756666); }
-  .totals dd { margin: 0; text-align: right; font-weight: 600; }
-  .totals .less { color: #1d7a3e; }
-  .back { display: grid; gap: 1px; margin-top: 3px; font-size: 0.8rem; color: #302323; }
-  .back b { color: var(--burgundy); }
+  .is-cancelled .items { opacity: 0.6; }
+  .cap { display: block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #8a7676; margin-bottom: 3px; }
+  .to { display: grid; gap: 1px; padding: 2px 0 2px 14px; border-left: 3px solid var(--burgundy); font-size: 0.9rem; color: #5c4a4a; }
+  .to .who { font-size: 1.15rem; font-weight: 600; color: #302323; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums lining-nums; }
+  .items { font-size: 0.92rem; }
+  .items th { padding: 9px 10px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; color: var(--burgundy); background: #fbf3f5; border-top: 2px solid var(--burgundy); border-bottom: 1px solid rgba(101, 13, 38, 0.3); }
+  .items td { padding: 10px; vertical-align: top; border-bottom: 1px solid rgba(48, 35, 35, 0.1); }
+  .items .sr { width: 28px; color: #8a7676; }
+  .dn { display: block; font-weight: 600; color: #302323; }
+  .amt { font-weight: 600; }
+  .cols { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .chip { display: inline-block; padding: 1px 8px; border: 1px solid rgba(48, 35, 35, 0.18); border-radius: 999px; font-size: 0.76rem; color: #302323; background: #fff; white-space: nowrap; }
+  .chip b { color: var(--burgundy); font-weight: 600; }
+  .n { text-align: right !important; white-space: nowrap; }
+  tfoot td { padding: 8px 10px; border: 0; }
+  .ro td { color: #5c4a4a; }
+  .grand td { font-weight: 700; font-size: 1.05rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); }
+  .bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 24px; align-items: start; }
+  .left { display: grid; gap: 14px; }
+  .words { margin: 0; font-size: 0.9rem; font-weight: 500; }
   .note { margin: 0; font-size: 0.9rem; }
-  .due { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--burgundy); color: var(--white); font-weight: 600; }
-  .due strong { font-size: 1.3rem; font-variant-numeric: tabular-nums lining-nums; }
-  footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--charcoal-08); padding-top: 14px; }
+  .totals { display: grid; gap: 0; border: 1px solid rgba(101, 13, 38, 0.25); border-radius: 10px; overflow: hidden; }
+  .acc { font-size: 0.9rem; table-layout: auto; }
+  .acc th, .acc td, .meta th, .meta td { text-transform: none; letter-spacing: normal; }
+  .acc th { background: none; font-size: inherit; font-weight: 500; color: #302323; white-space: normal; width: 100%; }
+  .acc td { background: none; }
+  .acc th, .acc td { padding: 7px 14px; vertical-align: top; border-bottom: 1px solid rgba(48, 35, 35, 0.08); }
+  .acc th { text-align: left; font-weight: 500; color: #302323; }
+  .acc th small { display: block; font-size: 0.76rem; font-weight: 400; color: #8a7676; }
+  .acc td { text-align: right; font-weight: 600; white-space: nowrap; }
+  .acc .less td { color: #1d6b38; }
+  .acc .plus td { color: var(--burgundy); }
+  .acc .sub th { padding-top: 10px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #8a7676; background: #fbf6f1; }
+  .back { display: grid; gap: 1px; margin-top: 3px; font-size: 0.78rem; color: #5c4a4a; }
+  .back b { color: var(--burgundy); }
+  .due { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; background: var(--burgundy); color: #fff; font-weight: 600; }
+  .due strong { font-size: 1.3rem; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+  footer { display: grid; gap: 2px; justify-items: center; text-align: center; padding-top: 14px; border-top: 1px solid rgba(48, 35, 35, 0.12); }
   footer p { margin: 0; }
-  .thanks { font-family: var(--font-display); font-size: 1.15rem; color: var(--burgundy); }
-  .small { font-size: 0.78rem; margin: 0; }
+  .thanks { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; color: var(--burgundy); }
+  .fine { font-size: 0.76rem; color: #8a7676; }
   .cxform { margin-top: 14px; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; }
+  @media (max-width: 700px) {
+    .bottom { grid-template-columns: 1fr; }
+    .left { order: 2; }
+  }
   @media (max-width: 600px) {
-    .sheet { padding: 14px; gap: 12px; }
-    header { grid-template-columns: 1fr; }
-    .doc { text-align: left; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .doc .kind { margin: 0; }
-    .doc dl { justify-content: start; }
-    .doc dd { text-align: left; }
-    .kind { font-size: 1.5rem; }
-    .items th, .items td { padding: 6px 3px; }
-    .items th:first-child, .items td:first-child { width: 18px; }
-    th { font-size: 0.6rem; letter-spacing: 0.04em; }
-    .doc dl { gap: 2px 8px; }
-    table { font-size: 0.8rem; }
+    .sheet { padding: 16px 14px; gap: 14px; font-size: 0.88rem; }
+    .top { grid-template-columns: 1fr; gap: 12px; }
+    .doc { justify-items: start; grid-template-columns: auto auto; align-items: center; gap: 14px; }
+    .kind { font-size: 1.6rem; }
+    .meta th, .meta td { padding: 3px 8px; }
+    .meta td { min-width: 0; }
+    .items { font-size: 0.82rem; }
+    .items th, .items td { padding: 7px 3px; }
+    .items th { font-size: 0.62rem; letter-spacing: 0.04em; }
+    .items .sr { width: 16px; }
+    .items td:nth-child(2) { min-width: 84px; }
+    .items td.n { font-size: 0.74rem; }
+    .items th { white-space: normal; }
+    .acc th, .acc td { padding: 6px 10px; }
     .due strong { font-size: 1.1rem; }
   }
   @media print {
     :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), :global(.toast), :global(.topbar), .no-print { display: none !important; }
     :global(.admin) { display: block !important; min-height: 0 !important; background: #fff !important; }
     :global(.content) { padding: 0 !important; }
-    .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; gap: 10px; font-size: 10.5pt; box-shadow: none; }
-    header img { height: 44px; }
-    .kind { font-size: 1.5rem; }
-    table { font-size: 9.5pt; }
-    th, td { padding: 5px 6px; }
+    .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; gap: 14px; font-size: 10pt; line-height: 1.4; box-shadow: none; }
+    .top { padding-bottom: 12px; }
+    .brand { font-size: 8.5pt; }
+    .brand img { height: 44px; margin-bottom: 4px; }
+    .kind { font-size: 22pt; }
+    .meta { font-size: 9.5pt; }
+    .items { font-size: 9.5pt; }
+    .items th { font-size: 7.5pt; padding: 6px 8px; }
+    .items td { padding: 6px 8px; }
+    .chip { font-size: 7.5pt; }
+    .bottom { grid-template-columns: minmax(0, 1fr) 85mm; gap: 8mm; }
+    .left { order: 0; }
+    .acc { font-size: 9.5pt; }
+    .acc th, .acc td { padding: 5px 10px; }
+    .due strong { font-size: 13pt; }
     thead { display: table-header-group; }
-    tr, .due, .to, footer { break-inside: avoid; }
-    .due strong { font-size: 1.1rem; }
-    th, .due, .to, .items tbody tr:nth-child(even) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    tr, .bottom, .to, footer, .top { break-inside: avoid; }
+    .items th, .meta th, .due, .acc .sub th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>

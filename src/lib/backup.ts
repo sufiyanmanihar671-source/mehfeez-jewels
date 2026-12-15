@@ -170,7 +170,7 @@ export async function runBackup(root: DirHandle, onProgress: Progress = () => {}
     )
   );
 
-  // Udhaar khata: balance per customer, and every bill / payment.
+  // Credit billing: balance per customer, and every bill / payment.
   const parties = byId(t('parties'));
   const bal = new Map<string, { billed: number; paid: number }>();
   const addTo = (id: unknown, k: 'billed' | 'paid', v: unknown) => {
@@ -182,7 +182,7 @@ export async function runBackup(root: DirHandle, onProgress: Progress = () => {}
   for (const p of t('party_payments')) if (p.status === 'received') addTo(p.party_id, 'paid', p.amount);
   for (const r of t('credit_returns')) if (r.status === 'received') addTo(r.party_id, 'paid', r.total);
   await put(
-    'Khata.csv',
+    'Credit balances.csv',
     csv(
       ['Customer', 'Phone', 'City', 'Old balance ₹', 'Bills ₹', 'Paid + returned ₹', 'Balance ₹'],
       t('parties').map((p) => {
@@ -197,10 +197,10 @@ export async function runBackup(root: DirHandle, onProgress: Progress = () => {}
     ...t('party_payments').map((p) => [p.pay_date, parties.get(String(p.party_id))?.name ?? '', `Payment (${p.method}${p.reference ? ' ' + p.reference : ''})`, '', p.amount, p.status]),
     ...t('credit_returns').map((r) => [r.return_date, parties.get(String(r.party_id))?.name ?? '', `Goods return ${r.return_no}`, '', r.total, r.status])
   ].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  await put('Khata entries.csv', csv(['Date', 'Customer', 'Entry', 'Bill ₹', 'Paid / returned ₹', 'Status'], entries));
+  await put('Credit entries.csv', csv(['Date', 'Customer', 'Entry', 'Bill ₹', 'Paid / returned ₹', 'Status'], entries));
   const cbills = byId(t('credit_bills'));
   await put(
-    'Khata bill items.csv',
+    'Credit bill items.csv',
     csv(
       ['Customer', 'Bill no.', 'Line', 'Item', 'Qty', 'Unit', 'Rate ₹', 'Amount ₹'],
       t('credit_bill_items').map((i) => {
@@ -211,7 +211,7 @@ export async function runBackup(root: DirHandle, onProgress: Progress = () => {}
   );
   const crets = byId(t('credit_returns'));
   await put(
-    'Khata return items.csv',
+    'Credit return items.csv',
     csv(
       ['Customer', 'Return no.', 'Date', 'Item', 'Qty', 'Unit', 'Rate ₹', 'Amount ₹', 'Status'],
       t('credit_return_items').map((i) => {

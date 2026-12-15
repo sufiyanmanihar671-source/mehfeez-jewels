@@ -54,7 +54,7 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
     supabase.from('enquiries').select('id, full_name, business_name, country, status, created_at').order('created_at', { ascending: false }).limit(6),
     stock()
   ]);
-  // Udhaar khata: total still to receive (0 before the khata tables exist).
+  // Credit billing: total still to receive.
   const khataDue = [...(await balances(supabase)).values()].reduce((a, b) => a + Math.max(0, b.balance), 0);
   return { stats: (stats ?? {}) as Record<string, number>, pending: pending ?? [], enquiries: enquiries ?? [], lowStock, lowStockQty: threshold, khataDue };
 };

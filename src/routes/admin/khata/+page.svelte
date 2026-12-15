@@ -16,11 +16,11 @@
 <div class="toolbar">
   <div>
     <h1>Udhaar khata</h1>
-    <p class="muted sub">Shop bills on credit (K-1, K-2 …) and payments — separate from GST invoices.</p>
+    <p class="muted sub">Shop bills on credit and payments — every customer’s bills are numbered 1, 2, 3 … Separate from GST invoices.</p>
   </div>
   <div class="acts">
     <button class="btn btn--sm btn--outline" type="button" onclick={() => (adding = !adding)}>+ Customer</button>
-    <a class="btn btn--sm" href="/admin/khata/bill/new">+ New K-bill</a>
+    <a class="btn btn--sm" href="/admin/khata/bill/new">+ New bill</a>
   </div>
 </div>
 

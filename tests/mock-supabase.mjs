@@ -47,9 +47,9 @@ const INVOICE_ID = '33333333-3333-4333-8333-333333333333';
 // Udhaar khata sample (admin-only)
 const partyA = { id: 'a1111111-1111-4111-8111-111111111111', name: 'Raju Jewellers', phone: '9820012345', city: 'Surat', address: null, gstin: null, notes: null, created_at: '2026-12-01T10:00:00Z' };
 const partyB = { id: 'a2222222-2222-4222-8222-222222222222', name: 'Sana Collection', phone: null, city: 'Pune', address: null, gstin: null, notes: null, created_at: '2026-12-02T10:00:00Z' };
-// Raju: K-1 ₹10 lakh (1 Dec), paid ₹2 lakh (5 Dec) + ₹2 lakh (12 Dec), then K-2 ₹4 lakh (15 Dec) -> ₹10 lakh baaki
-const creditBill = { id: 'b1111111-1111-4111-8111-111111111111', bill_no: 'K-1', n: 1, party_id: partyA.id, bill_date: '2026-12-01', status: 'issued', subtotal: 1000000, round_off: 0, total: 1000000, notes: null, created_at: '2026-12-01T10:00:00Z' };
-const creditBill2 = { id: 'b2222222-2222-4222-8222-222222222222', bill_no: 'K-2', n: 2, party_id: partyA.id, bill_date: '2026-12-15', status: 'issued', subtotal: 400000, round_off: 0, total: 400000, notes: null, created_at: '2026-12-15T10:00:00Z' };
+// Raju: bill 1 ₹10 lakh (1 Dec), paid ₹2 lakh (5 Dec) + ₹2 lakh (12 Dec), then bill 2 ₹4 lakh (15 Dec) -> ₹10 lakh baaki
+const creditBill = { id: 'b1111111-1111-4111-8111-111111111111', bill_no: '1', n: 1, party_id: partyA.id, bill_date: '2026-12-01', status: 'issued', subtotal: 1000000, round_off: 0, total: 1000000, notes: null, created_at: '2026-12-01T10:00:00Z' };
+const creditBill2 = { id: 'b2222222-2222-4222-8222-222222222222', bill_no: '2', n: 2, party_id: partyA.id, bill_date: '2026-12-15', status: 'issued', subtotal: 400000, round_off: 0, total: 400000, notes: null, created_at: '2026-12-15T10:00:00Z' };
 const creditItems = [
   { bill_id: creditBill.id, line_no: 1, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Ruby Red', qty: 200, rate: 5000, amount: 1000000 },
   { bill_id: creditBill2.id, line_no: 1, description: 'Loose jhumka', qty: 1000, rate: 400, amount: 400000 }

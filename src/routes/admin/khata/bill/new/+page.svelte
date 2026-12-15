@@ -29,11 +29,11 @@
   const partyName = $derived(data.parties.find((p) => p.id === party)?.name ?? '');
 </script>
 
-<Seo title="New K-bill — Khata" noindex />
+<Seo title="New khata bill" noindex />
 
 <p class="back"><a href={party ? `/admin/khata/${party}` : '/admin/khata'}>← Back to khata</a></p>
-<h1>New udhaar bill (K-)</h1>
-<p class="muted sub">No GST. The number (K-1, K-2 …) is given when you save. Catalogue colours lower the stock.</p>
+<h1>New khata bill</h1>
+<p class="muted sub">No GST. The bill number (1, 2, 3 … for this customer) is given when you save. Catalogue colours lower the stock.</p>
 
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
 
@@ -103,7 +103,7 @@
 
   <div class="foot">
     <div class="tot"><span class="muted">Bill total{partyName ? ` · ${partyName}` : ''}</span><strong>{formatPrice(total)}</strong></div>
-    <button class="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save K-bill'}</button>
+    <button class="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save bill'}</button>
   </div>
 </form>
 

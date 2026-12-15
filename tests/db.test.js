@@ -400,7 +400,7 @@ test('subcategories: one level only, public can read the link, only admins write
   assert.equal(left.rows[0].parent_id, null, 'the subcategory is kept and becomes a main category');
 });
 
-test('udhaar khata: K-bills (no GST, gap-free K-1, K-2), stock goes down and comes back on cancel, payments lower the balance, admin-only', async () => {
+test('udhaar khata: bills numbered 1, 2, 3 per customer (no GST, gap-free), stock goes down and comes back on cancel, payments lower the balance, admin-only', async () => {
   const P = '11111111-1111-1111-1111-111111111111';
   const adm = (sql, params) => as('authenticated', ADMIN, sql, params);
   const { rows: [party] } = await adm(`insert into public.parties (name, phone, city) values ('Raju Jewellers', '9820000000', 'Surat') returning id`);
@@ -410,7 +410,7 @@ test('udhaar khata: K-bills (no GST, gap-free K-1, K-2), stock goes down and com
   // K-1: 3 pcs from stock + a typed item; total rounded to the rupee
   const b1 = (await bill([{ variant_id: v.id, qty: 3, rate: 450.4 }, { description: 'Loose jhumka', qty: 12, rate: 85 }])).rows[0].id;
   const r1 = (await adm(`select * from public.credit_bills where id = $1`, [b1])).rows[0];
-  assert.equal(r1.bill_no, 'K-1');
+  assert.equal(r1.bill_no, '1');
   assert.equal(Number(r1.subtotal), 2371.2);
   assert.equal(Number(r1.total), 2371);
   const stock = async () => (await db.query(`select stock_quantity from public.product_variants where id = '${v.id}'`)).rows[0].stock_quantity;
@@ -423,7 +423,11 @@ test('udhaar khata: K-bills (no GST, gap-free K-1, K-2), stock goes down and com
   // not enough stock: nothing is saved, and the number is not used up
   await assert.rejects(bill([{ variant_id: v.id, qty: 50, rate: 1 }]), /not enough stock/);
   const b2 = (await bill([{ description: 'Bangles', qty: 2, rate: 500 }])).rows[0].id;
-  assert.equal((await adm(`select bill_no from public.credit_bills where id = $1`, [b2])).rows[0].bill_no, 'K-2', 'gap-free');
+  assert.equal((await adm(`select bill_no from public.credit_bills where id = $1`, [b2])).rows[0].bill_no, '2', 'gap-free');
+  // another customer starts again at 1
+  const { rows: [other] } = await adm(`insert into public.parties (name) values ('Sana Collection') returning id`);
+  const o1 = (await adm(`select public.admin_create_credit_bill($1::jsonb) id`, [JSON.stringify({ party_id: other.id, items: [{ description: 'Rings', qty: 1, rate: 10 }] })])).rows[0].id;
+  assert.equal((await adm(`select bill_no from public.credit_bills where id = $1`, [o1])).rows[0].bill_no, '1', 'each customer starts at 1');
 
   // payments against the whole account
   await adm(`select public.admin_add_payment($1, 1000, '2026-12-12', 'cash')`, [party.id]);

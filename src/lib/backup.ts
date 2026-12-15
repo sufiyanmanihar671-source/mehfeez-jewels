@@ -199,8 +199,11 @@ export async function runBackup(root: DirHandle, onProgress: Progress = () => {}
   await put(
     'Khata bill items.csv',
     csv(
-      ['Bill no.', 'Line', 'Item', 'Qty', 'Rate ₹', 'Amount ₹'],
-      t('credit_bill_items').map((i) => [cbills.get(String(i.bill_id))?.bill_no ?? '', i.line_no, i.description, i.qty, i.rate, i.amount])
+      ['Customer', 'Bill no.', 'Line', 'Item', 'Qty', 'Rate ₹', 'Amount ₹'],
+      t('credit_bill_items').map((i) => {
+        const cb = cbills.get(String(i.bill_id));
+        return [parties.get(String(cb?.party_id))?.name ?? '', cb?.bill_no ?? '', i.line_no, i.description, i.qty, i.rate, i.amount];
+      })
     )
   );
 

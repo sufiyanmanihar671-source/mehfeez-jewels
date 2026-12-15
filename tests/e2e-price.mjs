@@ -316,7 +316,7 @@ await check('Backup data: only the admin gets it (never cached); guests and cust
   }
 });
 
-await check('Udhaar khata: admin sees balances, statement and K-bills; guests and customers are kept out', async () => {
+await check('Udhaar khata: admin sees balances, statement and bills; guests and customers are kept out', async () => {
   const party = 'a1111111-1111-4111-8111-111111111111';
   const bill = 'b1111111-1111-4111-8111-111111111111';
   const list = await get('/admin/khata', 'admin-token');
@@ -324,17 +324,17 @@ await check('Udhaar khata: admin sees balances, statement and K-bills; guests an
   assert.match(list.body, /Raju Jewellers/);
   assert.match(list.body, /10,00,000/);
   const st = await get(`/admin/khata/${party}`, 'admin-token');
-  assert.match(st.body, /Bill K-1/);
+  assert.match(st.body, /Bill 1</);
   assert.match(st.body, /UTR998/);
   const b = await get(`/admin/khata/bill/${bill}`, 'admin-token');
-  assert.match(b.body, /Bill K-1/);
+  assert.match(b.body, /Bill 1</);
   assert.match(b.body, /not a GST invoice/);
-  assert.match(b.body, /Iske baad aaya payment/, 'K-1 lists the payments made after it');
-  assert.match(b.body, /6,00,000/, 'K-1: 10 lakh - 2 - 2 = 6 lakh left');
-  // K-2 carries the old 6 lakh forward: previous hisaab + this bill = 10 lakh
+  assert.match(b.body, /Iske baad aaya payment/, 'bill 1 lists the payments made after it');
+  assert.match(b.body, /6,00,000/, 'bill 1: 10 lakh - 2 - 2 = 6 lakh left');
+  // bill 2 carries the old 6 lakh forward: previous hisaab + this bill = 10 lakh
   const b2 = await get('/admin/khata/bill/b2222222-2222-4222-8222-222222222222', 'admin-token');
   assert.match(b2.body, /Pichla hisaab/);
-  assert.match(b2.body, /Bill K-1/);
+  assert.match(b2.body, /Bill 1</);
   assert.match(b2.body, /Pichla baaki/);
   assert.match(b2.body, /6,00,000/);
   assert.match(b2.body, /10,00,000/);

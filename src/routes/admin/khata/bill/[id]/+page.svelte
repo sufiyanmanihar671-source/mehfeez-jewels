@@ -27,7 +27,7 @@
   );
 </script>
 
-<Seo title={`Bill ${b.bill_no} — Khata`} noindex />
+<Seo title={`Bill ${b.bill_no} — ${p?.name ?? 'Khata'}`} noindex />
 
 <p class="back no-print"><a href={`/admin/khata/${b.party_id}`}>← {p?.name ?? 'Khata'}</a></p>
 
@@ -93,7 +93,7 @@
         {:else}
           <tr><td></td><td>Pichla baaki</td><td class="n">{formatPrice(0)}</td></tr>
         {/if}
-        <tr><td class="dt">{formatDate(b.bill_date)}</td><td>Is bill ka maal ({b.bill_no}){#if cancelled} — cancelled{/if}</td><td class="n">+ {formatPrice(cancelled ? 0 : Number(b.total))}</td></tr>
+        <tr><td class="dt">{formatDate(b.bill_date)}</td><td>Is bill ka maal (Bill {b.bill_no}){#if cancelled} — cancelled{/if}</td><td class="n">+ {formatPrice(cancelled ? 0 : Number(b.total))}</td></tr>
         <tr class="big"><td></td><td>Kul baaki</td><td class="n">{formatPrice(data.totalDue)}</td></tr>
         {#if data.after.length}
           <tr class="sub"><td colspan="3">Iske baad aaya payment</td></tr>

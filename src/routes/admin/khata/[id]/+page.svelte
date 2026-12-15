@@ -43,7 +43,7 @@
 
 <div class="acts">
   <button class="btn" type="button" onclick={() => (paying = !paying)}>₹ Receive payment</button>
-  <a class="btn btn--outline" href={`/admin/khata/bill/new?party=${p.id}`}>+ New K-bill</a>
+  <a class="btn btn--outline" href={`/admin/khata/bill/new?party=${p.id}`}>+ New bill</a>
   {#if wa && data.balance > 0}
     <a class="btn btn--outline" href={waLink(wa, reminder)} target="_blank" rel="noopener">WhatsApp reminder</a>
   {/if}

@@ -22,6 +22,10 @@
     data.picks.reduce((m, p) => m.set(p.sku.toLowerCase(), [...(m.get(p.sku.toLowerCase()) ?? []), p]), new Map<string, Pick[]>())
   );
   const pickOf = (r: Row) => data.picks.find((p) => p.key === r.pick);
+  // The suggestion list shows each design once ("SKU · name"); choosing it brings all its colours.
+  const designLabel = (p: Pick) => p.label.split(' · ').slice(0, 2).join(' · ');
+  const designs = $derived([...new Map(data.picks.map((p) => [p.sku.toLowerCase(), designLabel(p)])).entries()]);
+  const byDesign = $derived(new Map(designs.map(([sku, label]) => [label.toLowerCase(), sku])));
   const fromPick = (p: Pick, qty = ''): Row => ({
     description: p.label,
     variant_id: p.variant_id ?? '',
@@ -38,20 +42,30 @@
   // becomes one line per colour: just type the quantity of each colour (empty = not in the bill).
   function typed(i: number, done = false) {
     const r = rows[i];
+    // A line that is already a chosen colour stays as it is.
+    if (r.pick && pickOf(r)?.label === r.description) return;
     const t = r.description.trim().toLowerCase();
-    const exact = byLabel.get(t);
-    let sameSku = bySku.get(t);
-    // While typing, wait if a longer SKU also starts with this (MJ-1 vs MJ-10); Enter / leaving the box settles it.
-    if (!exact && sameSku && !done && [...bySku.keys()].some((k) => k !== t && k.startsWith(t))) sameSku = undefined;
-    const found = exact ? [exact] : sameSku;
+    const exact = byLabel.get(t); // a colour picked from an older list
+    const designSku = byDesign.get(t); // a design picked from the list
+    let skuKey = exact ? exact.sku.toLowerCase() : designSku ?? (bySku.has(t) ? t : undefined);
+    // While typing a SKU, wait if a longer SKU also starts with it (MJ-1 vs MJ-10); Enter / leaving the box settles it.
+    if (skuKey === t && !done && [...bySku.keys()].some((k) => k !== t && k.startsWith(t))) skuKey = undefined;
+    const found = skuKey ? bySku.get(skuKey) : undefined;
     if (!found?.length) {
       r.pick = undefined;
       r.variant_id = '';
       return;
     }
-    rows.splice(i, 1, ...found.map((p) => fromPick(p, r.qty)));
+    // Every colour of the design, one line each (colours already on the bill are not added twice).
+    const fresh = found.filter((p) => !rows.some((x, j) => j !== i && x.pick === p.key));
+    if (!fresh.length) {
+      rows.splice(i, 1, blank());
+      return;
+    }
+    rows.splice(i, 1, ...fresh.map((p) => fromPick(p, exact && p.key === exact.key ? r.qty : '')));
     if (!rows.some((x) => !x.description.trim())) rows.push(blank());
-    focusQty(i);
+    const first = exact ? Math.max(0, fresh.findIndex((p) => p.key === exact.key)) : 0;
+    focusQty(i + first);
   }
   const amount = (r: Row) => (Number(r.qty) || 0) * (Number(r.rate) || 0);
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
@@ -95,7 +109,7 @@
   </div>
 
   <datalist id="picks">
-    {#each data.picks as p (p.key)}<option value={p.label}></option>{/each}
+    {#each designs as [sku, label] (sku)}<option value={label}></option>{/each}
   </datalist>
 
   <div class="items">

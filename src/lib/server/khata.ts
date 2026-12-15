@@ -140,7 +140,15 @@ export function summaryAround(all: Entry[], kind: 'bill' | 'return', id: string,
   const totalDue = previous + selfAmount;
   const afterBalance = totalDue + after.reduce((a, e) => a + sign(e), 0);
   const balanceNow = all.filter((e) => !e.cancelled).reduce((a, e) => a + sign(e), 0);
+  // For the printed bill: the balance up to the previous bill (or the old balance), then the
+  // payments and goods returns received since then, listed one by one.
+  let cut = before.length;
+  while (cut > 0 && (before[cut - 1].kind === 'pay' || before[cut - 1].kind === 'return')) cut--;
+  const since = before.slice(cut);
+  const base = before.slice(0, cut).reduce((a, e) => a + sign(e), 0);
   return {
+    base,
+    since,
     previousLines: before.slice(from),
     earlier: { balance: hidden.reduce((a, e) => a + sign(e), 0), count: hidden.length },
     previous,

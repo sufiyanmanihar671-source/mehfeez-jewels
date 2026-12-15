@@ -330,12 +330,14 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b.body, /<dt[^>]*>Bill No\.<\/dt>\s*<dd[^>]*>1<\/dd>/);
   assert.match(b.body, /not a GST invoice/);
   assert.match(b.body, /Indian Rupees Ten Lakh Only/, 'amount in words');
-  assert.match(b.body, /Previous balance \(due\)/, 'the bill shows the previous due');
+  assert.match(b.body, /Previous balance/, 'the bill shows the previous balance');
+  assert.match(b.body, /Ruby Red <b[^>]*>× 100/, 'colours are shown under the design');
   assert.ok(!/Account summary/.test(b.body), 'no long account summary on the bill');
   // bill 2 carries the old 6 lakh forward: previous hisaab + this bill = 10 lakh
   const b2 = await get('/admin/khata/bill/b2222222-2222-4222-8222-222222222222', 'admin-token');
-  assert.match(b2.body, /Previous balance \(due\)/);
-  assert.match(b2.body, /6,00,000/);
+  assert.match(b2.body, /Previous balance/);
+  assert.match(b2.body, /Payment received · 05 Dec 2026/, 'payments since the last bill are listed');
+  assert.match(b2.body, /Payment received · 12 Dec 2026/);
   assert.match(b2.body, /10,00,000/);
   // Adding a customer with only the fields of the "+ Customer" form (no Note box) must save.
   const add = await fetch(BASE + '/admin/khata?/addParty', {

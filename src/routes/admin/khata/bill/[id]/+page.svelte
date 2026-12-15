@@ -26,7 +26,10 @@
         return `• ${name} — ${qtyText({ qty: g.qty, unit: g.unit })}${rate === null ? '' : ` × ${rs(rate)}${g.unit === 'kg' ? '/kg' : ''}`} = ${rs(g.amount)}`;
       }),
       `Bill total: ${rs(Number(b.total))}`,
-      `Previous balance (due): ${rs(data.previous)}`,
+      '',
+      `Previous balance: ${rs(data.base)}`,
+      ...data.since.map((l) => `Less: ${l.kind === 'pay' ? 'Payment received' : 'Goods returned'} ${formatDate(l.date)}${l.kind === 'pay' ? ` (${l.label.replace(/^Payment · /, '')})` : ''}: −${rs(l.amount)}`),
+      `This bill: +${rs(Number(b.total))}`,
       `Total balance due: ${rs(data.totalDue)}`,
       `(${amountInWords(Math.max(0, data.totalDue))})`,
       '',
@@ -134,7 +137,7 @@
         <tr>
           <td>{gi + 1}</td>
           <td>
-            {#if g.design}<strong>{g.design}</strong><span class="c1">{g.lines.length > 1 ? colourList(g) : `Colour: ${i.colour}`}</span>{:else}{i.description}{/if}
+            {#if g.design}<strong>{g.design}</strong><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b></span>{/each}</span>{:else}{i.description}{/if}
           </td>
           <td class="n">{qtyText({ qty: g.qty, unit: g.unit })}</td>
           <td class="n">{rate === null ? '—' : inr(rate)}{g.unit === 'kg' ? '/kg' : ''}</td>
@@ -152,8 +155,12 @@
   <!-- Simple total: previous due carried forward + this bill -->
   <section class="totals">
     <dl>
-      <dt>Bill total</dt><dd>₹{inr(cancelled ? 0 : Number(b.total))}</dd>
-      <dt>Previous balance (due)</dt><dd>₹{inr(data.previous)}</dd>
+      <dt>Previous balance</dt><dd>₹{inr(data.base)}</dd>
+      {#each data.since as l (l.kind + l.id)}
+        <dt class="less">Less: {l.kind === 'pay' ? 'Payment received' : 'Goods returned'} · {formatDate(l.date)}{l.kind === 'pay' ? ` (${l.label.replace(/^Payment · /, '')})` : ''}</dt>
+        <dd class="less">− ₹{inr(l.amount)}</dd>
+      {/each}
+      <dt>This bill</dt><dd>+ ₹{inr(cancelled ? 0 : Number(b.total))}</dd>
     </dl>
     <div class="due">
       <span>Total balance due</span>
@@ -211,17 +218,20 @@
   th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--white); background: var(--burgundy); }
   .items tbody td { vertical-align: top; }
   .items tbody tr:nth-child(even) { background: #fbf7f2; }
-  .c1 { display: block; font-size: 0.8rem; color: var(--muted, #756666); }
+  .cols { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .chip { display: inline-block; padding: 1px 8px; border: 1px solid var(--charcoal-15, #ddd); border-radius: 999px; font-size: 0.76rem; color: #302323; background: #fff; white-space: nowrap; }
+  .chip b { color: var(--burgundy); }
   .items tbody td { border-bottom: 1px solid var(--charcoal-08); }
   .n { text-align: right; white-space: nowrap; }
   tfoot td { padding: 6px 8px; }
   .grand td { font-weight: 700; font-size: 1.1rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); }
   .words { margin: -6px 0 0; font-size: 0.88rem; font-style: italic; }
   .words .cap { font-style: normal; }
-  .totals { display: grid; gap: 8px; margin-left: auto; width: min(100%, 380px); }
+  .totals { display: grid; gap: 8px; margin-left: auto; width: min(100%, 460px); }
   .totals dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; margin: 0; font-size: 0.95rem; font-variant-numeric: tabular-nums lining-nums; }
   .totals dt { color: var(--muted, #756666); }
   .totals dd { margin: 0; text-align: right; font-weight: 600; }
+  .totals .less { color: #1d7a3e; }
   .note { margin: 0; font-size: 0.9rem; }
   .due { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--burgundy); color: var(--white); font-weight: 600; }
   .due strong { font-size: 1.3rem; font-variant-numeric: tabular-nums lining-nums; }

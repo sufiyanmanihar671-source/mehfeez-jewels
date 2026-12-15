@@ -339,7 +339,9 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b2.body, /Previous balance/);
   assert.match(b2.body, /6,00,000/);
   assert.match(b2.body, /10,00,000/);
-  assert.equal((await get('/admin/khata/bill/new', 'admin-token')).status, 200);
+  const nb = await get(`/admin/khata/bill/new?party=${party}`, 'admin-token');
+  assert.equal(nb.status, 200);
+  assert.match(nb.body, /Previous balance/, 'the bill form shows the customer’s previous balance');
   // Sale-or-return customer: 1,07,500 billed (incl. 2.5 kg), 20,000 paid, 40 pcs returned -> 47,500
   const sana = 'a2222222-2222-4222-8222-222222222222';
   const ss = await get(`/admin/khata/${sana}`, 'admin-token');

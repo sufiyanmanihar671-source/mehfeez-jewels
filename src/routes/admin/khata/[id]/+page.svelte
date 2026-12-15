@@ -38,7 +38,7 @@
 <div class="bal" class:clear={data.balance <= 0}>
   <span class="l">{data.balance < 0 ? 'Advance (paid extra)' : data.balance === 0 ? 'Account settled' : 'Balance due'}</span>
   <span class="v">{formatPrice(Math.abs(data.balance))}</span>
-  <span class="s">Bills {formatPrice(data.billed)} · Paid {formatPrice(data.paid)}{data.returned ? ` · Returned ${formatPrice(data.returned)}` : ''}</span>
+  <span class="s">{#if Number(p.opening_balance)}Old balance {formatPrice(Number(p.opening_balance))} · {/if}Bills {formatPrice(data.billed)} · Paid {formatPrice(data.paid)}{data.returned ? ` · Returned ${formatPrice(data.returned)}` : ''}</span>
 </div>
 
 <div class="acts">
@@ -49,6 +49,7 @@
     <a class="btn btn--outline" href={waLink(wa, reminder)} target="_blank" rel="noopener">WhatsApp reminder</a>
   {/if}
   <button class="btn btn--outline" type="button" onclick={() => window.print()}>Print statement</button>
+  {#if !Number(p.opening_balance)}<button class="btn btn--outline" type="button" onclick={() => (editing = true)}>+ Old balance</button>{/if}
 </div>
 
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
@@ -101,6 +102,18 @@
     </div>
     <div class="field"><label for="e-addr">Address</label><input id="e-addr" name="address" value={ev.address ?? ''} /></div>
     <div class="field"><label for="e-notes">Note</label><input id="e-notes" name="notes" value={ev.notes ?? ''} /></div>
+    <div class="form-grid form-grid--2 old">
+      <div class="field">
+        <label for="e-open">Old balance ₹ (purana baaki)</label>
+        <input id="e-open" name="opening_balance" type="number" inputmode="decimal" step="0.01" value={ev.opening_balance ?? ''} placeholder="0" />
+        <span class="hint">Amount due from before the khata. Minus = advance.</span>
+        {#if ee.opening_balance}<span class="field-error">{ee.opening_balance}</span>{/if}
+      </div>
+      <div class="field">
+        <label for="e-odate">As on date</label>
+        <input id="e-odate" name="opening_date" type="date" value={ev.opening_date ?? ''} />
+      </div>
+    </div>
     <div class="row">
       <button class="btn" type="submit">Save</button>
       <button class="btn btn--outline" type="button" onclick={() => (editing = false)}>Cancel</button>
@@ -138,6 +151,8 @@
               <a href={`/admin/khata/bill/${l.id}`}><strong>{l.label}</strong></a>
             {:else if l.kind === 'return'}
               <a href={`/admin/khata/return/${l.id}`}><strong>{l.label}</strong></a>
+            {:else if l.kind === 'opening'}
+              <strong>{l.label}</strong>
             {:else}
               <strong>Payment · {METHODS[l.method ?? 'cash']}</strong>
               {#if l.reference}<span class="muted"> · {l.reference}</span>{/if}
@@ -196,6 +211,7 @@
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; }
   .badge { margin-left: 6px; }
   .print-only { display: none; }
+  .old { padding: 12px; border-radius: 12px; background: var(--cream, #f8f1e9); }
   .goods { display: grid; gap: 6px; margin-bottom: 14px; }
   .goods h2 { font-size: 1.3rem; margin: 0; }
   .goods ul { list-style: none; margin: 0; padding: 0; }

@@ -184,10 +184,11 @@ export async function runBackup(root: DirHandle, onProgress: Progress = () => {}
   await put(
     'Khata.csv',
     csv(
-      ['Customer', 'Phone', 'City', 'Bills ₹', 'Paid + returned ₹', 'Balance ₹'],
+      ['Customer', 'Phone', 'City', 'Old balance ₹', 'Bills ₹', 'Paid + returned ₹', 'Balance ₹'],
       t('parties').map((p) => {
         const b = bal.get(String(p.id)) ?? { billed: 0, paid: 0 };
-        return [p.name, p.phone, p.city, b.billed, b.paid, Math.round((b.billed - b.paid) * 100) / 100];
+        const old = Number(p.opening_balance) || 0;
+        return [p.name, p.phone, p.city, old, b.billed, b.paid, Math.round((old + b.billed - b.paid) * 100) / 100];
       })
     )
   );

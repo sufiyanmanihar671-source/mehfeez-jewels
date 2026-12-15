@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const lines = all.map((e) => {
     if (!e.cancelled) run += sign(e);
     const pi = e.kind === 'pay' ? payInfo.get(e.id) : undefined;
-    return { ...e, plus: e.kind === 'bill' ? e.amount : 0, minus: e.kind === 'bill' ? 0 : e.amount, balance: run, method: pi?.method, reference: pi?.reference, notes: pi?.notes };
+    return { ...e, plus: e.signed > 0 ? e.signed : 0, minus: e.signed < 0 ? -e.signed : 0, balance: run, method: pi?.method, reference: pi?.reference, notes: pi?.notes };
   });
   const live = all.filter((e) => !e.cancelled);
   const billed = live.filter((e) => e.kind === 'bill').reduce((a, e) => a + e.amount, 0);

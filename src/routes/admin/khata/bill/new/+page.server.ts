@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { requireAdmin } from '$lib/server/admin';
+import { balances } from '$lib/server/khata';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
@@ -27,7 +28,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       .filter((p) => !withColours.has(p.id))
       .map((p) => ({ key: p.id, variant_id: null, sku: p.sku as string, colour: '', label: `${p.sku} · ${p.name}`, stock: null, rate: num(priceOf(p.id, null)) }))
   ];
-  return { parties: parties ?? [], picks, party: url.searchParams.get('party') ?? '', today: new Date().toISOString().slice(0, 10) };
+  // Current balance per customer (old balance included) so the form can show "previous balance" and the new total.
+  const bal = await balances(supabase);
+  const balanceOf = Object.fromEntries([...bal].map(([id, b]) => [id, b.balance]));
+  return { parties: parties ?? [], picks, balances: balanceOf, party: url.searchParams.get('party') ?? '', today: new Date().toISOString().slice(0, 10) };
 };
 
 export const actions: Actions = {

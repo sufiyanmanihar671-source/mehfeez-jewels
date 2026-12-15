@@ -514,3 +514,17 @@ test('khata: kg items (decimal qty) and goods returns (never more than is with t
   }
   await assert.rejects(as('authenticated', APPROVED, `select public.admin_create_credit_return($1::jsonb)`, [JSON.stringify({ party_id: party.id, items: [{ bill_item_id: items[0].id, qty: 1 }] })]), /Admins only|permission/);
 });
+
+test('khata opening balance: old dues count in the balance; customers cannot see or set it', async () => {
+  const adm = (sql, params) => as('authenticated', ADMIN, sql, params);
+  const { rows: [party] } = await adm(`insert into public.parties (name, opening_balance, opening_date) values ('Old Dues Traders', 50000, '2026-11-30') returning id`);
+  const bal = async () => Number((await adm(`select balance from public.party_balances where party_id = $1`, [party.id])).rows[0].balance);
+  assert.equal(await bal(), 50000);
+  await adm(`select public.admin_create_credit_bill($1::jsonb)`, [JSON.stringify({ party_id: party.id, items: [{ description: 'Rings', unit: 'pcs', qty: 10, rate: 100 }] })]);
+  await adm(`select public.admin_add_payment($1, 20000)`, [party.id]);
+  assert.equal(await bal(), 50000 + 1000 - 20000);
+  await adm(`update public.parties set opening_balance = -500 where id = $1`, [party.id]);
+  assert.equal(await bal(), -500 + 1000 - 20000, 'an advance (minus) works too');
+  const u = await as('authenticated', APPROVED, `update public.parties set opening_balance = 0 where id = $1 returning id`, [party.id]).catch(() => ({ rows: [] }));
+  assert.equal(u.rows.length, 0, 'customers cannot change it');
+});

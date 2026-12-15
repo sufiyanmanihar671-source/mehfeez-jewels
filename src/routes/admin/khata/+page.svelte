@@ -65,6 +65,21 @@
       <label for="p-addr">Address (optional)</label>
       <input id="p-addr" name="address" value={v.address ?? ''} />
     </div>
+    <div class="old">
+      <p class="old-h">Old balance <span class="muted">(purana baaki, from before the khata — leave empty if none)</span></p>
+      <div class="form-grid form-grid--2">
+        <div class="field">
+          <label for="p-open">Amount due ₹</label>
+          <input id="p-open" name="opening_balance" type="number" inputmode="decimal" step="0.01" value={v.opening_balance ?? ''} placeholder="0" />
+          <span class="hint">Use a minus sign if the customer has paid you in advance.</span>
+          {#if e.opening_balance}<span class="field-error">{e.opening_balance}</span>{/if}
+        </div>
+        <div class="field">
+          <label for="p-odate">As on date</label>
+          <input id="p-odate" name="opening_date" type="date" value={v.opening_date ?? ''} />
+        </div>
+      </div>
+    </div>
     <div class="row">
       <button class="btn" type="submit">Save customer</button>
       <button class="btn btn--outline" type="button" onclick={() => (adding = false)}>Cancel</button>
@@ -116,6 +131,9 @@
   .add { display: grid; gap: 12px; margin-bottom: 16px; }
   .add h2 { font-size: 1.3rem; margin: 0; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .old { padding: 12px 14px; border-radius: 12px; background: var(--cream, #f8f1e9); }
+  .old-h { margin: 0 0 8px; font-weight: 600; font-size: 0.92rem; }
+  .old-h .muted { font-weight: 400; font-size: 0.82rem; }
   .find { display: flex; gap: 8px; margin-bottom: 8px; }
   .find input { flex: 1; min-height: 44px; }
   .chips { margin-bottom: 12px; }

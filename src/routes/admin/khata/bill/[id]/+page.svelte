@@ -20,7 +20,7 @@
       ...data.items.map((i) => `• ${i.description} — ${qtyText(i)} × ${rs(Number(i.rate))}${i.unit === 'kg' ? '/kg' : ''} = ${rs(Number(i.amount))}`),
       `Bill total: ${rs(Number(b.total))}`,
       ...(data.previousLines.length
-        ? ['', 'Previous account:', ...data.previousLines.map((l) => `${formatDate(l.date)}  ${l.label}  ${l.kind !== 'bill' ? '−' : '+'}${rs(l.amount)}`), `Previous balance: ${rs(data.previous)}`]
+        ? ['', 'Previous account:', ...data.previousLines.map((l) => `${formatDate(l.date)}  ${l.label}  ${l.signed < 0 ? '−' : '+'}${rs(Math.abs(l.signed))}`), `Previous balance: ${rs(data.previous)}`]
         : []),
       '',
       `Total balance due: ${rs(data.totalDue)}`,
@@ -96,10 +96,10 @@
             <tr><td></td><td>Earlier balance ({data.earlier.count} older entries)</td><td class="n">{inr(data.earlier.balance)}</td></tr>
           {/if}
           {#each data.previousLines as l (l.kind + l.id)}
-            <tr class:pay={l.kind !== 'bill'}>
+            <tr class:pay={l.signed < 0}>
               <td class="dt">{formatDate(l.date)}</td>
               <td>{l.label}</td>
-              <td class="n">{l.kind !== 'bill' ? '− ' : '+ '}{inr(l.amount)}</td>
+              <td class="n">{l.signed < 0 ? '− ' : '+ '}{inr(Math.abs(l.signed))}</td>
             </tr>
           {/each}
           <tr class="line"><td></td><td><strong>Previous balance</strong></td><td class="n"><strong>{inr(data.previous)}</strong></td></tr>

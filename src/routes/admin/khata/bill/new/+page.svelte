@@ -45,6 +45,7 @@
   const amount = (r: Row) => (Number(r.qty) || 0) * (Number(r.rate) || 0);
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
   const partyName = $derived(data.parties.find((p) => p.id === party)?.name ?? '');
+  const prevBal = $derived(Number(data.balances[party] ?? 0));
 </script>
 
 <Seo title="New khata bill" noindex />
@@ -87,49 +88,49 @@
   </datalist>
 
   <div class="items">
+    <div class="ihead" aria-hidden="true"><span>Item</span><span>Unit</span><span>Qty</span><span>Rate ₹</span><span class="r">Amount</span><span></span></div>
     {#each rows as r, i (i)}
       {@const pk = pickOf(r)}
       <div class="item">
-        <div class="field desc">
-          <label for={`d${i}`}>Item {i + 1}</label>
-          <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(r)} placeholder="Type SKU (e.g. MJ-BR-001) or any item" autocomplete="off" />
+        <div class="c desc">
+          <label class="mini" for={`d${i}`}>Item {i + 1}</label>
+          <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(r)} placeholder="SKU (e.g. MJ-BR-001) or item name" autocomplete="off" />
           <input type="hidden" name="item_variant" value={r.variant_id} />
           {#if r.colours}
             <div class="colours">
-              <span class="hint">Choose the colour:</span>
+              <span class="hint">Colour:</span>
               {#each r.colours as key (key)}
                 {@const c = data.picks.find((p) => p.key === key)}
                 {#if c}<button type="button" class="chip" onclick={() => use(r, c)}>{c.colour}{c.stock !== null ? ` (${c.stock})` : ''}</button>{/if}
               {/each}
             </div>
           {:else if pk}
-            <span class="hint">From catalogue · {pk.stock === null ? 'stock not counted' : `${pk.stock} pcs in stock`}{pk.rate === null ? ' · no price set, enter the rate' : ''}</span>
+            <span class="hint">{pk.stock === null ? 'Catalogue design' : `${pk.stock} pcs in stock`}{pk.rate === null ? ' · no price set' : ''}</span>
           {/if}
         </div>
-        <div class="field">
-          <label for={`u${i}`}>Unit</label>
+        <div class="c">
+          <label class="mini" for={`u${i}`}>Unit</label>
           <select id={`u${i}`} name="item_unit" bind:value={r.unit} disabled={!!r.variant_id}>
             <option value="pcs">Pcs</option>
             <option value="kg">Kg</option>
           </select>
           {#if r.variant_id}<input type="hidden" name="item_unit" value="pcs" />{/if}
         </div>
-        <div class="field">
-          <label for={`q${i}`}>{r.unit === 'kg' ? 'Weight (kg)' : 'Qty (pcs)'}</label>
-          <input id={`q${i}`} name="item_qty" type="number" inputmode="decimal" min={r.unit === 'kg' ? '0.001' : '1'} step={r.unit === 'kg' ? '0.001' : '1'} bind:value={r.qty} />
+        <div class="c">
+          <label class="mini" for={`q${i}`}>{r.unit === 'kg' ? 'Kg' : 'Qty'}</label>
+          <input id={`q${i}`} name="item_qty" type="number" inputmode="decimal" min={r.unit === 'kg' ? '0.001' : '1'} step={r.unit === 'kg' ? '0.001' : '1'} bind:value={r.qty} placeholder={r.unit === 'kg' ? '0.000' : '0'} />
         </div>
-        <div class="field">
-          <label for={`r${i}`}>Rate ₹{r.unit === 'kg' ? ' / kg' : ' / pc'}</label>
-          <input id={`r${i}`} name="item_rate" type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.rate} />
+        <div class="c">
+          <label class="mini" for={`r${i}`}>Rate ₹{r.unit === 'kg' ? '/kg' : ''}</label>
+          <input id={`r${i}`} name="item_rate" type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.rate} placeholder="0" />
         </div>
-        <div class="amt">
-          <span class="muted">Amount</span>
-          <strong>{formatPrice(amount(r))}</strong>
-          {#if rows.length > 1}<button type="button" class="linkbtn" onclick={() => rows.splice(i, 1)}>Remove</button>{/if}
+        <div class="c amt"><strong>{formatPrice(amount(r))}</strong></div>
+        <div class="c x">
+          {#if rows.length > 1}<button type="button" class="del" aria-label={`Remove item ${i + 1}`} onclick={() => rows.splice(i, 1)}>×</button>{/if}
         </div>
       </div>
     {/each}
-    <button type="button" class="btn btn--sm btn--outline add" onclick={() => rows.push(blank())}>+ Add item</button>
+    <button type="button" class="addrow" onclick={() => rows.push(blank())}>+ Add item</button>
   </div>
 
   <div class="field">
@@ -138,7 +139,13 @@
   </div>
 
   <div class="foot">
-    <div class="tot"><span class="muted">Bill total{partyName ? ` · ${partyName}` : ''}</span><strong>{formatPrice(total)}</strong></div>
+    <dl class="sum">
+      <dt>This bill</dt><dd>{formatPrice(total)}</dd>
+      {#if party}
+        <dt>Previous balance{partyName ? ` · ${partyName}` : ''}</dt><dd>{formatPrice(prevBal)}</dd>
+        <dt class="big">Total balance due</dt><dd class="big">{formatPrice(prevBal + total)}</dd>
+      {/if}
+    </dl>
     <button class="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save bill'}</button>
   </div>
 </form>
@@ -147,22 +154,36 @@
   .back { margin: 0 0 6px; font-size: 0.9rem; }
   .sub { margin: -6px 0 14px; }
   .bill { display: grid; gap: 14px; }
-  .items { display: grid; gap: 10px; }
-  .item { display: grid; grid-template-columns: minmax(0, 1fr) 84px 100px 120px 120px; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--charcoal-08); border-radius: 12px; background: var(--ivory); }
-  .amt { display: grid; gap: 2px; padding-top: 22px; text-align: right; font-variant-numeric: tabular-nums lining-nums; }
-  .amt .muted { font-size: 0.75rem; }
-  .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; justify-self: end; }
-  .add { justify-self: start; }
+  .items { display: grid; gap: 0; border: 1px solid var(--charcoal-08); border-radius: 12px; overflow: hidden; background: var(--white); }
+  .ihead, .item { display: grid; grid-template-columns: minmax(0, 1fr) 78px 86px 110px 120px 34px; gap: 8px; align-items: start; padding: 8px 10px; }
+  .ihead { background: var(--cream, #f8f1e9); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #756666); }
+  .ihead .r { text-align: right; }
+  .item { border-top: 1px solid var(--charcoal-08); }
+  .item input, .item select { min-height: 40px; padding: 6px 10px; font-size: 0.95rem; border-radius: 8px; }
+  .item .hint { display: block; margin-top: 3px; font-size: 0.75rem; }
+  .mini { display: none; }
+  .amt { padding-top: 10px; text-align: right; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+  .del { width: 32px; height: 40px; border: 0; background: none; color: #a3122b; font-size: 1.3rem; cursor: pointer; border-radius: 8px; }
+  .del:hover { background: #fbeaea; }
+  .addrow { justify-self: stretch; border: 0; border-top: 1px dashed var(--charcoal-15, #ddd); background: none; color: var(--burgundy); font: inherit; font-weight: 600; padding: 10px; cursor: pointer; text-align: left; }
+  .addrow:hover { background: var(--cream, #f8f1e9); }
   .colours { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
-  .chip { border: 1px solid var(--burgundy); background: var(--white); color: var(--burgundy); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+  .chip { border: 1px solid var(--burgundy); background: var(--white); color: var(--burgundy); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 0.82rem; cursor: pointer; }
   .chip:hover { background: var(--burgundy); color: var(--white); }
-  .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--charcoal-08); padding-top: 12px; }
-  .tot { display: grid; }
-  .tot strong { font-size: 1.6rem; color: var(--burgundy); font-variant-numeric: tabular-nums lining-nums; }
+  .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; border-top: 1px solid var(--charcoal-08); padding-top: 12px; }
+  .sum { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; font-variant-numeric: tabular-nums lining-nums; }
+  .sum dt { color: var(--muted, #756666); font-size: 0.9rem; }
+  .sum dd { margin: 0; text-align: right; font-weight: 600; }
+  .sum .big { font-size: 1.15rem; font-weight: 700; color: var(--burgundy); border-top: 1px solid var(--charcoal-08); padding-top: 4px; }
   @media (max-width: 700px) {
-    .item { grid-template-columns: 1fr 1fr 1fr; }
+    .ihead { display: none; }
+    .item { grid-template-columns: 70px 1fr 1fr 34px; gap: 6px 8px; padding: 10px; }
     .desc { grid-column: 1 / -1; }
-    .amt { grid-column: 1 / -1; padding-top: 0; display: flex; justify-content: space-between; align-items: baseline; text-align: left; }
+    .mini { display: block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted, #756666); margin-bottom: 2px; }
+    .desc .mini { display: none; }
+    .amt { grid-column: 1 / -2; grid-row: 3; padding-top: 0; text-align: left; font-size: 0.9rem; }
+    .x { grid-column: 4; grid-row: 2; padding-top: 16px; }
     .foot .btn { width: 100%; }
+    .sum { width: 100%; }
   }
 </style>

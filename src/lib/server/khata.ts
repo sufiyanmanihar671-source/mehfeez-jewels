@@ -11,6 +11,8 @@ export type Party = {
   address: string | null;
   gstin: string | null;
   notes: string | null;
+  opening_balance: number;
+  opening_date: string | null;
   created_at: string;
 };
 export type Balance = { party_id: string; billed: number; paid: number; balance: number; last_activity: string | null };
@@ -38,7 +40,10 @@ export const partySchema = z.object({
     .toUpperCase()
     .refine((v) => !v || /^[0-9A-Z]{15}$/.test(v), 'GSTIN has 15 letters/numbers')
     .transform((v) => v || null),
-  notes: opt(500)
+  notes: opt(500),
+  // Old dues from before the khata was started (+ owes us, − advance), as on a date.
+  opening_balance: z.preprocess((v) => (v === '' || v === undefined || v === null ? 0 : v), z.coerce.number({ message: 'Enter the old balance in ₹' }).min(-100000000).max(100000000)),
+  opening_date: z.preprocess((v) => (v === '' || v === undefined ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the date').nullable())
 });
 
 export const paymentSchema = z.object({
@@ -65,18 +70,23 @@ export async function balances(supabase: SupabaseClient): Promise<Map<string, Ba
 }
 
 /** One line of a customer's account: a bill (+), a payment (−) or a goods return (−). */
-export type Entry = { kind: 'bill' | 'pay' | 'return'; id: string; date: string; at: string; label: string; amount: number; cancelled: boolean };
+export type Entry = { kind: 'opening' | 'bill' | 'pay' | 'return'; id: string; date: string; at: string; label: string; amount: number; signed: number; cancelled: boolean };
 
 const METHOD_SHORT: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank: 'Bank', cheque: 'Cheque', other: 'Other' };
 
 /** The customer's whole account in date order (cancelled rows included, flagged). */
 export async function accountEntries(supabase: SupabaseClient, partyId: string): Promise<Entry[]> {
-  const [{ data: bills }, { data: pays }, { data: rets }] = await Promise.all([
+  const [{ data: party }, { data: bills }, { data: pays }, { data: rets }] = await Promise.all([
+    supabase.from('parties').select('opening_balance, opening_date, created_at').eq('id', partyId).maybeSingle(),
     supabase.from('credit_bills').select('id, bill_no, bill_date, total, status, created_at').eq('party_id', partyId),
     supabase.from('party_payments').select('id, pay_date, amount, method, reference, status, created_at').eq('party_id', partyId),
     supabase.from('credit_returns').select('id, return_no, return_date, total, status, created_at').eq('party_id', partyId)
   ]);
-  return [
+  const opening = Number(party?.opening_balance ?? 0);
+  const list: Omit<Entry, 'signed'>[] = [
+    ...(opening
+      ? [{ kind: 'opening' as const, id: 'opening', date: String(party?.opening_date ?? String(party?.created_at ?? '').slice(0, 10)), at: '0000', label: opening < 0 ? 'Opening balance (advance, old account)' : 'Opening balance (old account)', amount: opening, cancelled: false }]
+      : []),
     ...(bills ?? []).map((b) => ({ kind: 'bill' as const, id: b.id, date: b.bill_date, at: b.created_at, label: `Bill No. ${b.bill_no}`, amount: Number(b.total), cancelled: b.status !== 'issued' })),
     ...(pays ?? []).map((p) => ({
       kind: 'pay' as const,
@@ -88,10 +98,15 @@ export async function accountEntries(supabase: SupabaseClient, partyId: string):
       cancelled: p.status !== 'received'
     })),
     ...(rets ?? []).map((r) => ({ kind: 'return' as const, id: r.id, date: r.return_date, at: r.created_at, label: `Goods return No. ${r.return_no}`, amount: Number(r.total), cancelled: r.status !== 'received' }))
-  ].sort((a, b) => a.date.localeCompare(b.date) || a.at.localeCompare(b.at));
+  ];
+  // The opening balance always comes first, whatever its date.
+  return list
+    .sort((a, b) => (a.kind === 'opening' ? -1 : b.kind === 'opening' ? 1 : a.date.localeCompare(b.date) || a.at.localeCompare(b.at)))
+    .map((e) => ({ ...e, signed: e.kind === 'bill' || e.kind === 'opening' ? e.amount : -e.amount }));
 }
 
-export const sign = (e: Entry) => (e.kind === 'bill' ? e.amount : -e.amount);
+/** + adds to what the customer owes, − lowers it. */
+export const sign = (e: Entry) => e.signed;
 
 /**
  * Account summary around one bill or return: earlier entries (last `show`, older ones folded into one

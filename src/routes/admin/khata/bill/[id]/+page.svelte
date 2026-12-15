@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
+  import { amountInWords, inr } from '$lib/gst';
   import { waLink } from '$lib/whatsapp';
   let { data, form } = $props();
   const b = $derived(data.bill);
@@ -16,12 +17,13 @@
       `Mehfeez Jewels — Bill No. ${b.bill_no}, dated ${formatDate(b.bill_date)}`,
       '',
       ...data.items.map((i) => `• ${i.description} — ${i.qty} × ${rs(Number(i.rate))} = ${rs(Number(i.amount))}`),
-      `This bill: ${rs(Number(b.total))}`,
+      `Bill total: ${rs(Number(b.total))}`,
       ...(data.previousLines.length
         ? ['', 'Previous account:', ...data.previousLines.map((l) => `${formatDate(l.date)}  ${l.label}  ${l.kind === 'pay' ? '−' : '+'}${rs(l.amount)}`), `Previous balance: ${rs(data.previous)}`]
         : []),
       '',
       `Total balance due: ${rs(data.totalDue)}`,
+      `(${amountInWords(Math.max(0, data.totalDue))})`,
       ...(data.after.length ? ['', 'Payments received after this bill:', ...data.after.map((l) => `${formatDate(l.date)}  ${l.label}  −${rs(l.amount)}`), `Balance due now: ${rs(data.afterBalance)}`] : []),
       '',
       'Thank you.'
@@ -44,72 +46,102 @@
 
 <article class="sheet" class:is-cancelled={cancelled}>
   <header>
-    <img src={data.shop.logo || '/brand/mehfeez-jewels-burgundy.png'} alt="Mehfeez Jewels" height="54" />
-    <div class="shop">
+    <div class="brand">
+      <img src={data.shop.logo || '/brand/mehfeez-jewels-burgundy.png'} alt="Mehfeez Jewels" height="54" />
       {#if data.shop.address}<span>{data.shop.address}</span>{/if}
       {#if data.shop.phone}<span>Phone: {data.shop.phone}</span>{/if}
     </div>
+    <div class="doc">
+      <span class="kind">Bill</span>
+      <dl>
+        <dt>Bill No.</dt><dd>{b.bill_no}</dd>
+        <dt>Date</dt><dd>{formatDate(b.bill_date)}</dd>
+      </dl>
+    </div>
   </header>
-  <div class="title">
-    <h1>Bill No. {b.bill_no}</h1>
-    <span>Date: {formatDate(b.bill_date)}</span>
-  </div>
   {#if cancelled}<p class="cx">CANCELLED</p>{/if}
+
   <div class="to">
-    <span class="muted">Bill to</span>
+    <span class="cap">Bill to</span>
     <strong>{p?.name}</strong>
     {#if p?.address || p?.city}<span>{[p?.address, p?.city].filter(Boolean).join(', ')}</span>{/if}
-    {#if p?.phone}<span>{p.phone}</span>{/if}
+    {#if p?.phone}<span>Phone: {p.phone}</span>{/if}
+    {#if p?.gstin}<span>GSTIN: {p.gstin}</span>{/if}
   </div>
+
   <table class="items">
-    <thead><tr><th>#</th><th>Item</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amount</th></tr></thead>
+    <thead><tr><th>Sr.</th><th>Item description</th><th class="n">Qty</th><th class="n">Rate (₹)</th><th class="n">Amount (₹)</th></tr></thead>
     <tbody>
       {#each data.items as i (i.line_no)}
-        <tr><td>{i.line_no}</td><td>{i.description}</td><td class="n">{i.qty}</td><td class="n">{formatPrice(Number(i.rate))}</td><td class="n">{formatPrice(Number(i.amount))}</td></tr>
+        <tr><td>{i.line_no}</td><td>{i.description}</td><td class="n">{i.qty}</td><td class="n">{inr(Number(i.rate))}</td><td class="n">{inr(Number(i.amount))}</td></tr>
       {/each}
     </tbody>
     <tfoot>
-      {#if Number(b.round_off)}<tr><td colspan="4" class="n">Round off</td><td class="n">{formatPrice(Number(b.round_off))}</td></tr>{/if}
-      <tr class="grand"><td colspan="4" class="n">This bill</td><td class="n">{formatPrice(Number(b.total))}</td></tr>
+      {#if Number(b.round_off)}<tr><td colspan="4" class="n">Round off</td><td class="n">{inr(Number(b.round_off))}</td></tr>{/if}
+      <tr class="grand"><td colspan="4" class="n">Bill total</td><td class="n">₹{inr(Number(b.total))}</td></tr>
     </tfoot>
   </table>
+  <p class="words"><span class="cap">Amount in words</span>{amountInWords(Number(b.total))}</p>
 
   <!-- The customer's account: earlier bills and payments, then this bill, then payments since -->
   <section class="hisaab">
     <h2>Account summary</h2>
     <table class="ledger">
+      <thead><tr><th>Date</th><th>Particulars</th><th class="n">Amount (₹)</th></tr></thead>
       <tbody>
         {#if data.previousLines.length}
           <tr class="sub"><td colspan="3">Previous account</td></tr>
           {#if data.earlier.count}
-            <tr><td></td><td>Earlier balance ({data.earlier.count} older entries)</td><td class="n">{formatPrice(data.earlier.balance)}</td></tr>
+            <tr><td></td><td>Earlier balance ({data.earlier.count} older entries)</td><td class="n">{inr(data.earlier.balance)}</td></tr>
           {/if}
           {#each data.previousLines as l (l.kind + l.id)}
             <tr class:pay={l.kind === 'pay'}>
               <td class="dt">{formatDate(l.date)}</td>
               <td>{l.label}</td>
-              <td class="n">{l.kind === 'pay' ? '− ' : '+ '}{formatPrice(l.amount)}</td>
+              <td class="n">{l.kind === 'pay' ? '− ' : '+ '}{inr(l.amount)}</td>
             </tr>
           {/each}
-          <tr class="line"><td></td><td><strong>Previous balance</strong></td><td class="n"><strong>{formatPrice(data.previous)}</strong></td></tr>
+          <tr class="line"><td></td><td><strong>Previous balance</strong></td><td class="n"><strong>{inr(data.previous)}</strong></td></tr>
         {:else}
-          <tr><td></td><td>Previous balance</td><td class="n">{formatPrice(0)}</td></tr>
+          <tr><td></td><td>Previous balance</td><td class="n">{inr(0)}</td></tr>
         {/if}
-        <tr><td class="dt">{formatDate(b.bill_date)}</td><td>This bill (Bill No. {b.bill_no}){#if cancelled} — cancelled{/if}</td><td class="n">+ {formatPrice(cancelled ? 0 : Number(b.total))}</td></tr>
-        <tr class="big"><td></td><td>Total balance due</td><td class="n">{formatPrice(data.totalDue)}</td></tr>
-        {#if data.after.length}
-          <tr class="sub"><td colspan="3">Payments received after this bill</td></tr>
-          {#each data.after as l (l.id)}
-            <tr class="pay"><td class="dt">{formatDate(l.date)}</td><td>{l.label}</td><td class="n">− {formatPrice(l.amount)}</td></tr>
-          {/each}
-          <tr class="big"><td></td><td>{data.hasNextBill ? 'Balance before the next bill' : 'Balance due now'}</td><td class="n">{formatPrice(data.afterBalance)}</td></tr>
-        {/if}
+        <tr><td class="dt">{formatDate(b.bill_date)}</td><td>This bill (Bill No. {b.bill_no}){#if cancelled} — cancelled{/if}</td><td class="n">+ {inr(cancelled ? 0 : Number(b.total))}</td></tr>
       </tbody>
     </table>
-    {#if data.hasNextBill}<p class="muted small">A later bill exists for this customer. Balance due today: <strong>{formatPrice(data.balanceNow)}</strong>.</p>{/if}
+    <div class="due">
+      <span>Total balance due</span>
+      <strong>₹{inr(data.totalDue)}</strong>
+    </div>
+    <p class="words"><span class="cap">In words</span>{amountInWords(Math.max(0, data.totalDue))}</p>
+
+    {#if data.after.length}
+      <table class="ledger">
+        <tbody>
+          <tr class="sub"><td colspan="3">Payments received after this bill</td></tr>
+          {#each data.after as l (l.id)}
+            <tr class="pay"><td class="dt">{formatDate(l.date)}</td><td>{l.label}</td><td class="n">− {inr(l.amount)}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+      <div class="due soft">
+        <span>{data.hasNextBill ? 'Balance before the next bill' : 'Balance due now'}</span>
+        <strong>₹{inr(data.afterBalance)}</strong>
+      </div>
+    {/if}
+    {#if data.hasNextBill}<p class="muted small no-print">A later bill exists for this customer. Balance due today: <strong>{formatPrice(data.balanceNow)}</strong>.</p>{/if}
   </section>
-  {#if b.notes}<p class="note">Note: {b.notes}</p>{/if}
-  <p class="muted small">This is not a GST invoice.</p>
+
+  {#if b.notes}<p class="note"><span class="cap">Note</span>{b.notes}</p>{/if}
+  <footer>
+    <div>
+      <p class="thanks">Thank you for your business!</p>
+      <p class="muted small">This is not a GST invoice.</p>
+    </div>
+    <div class="sign">
+      <span>For Mehfeez Jewels</span>
+      <span class="line-sign">Authorised signatory</span>
+    </div>
+  </footer>
 </article>
 
 {#if !cancelled}
@@ -128,41 +160,71 @@
 <style>
   .back { margin: 0 0 6px; font-size: 0.9rem; }
   .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 14px; }
-  .sheet { position: relative; max-width: 760px; background: var(--white); border: 1px solid var(--charcoal-08); border-radius: 14px; padding: 22px; display: grid; gap: 14px; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 2px solid var(--burgundy); padding-bottom: 12px; }
-  header img { height: 54px; width: auto; }
-  .shop { display: grid; text-align: right; font-size: 0.85rem; color: var(--muted, #756666); }
-  .title { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  .title h1 { margin: 0; font-size: 1.6rem; }
-  .cx { margin: 0; color: #a3122b; font-weight: 700; letter-spacing: 0.2em; }
+  .sheet { position: relative; max-width: 800px; background: var(--white); border: 1px solid var(--charcoal-08); border-radius: 14px; padding: 26px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; color: #302323; }
+  .hisaab { grid-template-columns: minmax(0, 1fr); }
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px; border-bottom: 2px solid var(--burgundy); padding-bottom: 14px; }
+  .brand { display: grid; gap: 2px; max-width: 380px; font-size: 0.82rem; color: var(--muted, #756666); }
+  .brand img { height: 54px; width: auto; margin-bottom: 6px; }
+  .doc { text-align: right; }
+  .kind { display: block; font-family: var(--font-display); font-size: 2rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--burgundy); line-height: 1; margin-bottom: 8px; }
+  .doc dl { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; font-size: 0.9rem; justify-content: end; }
+  .doc dt { color: var(--muted, #756666); }
+  .doc dd { margin: 0; font-weight: 700; text-align: right; }
+  .cx { margin: 0; text-align: center; color: #a3122b; font-weight: 700; letter-spacing: 0.3em; border: 2px solid #a3122b; padding: 4px; }
   .is-cancelled table { opacity: 0.6; }
-  .to { display: grid; gap: 1px; font-size: 0.92rem; }
-  .to .muted { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; }
+  .cap { display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted, #756666); margin-bottom: 2px; }
+  .to { display: grid; gap: 1px; font-size: 0.92rem; padding: 12px 14px; background: var(--cream, #f8f1e9); border-radius: 10px; }
+  .to strong { font-size: 1.05rem; }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums lining-nums; }
-  th, td { padding: 8px 6px; border-bottom: 1px solid var(--charcoal-08); text-align: left; }
-  th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted, #756666); }
+  th, td { padding: 8px; text-align: left; }
+  th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--white); background: var(--burgundy); }
+  .items tbody tr:nth-child(even) { background: #fbf7f2; }
+  .items tbody td { border-bottom: 1px solid var(--charcoal-08); }
   .n { text-align: right; white-space: nowrap; }
-  tfoot td { border: 0; padding: 4px 6px; }
-  .grand td { font-weight: 700; font-size: 1.05rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); padding-top: 8px; }
+  tfoot td { padding: 6px 8px; }
+  .grand td { font-weight: 700; font-size: 1.1rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); }
+  .words { margin: -6px 0 0; font-size: 0.88rem; font-style: italic; }
+  .words .cap { font-style: normal; }
   .note { margin: 0; font-size: 0.9rem; }
-  .hisaab h2 { font-size: 1.15rem; margin: 0 0 6px; }
-  .ledger td { border-bottom: 1px dashed var(--charcoal-08); padding: 6px; }
-  .ledger .dt { width: 96px; color: var(--muted, #756666); font-size: 0.84rem; white-space: nowrap; }
-  .ledger .sub td { padding-top: 12px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #756666); border-bottom: 0; }
+  .hisaab { display: grid; gap: 10px; border: 1px solid var(--charcoal-08); border-radius: 12px; padding: 14px; }
+  .hisaab h2 { font-size: 1.2rem; margin: 0; }
+  .ledger th { background: var(--cream, #f8f1e9); color: var(--muted, #756666); }
+  .ledger td { border-bottom: 1px dashed var(--charcoal-08); padding: 6px 8px; }
+  .ledger .dt { width: 104px; color: var(--muted, #756666); font-size: 0.84rem; white-space: nowrap; }
+  .ledger .sub td { padding-top: 10px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #756666); border-bottom: 0; }
   .ledger .pay .n { color: #1d7a3e; }
   .ledger .line td { border-bottom: 1px solid var(--charcoal-15, #ddd); }
-  .ledger .big td { font-weight: 700; font-size: 1.05rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); border-bottom: 0; padding-top: 8px; }
+  .due { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--burgundy); color: var(--white); font-weight: 600; }
+  .due strong { font-size: 1.3rem; font-variant-numeric: tabular-nums lining-nums; }
+  .due.soft { background: var(--cream, #f8f1e9); color: var(--burgundy); }
+  footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--charcoal-08); padding-top: 14px; }
+  footer p { margin: 0; }
+  .thanks { font-family: var(--font-display); font-size: 1.15rem; color: var(--burgundy); }
+  .sign { display: grid; gap: 34px; text-align: right; font-size: 0.85rem; font-weight: 600; }
+  .line-sign { border-top: 1px solid #302323; padding-top: 4px; font-weight: 400; color: var(--muted, #756666); min-width: 170px; }
   .small { font-size: 0.78rem; margin: 0; }
   .cxform { margin-top: 14px; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; }
   @media (max-width: 600px) {
-    .sheet { padding: 14px; }
-    .items th, .items td { padding: 6px 3px; }
-    .ledger .dt { width: 70px; font-size: 0.76rem; }
-    table { font-size: 0.82rem; }
+    .sheet { padding: 14px; gap: 12px; }
+    header { grid-template-columns: 1fr; }
+    .doc { text-align: left; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .doc .kind { margin: 0; }
+    .doc dl { justify-content: start; }
+    .doc dd { text-align: left; }
+    .kind { font-size: 1.5rem; }
+    .items th, .items td, .ledger th, .ledger td { padding: 6px 3px; }
+    .items th:first-child, .items td:first-child { width: 18px; }
+    th { font-size: 0.6rem; letter-spacing: 0.04em; }
+    .hisaab { padding: 10px; }
+    .doc dl { gap: 2px 8px; }
+    .ledger .dt { width: 72px; font-size: 0.76rem; }
+    table { font-size: 0.8rem; }
+    .due strong { font-size: 1.1rem; }
   }
   @media print {
     :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), .no-print { display: none !important; }
     .sheet { border: 0; padding: 0; max-width: none; }
+    th, .due, .items tbody tr:nth-child(even) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>

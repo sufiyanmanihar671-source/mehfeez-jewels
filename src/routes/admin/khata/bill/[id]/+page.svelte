@@ -92,7 +92,7 @@
 
 <Seo title={`Bill ${b.bill_no} — ${p?.name ?? 'Account'}`} noindex />
 
-<p class="back no-print"><a class="backbtn" href={`/admin/khata/${b.party_id}`}><span class="arr">←</span> {p?.name ?? 'Account'}</a></p>
+<p class="backrow no-print"><a class="backbtn" href={`/admin/khata/${b.party_id}`}><span class="arr">←</span> {p?.name ?? 'Account'}</a></p>
 
 {#if form?.message}<div class="alert alert--error no-print">{form.message}</div>{/if}
 {#if form?.cancelled}<div class="alert alert--success no-print">Bill cancelled. Its amount is off the account and catalogue stock is back.</div>{/if}
@@ -207,7 +207,7 @@
 {/if}
 
 <style>
-  .back { margin: 0 0 14px; }
+  .backrow { margin: 0 0 14px; }
   .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 14px; }
   @media (max-width: 959px) { .acts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
   .sheet { position: relative; max-width: 800px; background: var(--white); border: 1px solid var(--charcoal-08); border-radius: 14px; padding: 26px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; color: #302323; }

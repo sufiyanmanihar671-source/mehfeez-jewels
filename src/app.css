@@ -581,24 +581,29 @@ tr:last-child td {
   }
 }
 
-/* Admin "← Back" link: a bold, filled button, easy to see and tap. */
+/* Admin "← Back" link: small, bold, filled — easy to spot without taking space. */
 .backbtn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 20px 8px 14px;
-  border: 2px solid var(--burgundy);
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  justify-self: start;
+  align-self: start;
+  min-height: 34px;
+  padding: 5px 14px 5px 10px;
+  border: 0;
   border-radius: 999px;
   background: var(--burgundy);
   color: #fff !important;
-  font-size: 1rem;
+  font-size: 0.86rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
   line-height: 1.2;
   text-decoration: none !important;
-  box-shadow: 0 2px 6px rgba(101, 13, 38, 0.25);
-  transition: background 0.15s, box-shadow 0.15s;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.15s;
 }
-.backbtn:hover { background: #480819; border-color: #480819; box-shadow: 0 3px 10px rgba(72, 8, 25, 0.35); }
-.backbtn .arr { font-size: 1.3rem; font-weight: 700; line-height: 1; }
+.backbtn:hover { background: #480819; }
+.backbtn .arr { font-size: 1.05rem; font-weight: 700; line-height: 1; }

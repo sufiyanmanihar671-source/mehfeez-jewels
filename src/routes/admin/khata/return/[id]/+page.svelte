@@ -161,10 +161,6 @@
       <p class="thanks">Goods received back with thanks.</p>
       <p class="muted small">This is not a GST credit note.</p>
     </div>
-    <div class="sign">
-      <span>For Mehfeez Jewels</span>
-      <span class="line-sign">Authorised signatory</span>
-    </div>
   </footer>
 </article>
 
@@ -223,8 +219,6 @@
   footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--charcoal-08); padding-top: 14px; }
   footer p { margin: 0; }
   .thanks { font-family: var(--font-display); font-size: 1.15rem; color: var(--burgundy); }
-  .sign { display: grid; gap: 34px; text-align: right; font-size: 0.85rem; font-weight: 600; }
-  .line-sign { border-top: 1px solid #302323; padding-top: 4px; font-weight: 400; color: var(--muted, #756666); min-width: 170px; }
   .small { font-size: 0.78rem; margin: 0; }
   .cxform { margin-top: 14px; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; }

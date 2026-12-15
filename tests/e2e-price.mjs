@@ -369,6 +369,7 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b3.body, /2\.5 kg/);
   assert.match(b3.body, /40 pcs<\/b> — MJ-ER-014/, 'returned quantity is written first');
   assert.ok(!/\/kg/.test(b3.body), 'no /kg after the rate');
+  assert.ok(!/Authorised signatory/.test(b3.body), 'no signature on a khata bill');
   assert.match(b3.body, /Goods returned · 25 Jan 2027/, 'the return shows on the bill the goods came from');
   assert.match(b3.body, /67,500/, '1,07,500 − 40,000 returned');
   for (const path of ['/admin/khata', `/admin/khata/${party}`, `/admin/khata/bill/${bill}`, '/admin/khata/bill/new', `/admin/khata/return/new?party=${sana}`, '/admin/khata/return/e1111111-1111-4111-8111-111111111111']) {

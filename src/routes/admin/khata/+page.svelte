@@ -5,9 +5,9 @@
   let { data, form } = $props();
   let adding = $state(false);
   const v = $derived((form?.values ?? {}) as Record<string, string>);
-  const e = $derived((form?.errors ?? {}) as Record<string, string>);
+  const e = $derived((form && 'errors' in form ? form.errors : {}) as Record<string, string>);
   $effect(() => {
-    if (form?.errors) adding = true;
+    if (form && 'errors' in form) adding = true;
   });
 </script>
 

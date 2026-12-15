@@ -60,7 +60,10 @@ export const actions: Actions = {
     const supabase = requireAdmin(locals);
     const raw = formToObject(await request.formData());
     const parsed = partySchema.safeParse(raw);
-    if (!parsed.success) return fail(400, { edit: raw, editErrors: fieldErrors(parsed.error) });
+    if (!parsed.success) {
+      const editErrors = fieldErrors(parsed.error);
+      return fail(400, { edit: raw, editErrors, message: `Could not save: ${Object.values(editErrors)[0] ?? 'please check the details'}.` });
+    }
     const { error: e } = await supabase.from('parties').update({ ...parsed.data, updated_at: new Date().toISOString() }).eq('id', params.id);
     if (e) return dbFail(e, raw);
     return { updated: true };

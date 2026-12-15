@@ -17,29 +17,37 @@ export type Party = {
 };
 export type Balance = { party_id: string; billed: number; paid: number; balance: number; last_activity: string | null };
 
+/** A form field that may be missing from the form (treated as empty). */
+const text = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((v) => (v === undefined || v === null ? '' : v), schema);
 const opt = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((v) => v || null);
+  text(
+    z
+      .string()
+      .trim()
+      .max(max)
+      .transform((v) => v || null)
+  );
 
 export const partySchema = z.object({
-  name: z.string().trim().min(2, 'Enter the customer or shop name').max(120),
-  phone: z
-    .string()
-    .trim()
-    .max(20)
-    .refine((v) => !v || /^[+\d][\d\s-]{6,18}$/.test(v), 'Enter a valid phone number')
-    .transform((v) => v || null),
+  name: text(z.string().trim().min(2, 'Enter the customer or shop name').max(120)),
+  phone: text(
+    z
+      .string()
+      .trim()
+      .max(20)
+      .refine((v) => !v || /^[+\d][\d\s-]{6,18}$/.test(v), 'Enter a valid phone number')
+      .transform((v) => v || null)
+  ),
   city: opt(80),
   address: opt(300),
-  gstin: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .refine((v) => !v || /^[0-9A-Z]{15}$/.test(v), 'GSTIN has 15 letters/numbers')
-    .transform((v) => v || null),
+  gstin: text(
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((v) => !v || /^[0-9A-Z]{15}$/.test(v), 'GSTIN has 15 letters/numbers')
+      .transform((v) => v || null)
+  ),
   notes: opt(500),
   // Old dues from before the khata was started (+ owes us, − advance), as on a date.
   opening_balance: z.preprocess((v) => (v === '' || v === undefined || v === null ? 0 : v), z.coerce.number({ message: 'Enter the old balance in ₹' }).min(-100000000).max(100000000)),

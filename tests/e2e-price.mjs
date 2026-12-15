@@ -339,6 +339,14 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b2.body, /Previous balance/);
   assert.match(b2.body, /6,00,000/);
   assert.match(b2.body, /10,00,000/);
+  // Adding a customer with only the fields of the "+ Customer" form (no Note box) must save.
+  const add = await fetch(BASE + '/admin/khata?/addParty', {
+    method: 'POST',
+    headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', 'content-type': 'application/x-www-form-urlencoded', origin: BASE },
+    body: new URLSearchParams({ name: 'Test Shop', phone: '', city: 'Mumbai', gstin: '', address: '', opening_balance: '25000', opening_date: '2026-12-16' })
+  });
+  const added = await add.json();
+  assert.equal(added.type, 'redirect', `add customer must save, got ${JSON.stringify(added).slice(0, 200)}`);
   const nb = await get(`/admin/khata/bill/new?party=${party}`, 'admin-token');
   assert.equal(nb.status, 200);
   assert.match(nb.body, /Previous balance/, 'the bill form shows the customer’s previous balance');

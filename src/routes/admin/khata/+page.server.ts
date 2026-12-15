@@ -27,7 +27,10 @@ export const actions: Actions = {
     const supabase = requireAdmin(locals);
     const raw = formToObject(await request.formData());
     const parsed = partySchema.safeParse(raw);
-    if (!parsed.success) return fail(400, { values: raw, errors: fieldErrors(parsed.error) });
+    if (!parsed.success) {
+      const errors = fieldErrors(parsed.error);
+      return fail(400, { values: raw, errors, message: `Could not save: ${Object.values(errors)[0] ?? 'please check the details'}.` });
+    }
     const { data, error } = await supabase.from('parties').insert(parsed.data).select('id').single();
     if (error) return dbFail(error, raw);
     redirect(303, `/admin/khata/${data.id}`);

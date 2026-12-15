@@ -189,7 +189,8 @@
   .bal .l { font-size: 0.8rem; opacity: 0.9; }
   .bal .v { font-size: 2rem; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
   .bal .s { font-size: 0.82rem; opacity: 0.85; }
-  .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  @media (max-width: 959px) { .acts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
   .box { display: grid; gap: 12px; margin-bottom: 14px; }
   .box h2, .statement h2 { font-size: 1.3rem; margin: 0; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }

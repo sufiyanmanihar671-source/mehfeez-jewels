@@ -3,6 +3,7 @@
   import { tick, untrack } from 'svelte';
   import Seo from '$lib/components/Seo.svelte';
   import { formatPrice } from '$lib/format';
+  import { splitDescription } from '$lib/khataGroups';
   let { data, form } = $props();
 
   type Row = { description: string; variant_id: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string };
@@ -67,6 +68,10 @@
     const first = exact ? Math.max(0, fresh.findIndex((p) => p.key === exact.key)) : 0;
     focusQty(i + first);
   }
+  function removeDesign(design: string) {
+    rows = rows.filter((x) => !(x.pick && splitDescription(x.description).design === design));
+    if (!rows.some((x) => !x.description.trim())) rows.push(blank());
+  }
   const amount = (r: Row) => (Number(r.qty) || 0) * (Number(r.rate) || 0);
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
   const partyName = $derived(data.parties.find((p) => p.id === party)?.name ?? '');
@@ -116,14 +121,30 @@
     <div class="ihead" aria-hidden="true"><span>Item</span><span>Unit</span><span>Qty</span><span>Rate ₹</span><span class="r">Amount</span><span></span></div>
     {#each rows as r, i (i)}
       {@const pk = pickOf(r)}
-      <div class="item">
+      {@const sp = pk ? splitDescription(r.description) : null}
+      {@const prev = i > 0 && rows[i - 1].pick ? splitDescription(rows[i - 1].description).design : null}
+      {#if sp?.colour && sp.design !== prev}
+        <div class="dhead">
+          <strong>{sp.design}</strong>
+          <button type="button" class="linkbtn" onclick={() => removeDesign(sp.design ?? '')}>Remove design</button>
+        </div>
+      {/if}
+      <div class="item" class:colrow={!!sp?.colour}>
         <div class="c desc">
           <label class="mini" for={`d${i}`}>Item {i + 1}</label>
-          <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(i)} onchange={() => typed(i, true)} placeholder="SKU (e.g. MJ-BR-001) or item name" autocomplete="off" />
-          <input type="hidden" name="item_variant" value={r.variant_id} />
-          {#if pk}
-            <span class="hint">{pk.stock === null ? 'Catalogue design' : `${pk.stock} pcs in stock`}{pk.rate === null ? ' · no price set' : ''}</span>
+          {#if sp?.colour}
+            <input type="hidden" name="item_description" value={r.description} />
+            <div class="colname">
+              <span class="dot" aria-hidden="true"></span><strong>{sp.colour}</strong>
+              <span class="hint">{pk?.stock === null ? '' : `${pk?.stock} in stock`}{pk?.rate === null ? ' · no price set' : ''}</span>
+            </div>
+          {:else}
+            <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(i)} onchange={() => typed(i, true)} placeholder="SKU (e.g. MJ-BR-001) or item name" autocomplete="off" />
+            {#if pk}
+              <span class="hint">{pk.stock === null ? 'Catalogue design' : `${pk.stock} pcs in stock`}{pk.rate === null ? ' · no price set' : ''}</span>
+            {/if}
           {/if}
+          <input type="hidden" name="item_variant" value={r.variant_id} />
         </div>
         <div class="c">
           <label class="mini" for={`u${i}`}>Unit</label>
@@ -176,6 +197,13 @@
   .ihead { background: var(--cream, #f8f1e9); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #756666); }
   .ihead .r { text-align: right; }
   .item { border-top: 1px solid var(--charcoal-08); }
+  .dhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 10px 4px; border-top: 1px solid var(--charcoal-08); background: #fbf7f2; }
+  .dhead strong { font-size: 0.95rem; }
+  .item.colrow { border-top: 1px dashed var(--charcoal-08); background: #fdfbf8; }
+  .colname { display: flex; align-items: center; gap: 8px; min-height: 40px; padding-left: 12px; flex-wrap: wrap; }
+  .colname .hint { margin: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--burgundy); flex: none; }
+  .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; }
   .item input, .item select { min-height: 40px; padding: 6px 10px; font-size: 0.95rem; border-radius: 8px; }
   .item .hint { display: block; margin-top: 3px; font-size: 0.75rem; }
   .mini { display: none; }

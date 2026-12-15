@@ -3,6 +3,7 @@
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
   import { amountInWords, inr } from '$lib/gst';
+  import { groupLines } from '$lib/khataGroups';
   import { waLink } from '$lib/whatsapp';
   let { data, form } = $props();
   const r = $derived(data.ret);
@@ -71,8 +72,16 @@
   <table class="items">
     <thead><tr><th>Sr.</th><th>Item description</th><th>From bill</th><th class="n">Qty</th><th class="n">Rate (₹)</th><th class="n">Amount (₹)</th></tr></thead>
     <tbody>
-      {#each data.items as i (i.line_no)}
-        <tr><td>{i.line_no}</td><td>{i.description}</td><td>{i.bill_no ? `No. ${i.bill_no}` : ''}</td><td class="n">{qtyText(i)}</td><td class="n">{inr(Number(i.rate))}{i.unit === 'kg' ? '/kg' : ''}</td><td class="n">{inr(Number(i.amount))}</td></tr>
+      {#each groupLines(data.items) as g, gi (gi)}
+        {#if g.design && g.lines.length > 1}
+          <tr class="gh"><td>{gi + 1}</td><td colspan="5"><strong>{g.design}</strong></td></tr>
+          {#each g.lines as i (i.line_no)}
+            <tr class="col"><td></td><td><span class="dot" aria-hidden="true"></span>{i.colour}</td><td>{i.bill_no ? `No. ${i.bill_no}` : ''}</td><td class="n">{qtyText(i)}</td><td class="n">{inr(Number(i.rate))}</td><td class="n">{inr(Number(i.amount))}</td></tr>
+          {/each}
+        {:else}
+          {@const i = g.lines[0]}
+          <tr><td>{gi + 1}</td><td>{#if i.colour}<strong>{g.design}</strong><span class="c1">Colour: {i.colour}</span>{:else}{i.description}{/if}</td><td>{i.bill_no ? `No. ${i.bill_no}` : ''}</td><td class="n">{qtyText(i)}</td><td class="n">{inr(Number(i.rate))}{i.unit === 'kg' ? '/kg' : ''}</td><td class="n">{inr(Number(i.amount))}</td></tr>
+        {/if}
       {/each}
     </tbody>
     <tfoot>
@@ -135,7 +144,8 @@
 
 <style>
   .back { margin: 0 0 6px; font-size: 0.9rem; }
-  .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  @media (max-width: 959px) { .acts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
   .sheet { position: relative; max-width: 800px; background: var(--white); border: 1px solid var(--charcoal-08); border-radius: 14px; padding: 26px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; color: #302323; }
   header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px; border-bottom: 2px solid var(--burgundy); padding-bottom: 14px; }
   .brand { display: grid; gap: 2px; max-width: 380px; font-size: 0.82rem; color: var(--muted, #756666); }
@@ -153,7 +163,11 @@
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums lining-nums; }
   th, td { padding: 8px; text-align: left; }
   th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--white); background: var(--burgundy); }
-  .items tbody tr:nth-child(even) { background: #fbf7f2; }
+  .items .gh td { background: #fbf7f2; padding-top: 10px; }
+  .items .col td { border-bottom: 1px dashed var(--charcoal-08); }
+  .items .col td:nth-child(2) { padding-left: 22px; }
+  .items .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--burgundy); margin-right: 8px; vertical-align: middle; }
+  .c1 { display: block; font-size: 0.82rem; color: var(--muted, #756666); }
   .items tbody td { border-bottom: 1px solid var(--charcoal-08); }
   .n { text-align: right; white-space: nowrap; }
   tfoot td { padding: 6px 8px; }
@@ -196,6 +210,6 @@
   @media print {
     :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), .no-print { display: none !important; }
     .sheet { border: 0; padding: 0; max-width: none; }
-    th, .due, .items tbody tr:nth-child(even) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    th, .due, .items .gh td, .items .dot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>

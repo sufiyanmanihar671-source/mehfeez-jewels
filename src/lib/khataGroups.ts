@@ -30,3 +30,12 @@ export function groupLines<T extends Line>(items: T[]): Group<T>[] {
   }
   return out;
 }
+
+/** Same rate on every colour → that rate, otherwise null (show "—"). */
+export const groupRate = <T extends Line>(g: Group<T>) => {
+  const r = new Set(g.lines.map((l) => Number(l.rate)));
+  return r.size === 1 ? Number(g.lines[0].rate) : null;
+};
+
+/** "Ruby Red 100 · Emerald 50" */
+export const colourList = <T extends Line>(g: Group<T>) => g.lines.map((l) => `${l.colour} ${Number(l.qty)}`).join(' · ');

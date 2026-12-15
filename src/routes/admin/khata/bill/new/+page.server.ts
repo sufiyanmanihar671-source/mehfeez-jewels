@@ -55,6 +55,7 @@ export const actions: Actions = {
     const items: { variant_id?: string; description: string; unit: string; qty: number; rate: number }[] = [];
     values.items.forEach((r, i) => {
       if (!r.description.trim() && !r.qty.trim() && !r.rate.trim()) return; // empty row
+      if (r.variant_id && !r.qty.trim()) return; // a colour of the design with no quantity typed = not in the bill
       const qty = Number(r.qty);
       const rate = Number(r.rate);
       if (!r.description.trim()) message ||= `Line ${i + 1}: write or choose the item.`;

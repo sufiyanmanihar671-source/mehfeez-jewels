@@ -1,11 +1,11 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import Seo from '$lib/components/Seo.svelte';
   import { formatPrice } from '$lib/format';
   let { data, form } = $props();
 
-  type Row = { description: string; variant_id: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string; colours?: string[] };
+  type Row = { description: string; variant_id: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string };
   const blank = (): Row => ({ description: '', variant_id: '', unit: 'pcs', qty: '', rate: '' });
   // Start values (after a failed save, keep what was typed).
   const start = untrack(() => ({
@@ -22,25 +22,36 @@
     data.picks.reduce((m, p) => m.set(p.sku.toLowerCase(), [...(m.get(p.sku.toLowerCase()) ?? []), p]), new Map<string, Pick[]>())
   );
   const pickOf = (r: Row) => data.picks.find((p) => p.key === r.pick);
-  function use(r: Row, p: Pick) {
-    r.pick = p.key;
-    r.variant_id = p.variant_id ?? '';
-    r.description = p.label;
-    r.unit = 'pcs';
-    r.colours = undefined;
-    r.rate = p.rate !== null ? String(p.rate) : r.rate;
-    if (!r.qty) r.qty = '1';
+  const fromPick = (p: Pick, qty = ''): Row => ({
+    description: p.label,
+    variant_id: p.variant_id ?? '',
+    unit: 'pcs',
+    qty,
+    rate: p.rate !== null ? String(p.rate) : '',
+    pick: p.key
+  });
+  async function focusQty(i: number) {
+    await tick();
+    document.querySelector<HTMLInputElement>(`#q${i}`)?.focus();
   }
-  // Typing a SKU (e.g. MJ-BR-001) or choosing from the list fills the design, colour and price.
-  function typed(r: Row) {
+  // Typing a SKU (e.g. MJ-BR-001) fills the design and price. A design with several colours
+  // becomes one line per colour: just type the quantity of each colour (empty = not in the bill).
+  function typed(i: number, done = false) {
+    const r = rows[i];
     const t = r.description.trim().toLowerCase();
     const exact = byLabel.get(t);
-    if (exact) return use(r, exact);
-    const sameSku = bySku.get(t);
-    r.pick = undefined;
-    r.variant_id = '';
-    if (sameSku?.length === 1) return use(r, sameSku[0]);
-    r.colours = sameSku && sameSku.length > 1 ? sameSku.map((p) => p.key) : undefined;
+    let sameSku = bySku.get(t);
+    // While typing, wait if a longer SKU also starts with this (MJ-1 vs MJ-10); Enter / leaving the box settles it.
+    if (!exact && sameSku && !done && [...bySku.keys()].some((k) => k !== t && k.startsWith(t))) sameSku = undefined;
+    const found = exact ? [exact] : sameSku;
+    if (!found?.length) {
+      r.pick = undefined;
+      r.variant_id = '';
+      return;
+    }
+    rows.splice(i, 1, ...found.map((p) => fromPick(p, r.qty)));
+    if (!rows.some((x) => !x.description.trim())) rows.push(blank());
+    focusQty(i);
   }
   const amount = (r: Row) => (Number(r.qty) || 0) * (Number(r.rate) || 0);
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
@@ -94,17 +105,9 @@
       <div class="item">
         <div class="c desc">
           <label class="mini" for={`d${i}`}>Item {i + 1}</label>
-          <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(r)} placeholder="SKU (e.g. MJ-BR-001) or item name" autocomplete="off" />
+          <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(i)} onchange={() => typed(i, true)} placeholder="SKU (e.g. MJ-BR-001) or item name" autocomplete="off" />
           <input type="hidden" name="item_variant" value={r.variant_id} />
-          {#if r.colours}
-            <div class="colours">
-              <span class="hint">Colour:</span>
-              {#each r.colours as key (key)}
-                {@const c = data.picks.find((p) => p.key === key)}
-                {#if c}<button type="button" class="chip" onclick={() => use(r, c)}>{c.colour}{c.stock !== null ? ` (${c.stock})` : ''}</button>{/if}
-              {/each}
-            </div>
-          {:else if pk}
+          {#if pk}
             <span class="hint">{pk.stock === null ? 'Catalogue design' : `${pk.stock} pcs in stock`}{pk.rate === null ? ' · no price set' : ''}</span>
           {/if}
         </div>
@@ -167,9 +170,6 @@
   .del:hover { background: #fbeaea; }
   .addrow { justify-self: stretch; border: 0; border-top: 1px dashed var(--charcoal-15, #ddd); background: none; color: var(--burgundy); font: inherit; font-weight: 600; padding: 10px; cursor: pointer; text-align: left; }
   .addrow:hover { background: var(--cream, #f8f1e9); }
-  .colours { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
-  .chip { border: 1px solid var(--burgundy); background: var(--white); color: var(--burgundy); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 0.82rem; cursor: pointer; }
-  .chip:hover { background: var(--burgundy); color: var(--white); }
   .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; border-top: 1px solid var(--charcoal-08); padding-top: 12px; }
   .sum { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; font-variant-numeric: tabular-nums lining-nums; }
   .sum dt { color: var(--muted, #756666); font-size: 0.9rem; }

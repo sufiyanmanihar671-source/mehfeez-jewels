@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { tick } from 'svelte';
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
   import { waLink } from '$lib/whatsapp';
@@ -8,6 +9,14 @@
   const p = $derived(data.party);
   let editing = $state(false);
   let paying = $state(false);
+  // The list shows bills only (payments and returns are on the bills); the full statement is one tap away.
+  let showAll = $state(false);
+  const shown = $derived(showAll ? data.lines : data.lines.filter((l) => l.kind === 'bill'));
+  async function printStatement() {
+    showAll = true;
+    await tick();
+    window.print();
+  }
   const pv = $derived((form?.pay ?? {}) as Record<string, string>);
   const pe = $derived((form?.payErrors ?? {}) as Record<string, string>);
   const ev = $derived((form?.edit ?? p) as Record<string, string | null>);
@@ -61,7 +70,7 @@
   {#if wa && data.balance > 0}
     <a class="btn btn--outline" href={waLink(wa, reminder)} target="_blank" rel="noopener">WhatsApp reminder</a>
   {/if}
-  <button class="btn btn--outline" type="button" onclick={() => window.print()}>Print statement</button>
+  <button class="btn btn--outline" type="button" onclick={printStatement}>Print statement</button>
   {#if !Number(p.opening_balance)}<button class="btn btn--outline" type="button" onclick={() => (editing = true)}>+ Old balance</button>{/if}
 </div>
 
@@ -155,13 +164,13 @@
 
 <section class="card statement">
   <div class="st-head">
-    <h2>Account statement</h2>
+    <h2>{showAll ? 'Account statement' : 'Bills'}</h2>
     <span class="muted print-only">{p.name} · Mehfeez Jewels · {formatDate(new Date().toISOString())}</span>
   </div>
   {#if data.lines.length}
-    <div class="lhead" aria-hidden="true"><span>Date</span><span>Entry</span><span class="r">Amount</span><span class="r">Balance</span><span></span></div>
+    <div class="lhead" aria-hidden="true"><span>Date</span><span>{showAll ? 'Entry' : 'Bill'}</span><span class="r">Amount</span><span class="r">{showAll ? 'Balance' : 'Due after bill'}</span><span></span></div>
     <ul class="lines">
-      {#each data.lines as l (l.kind + l.id)}
+      {#each shown as l (l.kind + l.id)}
         {@const href = l.kind === 'bill' ? `/admin/khata/bill/${l.id}` : l.kind === 'return' ? `/admin/khata/return/${l.id}` : ''}
         <li class:cx={l.cancelled} class:link={!!href}>
           <span class="d">{l.kind === 'opening' ? 'Old account' : formatDate(l.date)}</span>
@@ -194,6 +203,10 @@
         </li>
       {/each}
     </ul>
+    {#if !shown.length}<p class="muted">No bills yet.</p>{/if}
+    <button class="toggle no-print" type="button" onclick={() => (showAll = !showAll)}>
+      {showAll ? 'Show bills only' : 'Show payments & returns too'}
+    </button>
   {:else}
     <p class="muted">No bills or payments yet.</p>
   {/if}
@@ -235,6 +248,7 @@
   .cxf { display: inline; position: relative; z-index: 1; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.78rem; font-weight: 400; }
   .badge { margin-left: 6px; }
+  .toggle { margin-top: 10px; background: none; border: 0; padding: 4px 0; color: var(--burgundy); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.88rem; }
   .print-only { display: none; }
   .old { padding: 12px; border-radius: 12px; background: var(--cream, #f8f1e9); }
   .goods { display: grid; gap: 8px; margin-bottom: 14px; }

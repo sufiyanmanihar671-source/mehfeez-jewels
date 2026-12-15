@@ -325,7 +325,8 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(list.body, /10,00,000/);
   const st = await get(`/admin/khata/${party}`, 'admin-token');
   assert.match(st.body, /Bill No\. 1</);
-  assert.match(st.body, /UTR998/);
+  assert.match(st.body, /UTR998/, 'payments are still loaded for the full statement');
+  assert.match(st.body, /Show payments &amp; returns too/);
   const b = await get(`/admin/khata/bill/${bill}`, 'admin-token');
   assert.match(b.body, /<dt[^>]*>Bill No\.<\/dt>\s*<dd[^>]*>1<\/dd>/);
   assert.match(b.body, /not a GST invoice/);
@@ -353,7 +354,6 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   // Sale-or-return customer: 1,07,500 billed (incl. 2.5 kg), 20,000 paid, 40 pcs returned -> 47,500
   const sana = 'a2222222-2222-4222-8222-222222222222';
   const ss = await get(`/admin/khata/${sana}`, 'admin-token');
-  assert.match(ss.body, /Goods returned/);
   assert.match(ss.body, /Goods with customer/);
   assert.match(ss.body, />60 pcs</, 'goods still with the customer, one line per design');
   const rn = await get(`/admin/khata/return/new?party=${sana}`, 'admin-token');

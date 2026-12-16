@@ -74,6 +74,8 @@
 <h1>Add photos</h1>
 <p class="muted lead">Tap <b>📷 Add</b> on a colour and choose its photos from the gallery — they upload straight away. When every colour has photos, tap <b>Publish</b>.</p>
 
+<a class="shootlink card" href="/admin/products/shoot"><span>📸</span><span><b>Photo shoot mode</b><small>Shoot every colour one after another with the phone camera — photos go to the right colour by themselves.</small></span><span class="go">→</span></a>
+
 <div class="bar">
   <div class="tabs" role="tablist">
     <a role="tab" aria-selected={data.show === 'draft'} class:on={data.show === 'draft'} href={href({ show: null, page: null })}>Drafts</a>
@@ -151,6 +153,11 @@
 {/if}
 
 <style>
+  .shootlink { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; margin-bottom: 14px; text-decoration: none; color: inherit; border: 1px solid rgba(101, 13, 38, 0.25); }
+  .shootlink > span:first-child { font-size: 1.6rem; }
+  .shootlink b { display: block; color: var(--burgundy); }
+  .shootlink small { color: #756666; font-size: 0.82rem; }
+  .shootlink .go { font-size: 1.3rem; color: var(--burgundy); font-weight: 700; }
   .lead { margin-bottom: 14px; }
   .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
   .tabs { display: inline-flex; border: 1px solid rgba(101, 13, 38, 0.25); border-radius: 999px; overflow: hidden; }

@@ -4,7 +4,7 @@ import { addProductImages, formImages } from '$lib/server/productForm';
 import type { Actions, PageServerLoad } from './$types';
 
 const PAGE = 20;
-const isId = (v: unknown) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+const isId = (v: unknown) => typeof v === 'string' && /^[0-9a-z-]{36}$/i.test(v);
 
 type Row = {
   id: string;

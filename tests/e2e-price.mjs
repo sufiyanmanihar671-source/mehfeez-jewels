@@ -415,6 +415,24 @@ await check('admin: bulk upload creates a draft design with colours, prices, cos
   assert.equal(ph.status, 200);
   assert.match(ph.body, /Add photos/);
   for (const token of [undefined, 'approved-token']) assert.notEqual((await get('/admin/products/photos', token)).status, 200);
+  // Photo shoot: one photo per request goes to the chosen colour; customers can't use it.
+  const shoot = await get('/admin/products/shoot?all=1', 'admin-token');
+  assert.equal(shoot.status, 200);
+  assert.match(shoot.body, /Ruby Red/);
+  const shot = new FormData();
+  shot.set('product_id', 'p1111111-1111-4111-8111-111111111111');
+  shot.set('variant_id', 'v1111111-1111-4111-8111-111111111111');
+  shot.set('image', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }));
+  const up = await fetch(BASE + '/admin/products/shoot?/upload', { method: 'POST', headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: shot }).then((r) => r.json());
+  assert.equal(up.type, 'success', `shoot upload must save, got ${JSON.stringify(up).slice(0, 300)}`);
+  const w2 = await (await fetch('http://127.0.0.1:54321/__writes')).json();
+  assert.ok(w2.some((w) => w.table === 'storage' && w.rows[0].path.includes('products/p1111111-1111-4111-8111-111111111111/v1111111-1111-4111-8111-111111111111/')), 'photo stored under the colour');
+  assert.ok(w2.some((w) => w.table === 'product_images' && w.rows[0].variant_id === 'v1111111-1111-4111-8111-111111111111'), 'photo row linked to the colour');
+  const pub = await post('/admin/products/shoot?/publishAll', { ids: 'p1111111-1111-4111-8111-111111111111' });
+  assert.equal(pub.type, 'success');
+  const cu = await fetch(BASE + '/admin/products/shoot?/upload', { method: 'POST', headers: { cookie: sessionCookie('approved-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: shot }).then((r) => r.json());
+  assert.notEqual(cu.type, 'success', 'customers cannot upload photos');
+  assert.notEqual((await get('/admin/products/shoot', 'approved-token')).status, 200);
 });
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll end-to-end checks passed');

@@ -51,6 +51,7 @@
   <div class="headbtns">
     <a class="btn btn--outline" href="/admin/products/import">⬆ Bulk upload (Excel)</a>
     <a class="btn btn--outline" href="/admin/products/photos">📷 Add photos</a>
+    <a class="btn btn--outline" href="/admin/products/shoot">📸 Photo shoot</a>
     <a class="btn" href="/admin/products/new">+ Add product</a>
   </div>
 </header>

@@ -106,7 +106,19 @@ createServer(async (req, res) => {
   const table = url.pathname.replace('/rest/v1/', '');
   // Writes used by the bulk upload: remembered so the e2e test can check them (admin only).
   if (url.pathname === '/__writes') return send(res, 200, writes);
-  if (req.method === 'POST' && ['products', 'product_variants', 'product_prices', 'product_costs', 'rpc/admin_adjust_stock'].includes(table)) {
+  if (url.pathname.startsWith('/storage/v1/object/')) {
+    if (user?.role !== 'admin') return send(res, 403, { statusCode: '403', error: 'Unauthorized', message: 'denied' });
+    writes.push({ table: 'storage', rows: [{ method: req.method, path: url.pathname, size: body.length }] });
+    return send(res, 200, req.method === 'DELETE' ? [] : { Key: url.pathname.replace('/storage/v1/object/', ''), Id: 'obj' });
+  }
+  if ((req.method === 'PATCH' || req.method === 'DELETE') && ['products', 'product_images'].includes(table)) {
+    if (user?.role !== 'admin') return send(res, 401, { code: '42501', message: 'permission denied' });
+    writes.push({ table: `${req.method} ${table}`, rows: [{ query: q, body: body ? JSON.parse(body) : null }] });
+    const ids = (q.id ?? '').startsWith('in.(') ? q.id.slice(4, -1).split(',') : q.id ? [q.id.replace('eq.', '')] : [];
+    return send(res, 200, ids.map((id) => ({ id })));
+  }
+  if (req.method === 'GET' && table === 'product_images' && q.id) return user?.role === 'admin' ? send(res, 200, { storage_path: 'products/x/y.webp' }) : send(res, 406, { code: 'PGRST116', message: 'no rows' });
+  if (req.method === 'POST' && ['products', 'product_variants', 'product_prices', 'product_costs', 'product_images', 'rpc/admin_adjust_stock'].includes(table)) {
     if (user?.role !== 'admin') return send(res, 401, { code: '42501', message: 'permission denied' });
     const data = JSON.parse(body || 'null');
     const list = (Array.isArray(data) ? data : [data]).map((r, i) => ({ id: `${table.slice(0, 3)}${writes.length}-${i}-0000-4000-8000-000000000000`.slice(0, 36), ...r }));
@@ -132,7 +144,7 @@ createServer(async (req, res) => {
   else if (table === 'invoice_items') rows = user?.role === 'admin' ? invoiceItems : [];
   else if (table === 'product_costs') rows = user?.role === 'admin' ? [{ variant_id: 'v1111111-1111-4111-8111-111111111111', cost_price: 2000 }] : [];
   else if (table === 'invoice_settings') rows = user?.role === 'admin' ? [invoiceSettings] : [];
-  else if (table === 'product_variants') rows = user?.role === 'admin' && !q.id && !q.product_id ? product.variants.map((v) => ({ ...v, product_id: product.id })) : [];
+  else if (table === 'product_variants') rows = user?.role === 'admin' && !q.product_id ? product.variants.map((v) => ({ ...v, product_id: product.id })).filter((v) => !q.id || v.id === q.id.replace('eq.', '')) : user?.role === 'admin' && q.id && q.product_id === `eq.${product.id}` ? product.variants.filter((v) => v.id === q.id.replace('eq.', '')) : [];
   else if (table === 'enquiries' || table === 'stock_movements') rows = [];
   else if (table === 'parties') rows = user?.role === 'admin' ? eqf([partyA, partyB], q, ['id']) : [];
   else if (table === 'party_balances') rows = user?.role === 'admin' ? partyBalances : [];

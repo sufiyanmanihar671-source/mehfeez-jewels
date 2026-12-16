@@ -48,7 +48,11 @@
     <h1>Products</h1>
     <p class="sub">{data.total} design{data.total === 1 ? '' : 's'} · wholesale prices, stock and colours</p>
   </div>
-  <a class="btn" href="/admin/products/new">+ Add product</a>
+  <div class="headbtns">
+    <a class="btn btn--outline" href="/admin/products/import">⬆ Bulk upload (Excel)</a>
+    <a class="btn btn--outline" href="/admin/products/photos">📷 Add photos</a>
+    <a class="btn" href="/admin/products/new">+ Add product</a>
+  </div>
 </header>
 
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
@@ -159,6 +163,7 @@
 {/if}
 
 <style>
+  .headbtns { display: flex; flex-wrap: wrap; gap: 8px; }
   .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
   .head h1 { margin: 0; }
   .sub { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }

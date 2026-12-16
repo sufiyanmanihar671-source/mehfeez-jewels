@@ -84,6 +84,8 @@ const invoiceItems = [
 ];
 const invoiceSettings = { id: 1, bank_name: 'Bank of Baroda', bank_branch: 'Mumbai - Malad', bank_account_no: '1234567890', bank_ifsc: 'BARB0TEST01', bank_account_holder: 'Mehfeez Jewels (test)', upi_id: 'test@upi', signature_url: 'https://oowhlrwxftiqyomhedod.supabase.co/storage/v1/object/public/site-assets/signature/2b441350-72e1-4f34-9d8d-e3a235bbeec0.png', upi_qr_url: null, terms: 'Thank you for doing business with us.' };
 
+const writes = [];
+
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
   res.end(JSON.stringify(body));
@@ -102,6 +104,17 @@ createServer(async (req, res) => {
   if (url.pathname === '/auth/v1/user') return user ? send(res, 200, { id: user.id, email: user.email, email_confirmed_at: '2026-11-01T00:00:00Z', aud: 'authenticated', role: 'authenticated' }) : send(res, 401, { code: 401, error_code: 'bad_jwt', msg: 'invalid JWT' });
 
   const table = url.pathname.replace('/rest/v1/', '');
+  // Writes used by the bulk upload: remembered so the e2e test can check them (admin only).
+  if (url.pathname === '/__writes') return send(res, 200, writes);
+  if (req.method === 'POST' && ['products', 'product_variants', 'product_prices', 'product_costs', 'rpc/admin_adjust_stock'].includes(table)) {
+    if (user?.role !== 'admin') return send(res, 401, { code: '42501', message: 'permission denied' });
+    const data = JSON.parse(body || 'null');
+    const list = (Array.isArray(data) ? data : [data]).map((r, i) => ({ id: `${table.slice(0, 3)}${writes.length}-${i}-0000-4000-8000-000000000000`.slice(0, 36), ...r }));
+    if (table === 'products' && list.some((r) => [product.sku, product2.sku].includes(r.sku))) return send(res, 409, { code: '23505', message: 'duplicate key value violates unique constraint "products_sku_key"' });
+    writes.push({ table, rows: list });
+    if (table.startsWith('rpc/')) return send(res, 200, null);
+    return single ? send(res, 201, list[0]) : send(res, 201, list);
+  }
   let rows = [];
   if (table === 'site_settings') rows = [settings];
   else if (table === 'categories') rows = [cat, cat2, cat3].filter((r) => !q.parent_id || (q.parent_id === 'is.null' ? !r.parent_id : r.parent_id === q.parent_id.replace('eq.', '')));

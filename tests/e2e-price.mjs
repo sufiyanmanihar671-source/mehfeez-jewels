@@ -384,5 +384,38 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   }
 });
 
+await check('admin: bulk upload creates a draft design with colours, prices, costs and stock', async () => {
+  const post = (path, fields, token = 'admin-token') => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    return fetch(BASE + path, { method: 'POST', headers: { cookie: sessionCookie(token), 'x-sveltekit-action': 'true', origin: BASE }, body: fd }).then((r) => r.json());
+  };
+  const page = await get('/admin/products/import', 'admin-token');
+  assert.equal(page.status, 200);
+  assert.match(page.body, /Bulk upload/);
+  const design = { sku: 'mj-test-901', name: 'Bulk Test Necklace', categoryId: null, material: 'Kundan', description: '', colours: [{ name: 'Ruby Red', price: 1250, cost: 800, qty: 20 }, { name: 'Pearl White', price: 1250, cost: null, qty: 0 }] };
+  const r = await post('/admin/products/import?/createOne', { design: JSON.stringify(design) });
+  assert.equal(r.type, 'success', `create must succeed, got ${JSON.stringify(r).slice(0, 300)}`);
+  const writes = await (await fetch('http://127.0.0.1:54321/__writes')).json();
+  const of = (t) => writes.filter((w) => w.table === t).flatMap((w) => w.rows);
+  const prod = of('products').find((p) => p.sku === 'MJ-TEST-901');
+  assert.ok(prod, 'product row written');
+  assert.equal(prod.is_published, false, 'saved as a draft');
+  assert.equal(of('product_variants').filter((v) => v.product_id === prod.id).length, 2);
+  assert.equal(of('product_prices').filter((v) => v.product_id === prod.id).length, 2);
+  assert.equal(of('product_costs').filter((v) => v.product_id === prod.id).length, 1, 'empty cost price is skipped');
+  assert.ok(of('rpc/admin_adjust_stock').some((x) => x.p_qty === 20 && x.p_type === 'set'), 'stock goes through admin_adjust_stock');
+  // an SKU that already exists is refused
+  const dup = await post('/admin/products/import?/createOne', { design: JSON.stringify({ ...design, sku: 'MJ-BR-001' }) });
+  assert.equal(dup.type, 'failure');
+  // not for customers
+  const cust = await post('/admin/products/import?/createOne', { design: JSON.stringify(design) }, 'approved-token');
+  assert.notEqual(cust.type, 'success');
+  const ph = await get('/admin/products/photos', 'admin-token');
+  assert.equal(ph.status, 200);
+  assert.match(ph.body, /Add photos/);
+  for (const token of [undefined, 'approved-token']) assert.notEqual((await get('/admin/products/photos', token)).status, 200);
+});
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll end-to-end checks passed');
 process.exit(failures ? 1 : 0);

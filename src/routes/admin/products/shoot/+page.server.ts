@@ -22,7 +22,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     .select('id, name, sku, is_published, variants:product_variants(id, name, sort_order, is_active), images:product_images(id, url, variant_id, sort_order)');
   if (!all) query = query.eq('is_published', false);
   const { data } = await query.order('sku', { ascending: true }).range(0, 999);
-  const items = ((data ?? []) as unknown as Row[]).flatMap((p) => {
+  // Number order for SKUs like 1, 2, 10 (plain text order would put 10 before 2).
+  const rows = ((data ?? []) as unknown as Row[]).sort((a, b) => a.sku.localeCompare(b.sku, 'en', { numeric: true, sensitivity: 'base' }));
+  const items = rows.flatMap((p) => {
     const colours = [...(p.variants ?? [])].filter((v) => v.is_active !== false).sort((a, b) => a.sort_order - b.sort_order);
     return colours.map((v, i) => ({
       productId: p.id,

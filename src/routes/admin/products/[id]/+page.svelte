@@ -4,15 +4,12 @@
   import Seo from '$lib/components/Seo.svelte';
   import ProductFields from '$lib/components/admin/ProductFields.svelte';
   import ColourVariants from '$lib/components/admin/ColourVariants.svelte';
-  import { compressImages } from '$lib/compress';
   import { STOCK_LABELS } from '$lib/format';
   let { data, form } = $props();
   const p = $derived(data.product);
   const shared = $derived((p.images ?? []).filter((i) => !i.variant_id));
   const base = $derived(data.prices.find((x) => x.variant_id === null) ?? null);
   const vPrice = (id: string) => data.prices.find((x) => x.variant_id === id);
-  let uploading = $state(false);
-  let compressing = $state(false);
   const keep = () => async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => update({ reset: false });
 </script>
 
@@ -27,20 +24,17 @@
 
 <ColourVariants product={p} prices={data.prices} costs={data.costs} movements={data.movements} {form} threshold={data.settings?.low_stock_threshold ?? 10} ready={data.colourColumns} />
 
+  <!-- Photos are added per colour. Old design-wide photos (if any) can only be removed here. -->
+  {#if shared.length}
   <section class="card photos">
-    <h2>Shared photos</h2>
-    <p class="muted small">Used for any colour that has no photos of its own. Put each colour's photos inside that colour (above).</p>
+    <h2>Old design photos</h2>
+    <p class="muted small">These photos are not linked to a colour. Add photos inside each colour (above) and delete these.</p>
     {#if form?.imageMessage}<div class="alert alert--error">{form.imageMessage}</div>{/if}
-    {#if shared.length}
       <div class="imgs">
-        {#each shared as img, i (img.id)}
+        {#each shared as img (img.id)}
           <div class="img">
             <img src={img.url} alt={img.alt ?? ''} loading="lazy" width="120" height="150" />
-            {#if i === 0}<span class="badge badge--solid cover">Cover</span>{/if}
             <div class="img-acts">
-              {#if i > 0}
-                <form method="POST" action="?/coverImage" use:enhance><input type="hidden" name="image_id" value={img.id} /><button type="submit">Make cover</button></form>
-              {/if}
               <form method="POST" action="?/deleteImage" use:enhance={({ cancel }) => { if (!confirm('Delete this image?')) cancel(); }}>
                 <input type="hidden" name="image_id" value={img.id} /><button type="submit">Delete</button>
               </form>
@@ -48,39 +42,14 @@
           </div>
         {/each}
       </div>
-    {:else}<p class="muted">No images yet.</p>{/if}
-    <form
-      method="POST"
-      action="?/uploadImages"
-      enctype="multipart/form-data"
-      use:enhance={() => {
-        uploading = true;
-        return async ({ update }) => {
-          await update();
-          uploading = false;
-        };
-      }}
-    >
-      <div class="field">
-        <label for="imgs">Add photos (from gallery or camera)</label>
-        <input id="imgs" name="images" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" use:compressImages={{ onbusy: (b) => (compressing = b) }} />
-        <span class="hint">JPG, PNG or WebP. Photos are optimised automatically before upload.</span>
-      </div>
-      <div class="field" style="margin-top: 10px">
-        <label for="alt">Photo description (for Google)</label>
-        <input id="alt" name="alt" value={p.name} />
-      </div>
-      <button class="btn btn--sm btn--block" type="submit" disabled={uploading || compressing} style="margin-top: 12px">
-        {compressing ? 'Optimising…' : uploading ? 'Uploading…' : 'Upload photos'}
-      </button>
-    </form>
   </section>
+  {/if}
 
 
 <div class="layout">
   <form class="card" method="POST" action="?/save" novalidate use:enhance={keep}>
     <h2>Product details</h2>
-    <ProductFields product={p} price={base} categories={data.allCategories} values={(form?.values as Record<string, unknown>) ?? null} errors={form?.errors ?? {}} />
+    <ProductFields product={p} price={base} hasColours={(p.variants ?? []).length > 0} categories={data.allCategories} values={(form?.values as Record<string, unknown>) ?? null} errors={form?.errors ?? {}} />
     <div class="savebar">
       {#if form?.saved}<span class="ok">✓ Saved</span>{/if}
       <button class="btn" type="submit">Save product</button>
@@ -119,7 +88,6 @@
   .imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-bottom: 18px; }
   .img { position: relative; border: 1px solid var(--charcoal-08); border-radius: var(--radius); overflow: hidden; background: var(--white); }
   .img img { width: 100%; aspect-ratio: 4/5; object-fit: cover; }
-  .cover { position: absolute; top: 6px; left: 6px; }
   .img-acts { display: flex; justify-content: space-between; padding: 4px; }
   .img-acts button { background: none; border: 0; color: var(--burgundy); font: inherit; font-size: 0.75rem; cursor: pointer; padding: 2px 4px; }
 </style>

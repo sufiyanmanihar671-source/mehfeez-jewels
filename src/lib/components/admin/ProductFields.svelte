@@ -14,7 +14,8 @@
     categories,
     values = null,
     errors = {},
-    withPhotos = false
+    withPhotos = false,
+    hasColours = false
   }: {
     product?: Partial<Product> | null;
     price?: Price | null;
@@ -23,6 +24,8 @@
     errors?: Record<string, string>;
     /** "Add product" page: colours and photos are entered together with the design. */
     withPhotos?: boolean;
+    /** Edit page of a design with colours: stock is kept per colour, so the design-level box is hidden. */
+    hasColours?: boolean;
   } = $props();
 
   const v = $derived(values ?? { ...(product ?? {}), price: price?.price ?? '', currency: price?.currency ?? 'INR', price_note: price?.price_note ?? '' });
@@ -143,7 +146,11 @@
 </section>
 
 <!-- 5 · Stock (when there are no colours) -->
-{#if !withPhotos || !rows.length}
+{#if hasColours}
+  <!-- Stock lives on each colour; keep the saved design-level values unchanged. -->
+  <input type="hidden" name="stock_status" value={v.stock_status ?? 'in_stock'} />
+  <input type="hidden" name="stock_quantity" value={v.stock_quantity ?? ''} />
+{:else if !withPhotos || !rows.length}
   <section class="sec">
     <h3>Stock</h3>
     <div class="grid2">

@@ -417,7 +417,7 @@ await check('admin: bulk upload creates a draft design with colours, prices, cos
   for (const token of [undefined, 'approved-token']) assert.notEqual((await get('/admin/products/photos', token)).status, 200);
   // Stock: any history entry (opening stock too) can be changed or deleted; bill-made ones cannot.
   const pp = await get('/admin/products/p1111111-1111-4111-8111-111111111111', 'admin-token');
-  assert.match(pp.body, /Correct stock/);
+  assert.ok(!/Correct stock/.test(pp.body), 'no separate Correct stock box');
   assert.match(pp.body, /tap an entry to change or delete it/);
   assert.match(pp.body, /Opening 20/, 'opening stock is shown as an entry');
   const edit = (fields) => {

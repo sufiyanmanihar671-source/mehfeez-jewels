@@ -101,15 +101,6 @@
         <!-- 2. stock -->
         <div class="blk">
           <h3>Stock <small>now: <b>{v.stock_quantity ?? '—'}</b> · alert at {threshold} or less</small></h3>
-          <!-- Wrong number entered? Write the right one. -->
-          <form method="POST" action="?/adjustStock" use:enhance={() => async ({ update }) => update({ reset: true })} class="fix">
-            <input type="hidden" name="variant_id" value={v.id} />
-            <input type="hidden" name="type" value="set" />
-            <input type="hidden" name="reason" value="Stock count correction" />
-            <label for={`fix-${v.id}`}>✏️ Wrong stock? Right number:</label>
-            <input id={`fix-${v.id}`} name="qty" type="number" inputmode="numeric" min="0" required placeholder={String(v.stock_quantity ?? 0)} />
-            <button class="btn btn--sm" type="submit">Correct stock</button>
-          </form>
           <p class="sub">Stock in / out</p>
           <form method="POST" action="?/adjustStock" use:enhance={() => async ({ update }) => update({ reset: true })} class="stk">
             <input type="hidden" name="variant_id" value={v.id} />
@@ -307,23 +298,6 @@
     text-transform: none;
     color: var(--muted);
   }
-  .fix {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 90px auto;
-    gap: 6px;
-    align-items: center;
-    padding: 8px 10px;
-    margin-bottom: 10px;
-    border-radius: 10px;
-    background: var(--cream, #f8f1e9);
-  }
-  .fix label {
-    font-size: 0.84rem;
-    font-weight: 600;
-  }
-  .fix input {
-    min-height: 40px;
-  }
   .sub {
     margin: 0 0 6px;
     font-size: 0.78rem;
@@ -405,14 +379,6 @@
     margin: 4px 4px 8px;
     font-size: 0.8rem;
     color: var(--muted);
-  }
-  @media (max-width: 520px) {
-    .fix {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .fix label {
-      grid-column: 1 / -1;
-    }
   }
   .stk {
     display: grid;

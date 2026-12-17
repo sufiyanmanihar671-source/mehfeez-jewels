@@ -528,3 +528,20 @@ test('khata opening balance: old dues count in the balance; customers cannot see
   const u = await as('authenticated', APPROVED, `update public.parties set opening_balance = 0 where id = $1 returning id`, [party.id]).catch(() => ({ rows: [] }));
   assert.equal(u.rows.length, 0, 'customers cannot change it');
 });
+
+test('hardening: trigger functions cannot be called through the API; profile rules unchanged', async () => {
+  for (const [role, uid] of [['anon', null], ['authenticated', APPROVED]]) {
+    await assert.rejects(as(role, uid, `select public.handle_new_user()`), /permission denied|trigger/);
+    await assert.rejects(as(role, uid, `select public.guard_profile_update()`), /permission denied|trigger/);
+  }
+  // own profile visible, others not; admin sees all
+  const own = await as('authenticated', APPROVED, `select id from public.profiles`);
+  assert.deepEqual(own.rows.map((r) => r.id), [APPROVED]);
+  const all = await as('authenticated', ADMIN, `select id from public.profiles`);
+  assert.ok(all.rows.length >= 4);
+  const guest = await as('anon', null, `select id from public.profiles`).catch(() => ({ rows: [] }));
+  assert.equal(guest.rows.length, 0);
+  // a customer cannot edit someone else's profile
+  const u = await as('authenticated', APPROVED, `update public.profiles set full_name = 'x' where id = $1 returning id`, [PENDING]);
+  assert.equal(u.rows.length, 0);
+});

@@ -443,6 +443,13 @@ await check('admin: bulk upload creates a draft design with colours, prices, cos
   assert.equal(r2.type, 'failure', 'a credit-bill entry is not edited here');
   r2 = await edit({ variant_id: v1, movement_id: 'm1111111-1111-4111-8111-111111111111', qty: '-4' });
   assert.equal(r2.type, 'failure', 'no negative numbers');
+  // A deleted customer's old link shows a clear admin message (not the shop's 404).
+  const gone = await get('/admin/khata/00000000-0000-4000-8000-000000000999', 'admin-token');
+  assert.equal(gone.status, 404);
+  assert.match(gone.body, /Back to Credit billing/);
+  assert.ok(!/Browse collections/.test(gone.body));
+  const home = await get('/', undefined);
+  assert.match(home.headers.get('permissions-policy') ?? '', /microphone=\(\)/);
   // Photo shoot: one photo per request goes to the chosen colour; customers can't use it.
   const shoot = await get('/admin/products/shoot?all=1', 'admin-token');
   assert.equal(shoot.status, 200);

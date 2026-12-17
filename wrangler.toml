@@ -7,6 +7,11 @@ compatibility_date = "2026-09-01"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = ".svelte-kit/cloudflare"
 
+# Run the server code close to the database (Supabase, Singapore) instead of close to the
+# visitor: each page needs several database trips, so this makes pages much faster.
+[placement]
+mode = "smart"
+
 # PUBLIC values only. The publishable/anon key is designed to be public;
 # every table is protected by Row Level Security.
 # NEVER put the Supabase service_role / secret key anywhere in this project.

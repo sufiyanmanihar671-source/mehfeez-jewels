@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { env } from '$env/dynamic/public';
 import { redirect, type Handle } from '@sveltejs/kit';
+import type { User } from '@supabase/supabase-js';
 import type { Profile } from '$lib/types';
 
 const PLACEHOLDER_URL = 'http://127.0.0.1:54321';
@@ -50,9 +51,20 @@ export const handle: Handle = async ({ event, resolve }) => {
   event.locals.isAdmin = false;
 
   if (event.locals.configured) {
-    // getUser() validates the JWT with Supabase Auth (never trust the cookie alone).
-    const { data, error } = await event.locals.supabase.auth.getUser().catch(() => ({ data: { user: null }, error: true }));
-    if (!error && data.user) {
+    // Never trust the cookie alone: getClaims() checks the token's signature (ES256 keys, verified
+    // locally — no extra round trip to Supabase) and expiry. Anything it cannot verify falls back
+    // to getUser(), which asks Supabase Auth directly.
+    let user: User | null = null;
+    const claims = await event.locals.supabase.auth.getClaims().catch(() => null);
+    const c = claims && !claims.error ? claims.data?.claims : null;
+    if (c?.sub && c.role === 'authenticated') {
+      user = { id: c.sub, email: c.email, aud: String(c.aud ?? 'authenticated'), app_metadata: c.app_metadata ?? {}, user_metadata: c.user_metadata ?? {}, created_at: '' } as User;
+    } else if (event.cookies.getAll().some((k) => k.name.startsWith('sb-'))) {
+      const { data } = await event.locals.supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      user = data.user ?? null;
+    }
+    if (user) {
+      const data = { user };
       event.locals.user = data.user;
       const { data: profile } = await event.locals.supabase
         .from('profiles')
@@ -81,6 +93,13 @@ export const handle: Handle = async ({ event, resolve }) => {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // Browser features the site never uses stay switched off; Google sign-in popups keep working.
+  response.headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+  response.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  // Always HTTPS on the live site (browsers remember this for a year).
+  if (event.url.protocol === 'https:' && event.url.hostname.endsWith('mehfeezjewels.com')) {
+    response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   if (noindexHost) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 
   // Pages differ per visitor (guest / pending / approved), and the Cloudflare

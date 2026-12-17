@@ -49,6 +49,10 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   };
 };
 
+/** Stock lines written by credit bills / goods returns: fixed by cancelling the bill or return, never by undo. */
+const isBillMove = (m: { reason: string | null; reference_id: string | null }) =>
+  /^khata/i.test(m.reference_id ?? '') || /^(khata|credit bill|sold on credit bill)/i.test(m.reason ?? '');
+
 export const actions: Actions = {
   save: async ({ locals, request, params }) => {
     const supabase = requireAdmin(locals);
@@ -199,6 +203,35 @@ export const actions: Actions = {
     const { error: e } = await supabase.rpc('admin_adjust_stock', { p_variant: id, p_type: type, p_qty: qty, p_reason: reason, p_reference: reference || null });
     if (e) return fail(400, { variantId: id, message: e.message.startsWith('not enough stock') ? `Cannot remove ${qty}: only ${e.message.replace(/\D+/g, '')} in stock.` : 'Stock could not be updated. Please try again.' });
     return { stockSaved: true, variantId: id };
+  },
+
+  /** Puts a colour's stock back to what it was before its LAST change (a wrong entry).
+   *  The mistake stays in the history; the undo is written as a new line. */
+  undoStock: async ({ locals, request, params }) => {
+    const supabase = requireAdmin(locals);
+    const form = await request.formData();
+    const id = String(form.get('variant_id'));
+    const { data: own } = await supabase.from('product_variants').select('id, stock_quantity').eq('id', id).eq('product_id', params.id).maybeSingle();
+    if (!own) return fail(400, { variantId: id, message: 'Colour not found.' });
+    const { data: last } = await supabase
+      .from('stock_movements')
+      .select('id, previous_stock, new_stock, reason, reference_id')
+      .eq('variant_id', id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!last || last.id !== String(form.get('movement_id'))) return fail(400, { variantId: id, message: 'Stock has changed since — reload the page and try again.' });
+    if (isBillMove(last)) return fail(400, { variantId: id, message: 'This change came from a credit bill or goods return — cancel that bill/return instead.' });
+    if (own.stock_quantity !== last.new_stock) return fail(400, { variantId: id, message: 'Stock has changed since — use “Correct stock” instead.' });
+    const { error: e } = await supabase.rpc('admin_adjust_stock', {
+      p_variant: id,
+      p_type: 'set',
+      p_qty: last.previous_stock,
+      p_reason: `Undo: wrong entry (${last.previous_stock} → ${last.new_stock})`.slice(0, 300),
+      p_reference: null
+    });
+    if (e) return fail(400, { variantId: id, message: 'Could not undo. Please try again.' });
+    return { stockSaved: true, stockUndone: true, variantId: id };
   },
 
   moveVariant: async ({ locals, request, params }) => {

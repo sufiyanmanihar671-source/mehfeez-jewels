@@ -36,6 +36,9 @@
     v.stock_quantity == null ? v.stock_status : v.stock_quantity === 0 ? 'out_of_stock' : v.stock_quantity <= threshold ? 'low_stock' : 'in_stock';
   const total = $derived(variants.reduce((t, v) => t + (v.stock_quantity ?? 0), 0));
   const REASONS = ['Stock received', 'Sold on WhatsApp', 'Order cancelled / returned', 'Damaged or lost', 'Stock count correction', 'Other'];
+  /** The newest change of a colour can be undone, unless it came from a credit bill/return or stock changed since. */
+  const canUndo = (v: ProductVariant, h: StockMovement) =>
+    v.stock_quantity === h.new_stock && h.previous_stock !== h.new_stock && !/^khata/i.test(h.reference_id ?? '') && !/^(khata|credit bill|sold on credit bill)/i.test(h.reason ?? '');
 
   let opened = $state<Record<string, boolean>>({});
   let busy = $state('');
@@ -76,7 +79,7 @@
       <div class="body">
         {#if m?.message}<div class="alert alert--error">{m.message}</div>{/if}
         {#if m?.variantSaved}<div class="alert alert--success">Saved.</div>{/if}
-        {#if m?.stockSaved}<div class="alert alert--success">Stock updated.</div>{/if}
+        {#if m?.stockSaved}<div class="alert alert--success">{m.stockUndone ? 'Undone — stock is back to the old number.' : 'Stock updated.'}</div>{/if}
 
         <!-- 1. details + price -->
         <form method="POST" action="?/updateVariant" use:enhance={keep} class="blk">
@@ -97,9 +100,19 @@
         <!-- 2. stock -->
         <div class="blk">
           <h3>Stock <small>now: <b>{v.stock_quantity ?? '—'}</b> · alert at {threshold} or less</small></h3>
+          <!-- Wrong number entered? Write the right one. -->
+          <form method="POST" action="?/adjustStock" use:enhance={() => async ({ update }) => update({ reset: true })} class="fix">
+            <input type="hidden" name="variant_id" value={v.id} />
+            <input type="hidden" name="type" value="set" />
+            <input type="hidden" name="reason" value="Stock count correction" />
+            <label for={`fix-${v.id}`}>✏️ Wrong stock? Right number:</label>
+            <input id={`fix-${v.id}`} name="qty" type="number" inputmode="numeric" min="0" required placeholder={String(v.stock_quantity ?? 0)} />
+            <button class="btn btn--sm" type="submit">Correct stock</button>
+          </form>
+          <p class="sub">Stock in / out</p>
           <form method="POST" action="?/adjustStock" use:enhance={() => async ({ update }) => update({ reset: true })} class="stk">
             <input type="hidden" name="variant_id" value={v.id} />
-            <select name="type" aria-label="Action"><option value="add">Add stock</option><option value="remove">Remove stock</option><option value="set">Set exact stock</option></select>
+            <select name="type" aria-label="Action"><option value="add">Add stock</option><option value="remove">Remove stock</option></select>
             <input name="qty" type="number" inputmode="numeric" min="0" required placeholder="Qty" aria-label="Quantity" />
             <select name="reason" aria-label="Reason">{#each REASONS as r}<option value={r}>{r}</option>{/each}</select>
             <input name="reference" maxlength="80" placeholder="Order / enquiry no. (optional)" aria-label="Reference" />
@@ -107,8 +120,15 @@
           </form>
           {#if movesOf(v.id).length}
             <ul class="hist">
-              {#each movesOf(v.id) as h (h.id)}
-                <li><span>{when(h.created_at)}</span><b class:neg={h.new_stock < h.previous_stock}>{h.movement_type === 'set' || h.movement_type === 'initial' ? `Set ${h.new_stock}` : h.movement_type === 'add' ? `+${h.quantity}` : `−${h.quantity}`}</b><span>{h.previous_stock} → {h.new_stock}</span><span class="muted">{h.reason}{h.reference_id ? ` · ${h.reference_id}` : ''}</span></li>
+              {#each movesOf(v.id) as h, k (h.id)}
+                <li><span>{when(h.created_at)}</span><b class:neg={h.new_stock < h.previous_stock}>{h.movement_type === 'set' || h.movement_type === 'initial' ? `Set ${h.new_stock}` : h.movement_type === 'add' ? `+${h.quantity}` : `−${h.quantity}`}</b><span>{h.previous_stock} → {h.new_stock}</span><span class="muted">{h.reason}{h.reference_id ? ` · ${h.reference_id}` : ''}</span>
+                  {#if k === 0 && canUndo(v, h)}
+                    <form method="POST" action="?/undoStock" use:enhance={({ cancel }) => { if (!confirm(`Undo this change? Stock goes back to ${h.previous_stock}.`)) cancel(); return keep(); }} class="undo">
+                      <input type="hidden" name="variant_id" value={v.id} /><input type="hidden" name="movement_id" value={h.id} />
+                      <button type="submit">↶ Undo</button>
+                    </form>
+                  {/if}
+                </li>
               {/each}
             </ul>
           {/if}
@@ -258,6 +278,52 @@
     letter-spacing: 0.02em;
     text-transform: none;
     color: var(--muted);
+  }
+  .fix {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 90px auto;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    background: var(--cream, #f8f1e9);
+  }
+  .fix label {
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .fix input {
+    min-height: 40px;
+  }
+  .sub {
+    margin: 0 0 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .undo {
+    margin-left: auto;
+  }
+  .undo button {
+    border: 1px solid var(--burgundy);
+    background: #fff;
+    color: var(--burgundy);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  @media (max-width: 520px) {
+    .fix {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .fix label {
+      grid-column: 1 / -1;
+    }
   }
   .stk {
     display: grid;

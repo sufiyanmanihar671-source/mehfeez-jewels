@@ -415,6 +415,23 @@ await check('admin: bulk upload creates a draft design with colours, prices, cos
   assert.equal(ph.status, 200);
   assert.match(ph.body, /Add photos/);
   for (const token of [undefined, 'approved-token']) assert.notEqual((await get('/admin/products/photos', token)).status, 200);
+  // Stock: a wrong entry can be corrected or undone; bill-made changes cannot be undone.
+  const pp = await get('/admin/products/p1111111-1111-4111-8111-111111111111', 'admin-token');
+  assert.match(pp.body, /Correct stock/);
+  assert.equal((pp.body.match(/↶ Undo/g) ?? []).length, 1, 'only the newest manual change has Undo (not the bill one)');
+  const pform = (fields) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    return fetch(BASE + '/admin/products/p1111111-1111-4111-8111-111111111111?/undoStock', { method: 'POST', headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: fd }).then((r) => r.json());
+  };
+  const undo = await pform({ variant_id: 'v1111111-1111-4111-8111-111111111111', movement_id: 'm2222222-2222-4222-8222-222222222222' });
+  assert.equal(undo.type, 'success', `undo must work, got ${JSON.stringify(undo).slice(0, 200)}`);
+  const w3 = await (await fetch('http://127.0.0.1:54321/__writes')).json();
+  assert.ok(w3.some((w) => w.table === 'rpc/admin_adjust_stock' && w.rows[0].p_type === 'set' && w.rows[0].p_qty === 20 && /^Undo/.test(w.rows[0].p_reason)), 'undo sets stock back through admin_adjust_stock');
+  const oldOne = await pform({ variant_id: 'v1111111-1111-4111-8111-111111111111', movement_id: 'm1111111-1111-4111-8111-111111111111' });
+  assert.equal(oldOne.type, 'failure', 'only the newest change can be undone');
+  const billOne = await pform({ variant_id: 'v2222222-2222-4222-8222-222222222222', movement_id: 'm3333333-3333-4333-8333-333333333333' });
+  assert.equal(billOne.type, 'failure', 'a credit-bill change is not undone here');
   // Photo shoot: one photo per request goes to the chosen colour; customers can't use it.
   const shoot = await get('/admin/products/shoot?all=1', 'admin-token');
   assert.equal(shoot.status, 200);

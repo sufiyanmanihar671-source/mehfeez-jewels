@@ -145,7 +145,15 @@ createServer(async (req, res) => {
   else if (table === 'product_costs') rows = user?.role === 'admin' ? [{ variant_id: 'v1111111-1111-4111-8111-111111111111', cost_price: 2000 }] : [];
   else if (table === 'invoice_settings') rows = user?.role === 'admin' ? [invoiceSettings] : [];
   else if (table === 'product_variants') rows = user?.role === 'admin' && !q.product_id ? product.variants.map((v) => ({ ...v, product_id: product.id })).filter((v) => !q.id || v.id === q.id.replace('eq.', '')) : user?.role === 'admin' && q.id && q.product_id === `eq.${product.id}` ? product.variants.filter((v) => v.id === q.id.replace('eq.', '')) : [];
-  else if (table === 'enquiries' || table === 'stock_movements') rows = [];
+  else if (table === 'enquiries') rows = [];
+  else if (table === 'stock_movements')
+    rows = user?.role === 'admin'
+      ? [
+          { id: 'm2222222-2222-4222-8222-222222222222', variant_id: 'v1111111-1111-4111-8111-111111111111', colour_name: 'Ruby Red', movement_type: 'add', quantity: 5, previous_stock: 20, new_stock: 25, reason: 'Stock received', reference_id: null, created_at: '2026-12-10T10:00:00Z' },
+          { id: 'm1111111-1111-4111-8111-111111111111', variant_id: 'v1111111-1111-4111-8111-111111111111', colour_name: 'Ruby Red', movement_type: 'set', quantity: 20, previous_stock: 0, new_stock: 20, reason: 'Opening stock', reference_id: null, created_at: '2026-12-01T10:00:00Z' },
+          { id: 'm3333333-3333-4333-8333-333333333333', variant_id: 'v2222222-2222-4222-8222-222222222222', colour_name: 'Emerald', movement_type: 'remove', quantity: 3, previous_stock: 3, new_stock: 0, reason: 'Khata bill 2 – Raju', reference_id: 'khata Raju #2', created_at: '2026-12-11T10:00:00Z' }
+        ].filter((m) => !q.variant_id || m.variant_id === q.variant_id.replace('eq.', ''))
+      : [];
   else if (table === 'parties') rows = user?.role === 'admin' ? eqf([partyA, partyB], q, ['id']) : [];
   else if (table === 'party_balances') rows = user?.role === 'admin' ? partyBalances : [];
   else if (table === 'credit_bills') rows = user?.role === 'admin' ? eqf([creditBill, creditBill2, creditBill3], q, ['id', 'party_id']) : [];
@@ -165,6 +173,7 @@ createServer(async (req, res) => {
     return send(res, 200, 'e-1');
   }
 
+  if (q.limit) rows = rows.slice(0, Number(q.limit));
   if (single) return rows.length ? send(res, 200, rows[0]) : send(res, 406, { code: 'PGRST116', message: 'no rows' });
   send(res, 200, rows, { 'Content-Range': `0-${Math.max(0, rows.length - 1)}/${rows.length}` });
 }).listen(PORT, () => console.log(`mock supabase on ${PORT}`));

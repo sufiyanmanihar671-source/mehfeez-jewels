@@ -5,7 +5,8 @@
  */
 
 export const TEMPLATE_HEADERS = ['SKU', 'Design name', 'Category', 'Colour', 'Selling price', 'Cost price', 'Stock', 'Material', 'Description'];
-export const MAX_COLOURS = 12;
+// 20 colours = about 27 database calls per design, safely under Cloudflare's 50-per-request limit.
+export const MAX_COLOURS = 20;
 
 export type ImportColour = { name: string; price: number | null; cost: number | null; qty: number };
 export type ImportDesign = {

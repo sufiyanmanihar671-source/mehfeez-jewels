@@ -4,6 +4,7 @@ import { adminCategoryOptions } from '$lib/server/categoryOptions';
 import { addProductImages, formImages, saveProduct } from '$lib/server/productForm';
 import { fieldErrors, formToObject, variantSchema } from '$lib/server/validation';
 import type { Price, Product, StockMovement } from '$lib/types';
+import { effect, entryLabel, entryValue, isBillMove, isCount, parseFix } from '$lib/stockEdit';
 import type { Actions, PageServerLoad } from './$types';
 
 const VARIANT_COLS = 'id, name, stock_status, sort_order, colour_slug, colour_hex, stock_quantity, material, size, description, is_active';
@@ -48,10 +49,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
     colourColumns: err === null
   };
 };
-
-/** Stock lines written by credit bills / goods returns: fixed by cancelling the bill or return, never by undo. */
-const isBillMove = (m: { reason: string | null; reference_id: string | null }) =>
-  /^khata/i.test(m.reference_id ?? '') || /^(khata|credit bill|sold on credit bill)/i.test(m.reason ?? '');
 
 export const actions: Actions = {
   save: async ({ locals, request, params }) => {
@@ -205,33 +202,53 @@ export const actions: Actions = {
     return { stockSaved: true, variantId: id };
   },
 
-  /** Puts a colour's stock back to what it was before its LAST change (a wrong entry).
-   *  The mistake stays in the history; the undo is written as a new line. */
-  undoStock: async ({ locals, request, params }) => {
+  /** Changes the number of a stock history entry, or deletes it. The stock is fixed with a new
+   *  line through admin_adjust_stock (history is never rewritten); the entry then shows its new value. */
+  editStock: async ({ locals, request, params }) => {
     const supabase = requireAdmin(locals);
     const form = await request.formData();
     const id = String(form.get('variant_id'));
+    const moveId = String(form.get('movement_id'));
+    const del = form.get('mode') === 'delete';
+    const qty = del ? null : Number(String(form.get('qty') ?? '').trim());
+    if (qty !== null && (!Number.isInteger(qty) || qty < 0 || qty > 1_000_000)) return fail(400, { variantId: id, message: 'Write a whole number, 0 or more.' });
     const { data: own } = await supabase.from('product_variants').select('id, stock_quantity').eq('id', id).eq('product_id', params.id).maybeSingle();
-    if (!own) return fail(400, { variantId: id, message: 'Colour not found.' });
-    const { data: last } = await supabase
+    if (!own || own.stock_quantity == null) return fail(400, { variantId: id, message: 'Colour not found.' });
+    const { data: m } = await supabase
       .from('stock_movements')
-      .select('id, previous_stock, new_stock, reason, reference_id')
+      .select('id, movement_type, quantity, previous_stock, new_stock, reason, reference_id, created_at')
+      .eq('id', moveId)
       .eq('variant_id', id)
-      .order('created_at', { ascending: false })
-      .limit(1)
       .maybeSingle();
-    if (!last || last.id !== String(form.get('movement_id'))) return fail(400, { variantId: id, message: 'Stock has changed since — reload the page and try again.' });
-    if (isBillMove(last)) return fail(400, { variantId: id, message: 'This change came from a credit bill or goods return — cancel that bill/return instead.' });
-    if (own.stock_quantity !== last.new_stock) return fail(400, { variantId: id, message: 'Stock has changed since — use “Correct stock” instead.' });
+    if (!m) return fail(400, { variantId: id, message: 'Entry not found — reload the page.' });
+    if (isBillMove(m)) return fail(400, { variantId: id, message: 'This entry came from a credit bill or goods return — cancel that bill/return instead.' });
+    if (parseFix(m.reference_id)) return fail(400, { variantId: id, message: 'Edit the original entry instead.' });
+    if (!isCount(m) && qty === 0) return fail(400, { variantId: id, message: 'To remove this entry, use Delete.' });
+    const { data: later } = await supabase
+      .from('stock_movements')
+      .select('id, movement_type, reference_id, created_at')
+      .eq('variant_id', id)
+      .gt('created_at', m.created_at)
+      .order('created_at', { ascending: false });
+    // A later stock count (opening stock / Correct stock) replaced everything before it.
+    if ((later ?? []).some((x) => isCount(x) && !parseFix(x.reference_id)))
+      return fail(400, { variantId: id, message: 'A later stock count replaced this number — edit that later entry instead.' });
+    const lastFix = (later ?? []).map((x) => parseFix(x.reference_id)).find((f) => f?.id === m.id);
+    const was = lastFix ? lastFix.value : entryValue(m);
+    if (was === null) return fail(400, { variantId: id, message: 'This entry is already deleted.' });
+    if (qty === was) return { stockSaved: true, variantId: id };
+    const target = own.stock_quantity + effect(m, qty) - effect(m, was);
+    if (target < 0) return fail(400, { variantId: id, message: `Not possible: stock would go below 0 (only ${own.stock_quantity} left now).` });
+    const day = new Date(m.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
     const { error: e } = await supabase.rpc('admin_adjust_stock', {
       p_variant: id,
       p_type: 'set',
-      p_qty: last.previous_stock,
-      p_reason: `Undo: wrong entry (${last.previous_stock} → ${last.new_stock})`.slice(0, 300),
-      p_reference: null
+      p_qty: target,
+      p_reason: (qty === null ? `Deleted entry of ${day} (${entryLabel(m, was)})` : `Edited entry of ${day}: ${entryLabel(m, was)} → ${entryLabel(m, qty)}`).slice(0, 300),
+      p_reference: `fix:${m.id}:${qty === null ? 'del' : qty}`
     });
-    if (e) return fail(400, { variantId: id, message: 'Could not undo. Please try again.' });
-    return { stockSaved: true, stockUndone: true, variantId: id };
+    if (e) return fail(400, { variantId: id, message: 'Could not change the entry. Please try again.' });
+    return { stockSaved: true, stockEdited: qty === null ? 'deleted' : 'edited', variantId: id };
   },
 
   moveVariant: async ({ locals, request, params }) => {

@@ -415,23 +415,34 @@ await check('admin: bulk upload creates a draft design with colours, prices, cos
   assert.equal(ph.status, 200);
   assert.match(ph.body, /Add photos/);
   for (const token of [undefined, 'approved-token']) assert.notEqual((await get('/admin/products/photos', token)).status, 200);
-  // Stock: a wrong entry can be corrected or undone; bill-made changes cannot be undone.
+  // Stock: any history entry (opening stock too) can be changed or deleted; bill-made ones cannot.
   const pp = await get('/admin/products/p1111111-1111-4111-8111-111111111111', 'admin-token');
   assert.match(pp.body, /Correct stock/);
-  assert.equal((pp.body.match(/↶ Undo/g) ?? []).length, 1, 'only the newest manual change has Undo (not the bill one)');
-  const pform = (fields) => {
+  assert.match(pp.body, /tap an entry to change or delete it/);
+  assert.match(pp.body, /Opening 20/, 'opening stock is shown as an entry');
+  const edit = (fields) => {
     const fd = new FormData();
     for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-    return fetch(BASE + '/admin/products/p1111111-1111-4111-8111-111111111111?/undoStock', { method: 'POST', headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: fd }).then((r) => r.json());
+    return fetch(BASE + '/admin/products/p1111111-1111-4111-8111-111111111111?/editStock', { method: 'POST', headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: fd }).then((r) => r.json());
   };
-  const undo = await pform({ variant_id: 'v1111111-1111-4111-8111-111111111111', movement_id: 'm2222222-2222-4222-8222-222222222222' });
-  assert.equal(undo.type, 'success', `undo must work, got ${JSON.stringify(undo).slice(0, 200)}`);
-  const w3 = await (await fetch('http://127.0.0.1:54321/__writes')).json();
-  assert.ok(w3.some((w) => w.table === 'rpc/admin_adjust_stock' && w.rows[0].p_type === 'set' && w.rows[0].p_qty === 20 && /^Undo/.test(w.rows[0].p_reason)), 'undo sets stock back through admin_adjust_stock');
-  const oldOne = await pform({ variant_id: 'v1111111-1111-4111-8111-111111111111', movement_id: 'm1111111-1111-4111-8111-111111111111' });
-  assert.equal(oldOne.type, 'failure', 'only the newest change can be undone');
-  const billOne = await pform({ variant_id: 'v2222222-2222-4222-8222-222222222222', movement_id: 'm3333333-3333-4333-8333-333333333333' });
-  assert.equal(billOne.type, 'failure', 'a credit-bill change is not undone here');
+  const lastSet = async () => (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((w) => w.table === 'rpc/admin_adjust_stock').at(-1).rows[0];
+  const v1 = 'v1111111-1111-4111-8111-111111111111';
+  let r2 = await edit({ variant_id: v1, movement_id: 'm2222222-2222-4222-8222-222222222222', qty: '3' });
+  assert.equal(r2.type, 'success', `edit must work, got ${JSON.stringify(r2).slice(0, 200)}`);
+  let w = await lastSet();
+  assert.deepEqual([w.p_type, w.p_qty, w.p_reference], ['set', 23, 'fix:m2222222-2222-4222-8222-222222222222:3'], '+5 changed to +3: 25 → 23');
+  r2 = await edit({ variant_id: v1, movement_id: 'm1111111-1111-4111-8111-111111111111', qty: '15' });
+  assert.equal(r2.type, 'success');
+  w = await lastSet();
+  assert.equal(w.p_qty, 20, 'opening 20 changed to 15: 25 → 20');
+  r2 = await edit({ variant_id: v1, movement_id: 'm2222222-2222-4222-8222-222222222222', mode: 'delete' });
+  assert.equal(r2.type, 'success');
+  w = await lastSet();
+  assert.deepEqual([w.p_qty, w.p_reference], [20, 'fix:m2222222-2222-4222-8222-222222222222:del'], 'deleting +5: 25 → 20');
+  r2 = await edit({ variant_id: 'v2222222-2222-4222-8222-222222222222', movement_id: 'm3333333-3333-4333-8333-333333333333', qty: '1' });
+  assert.equal(r2.type, 'failure', 'a credit-bill entry is not edited here');
+  r2 = await edit({ variant_id: v1, movement_id: 'm1111111-1111-4111-8111-111111111111', qty: '-4' });
+  assert.equal(r2.type, 'failure', 'no negative numbers');
   // Photo shoot: one photo per request goes to the chosen colour; customers can't use it.
   const shoot = await get('/admin/products/shoot?all=1', 'admin-token');
   assert.equal(shoot.status, 200);

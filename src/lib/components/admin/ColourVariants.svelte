@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import { compressImages } from '$lib/compress';
   import { STOCK_LABELS } from '$lib/format';
+  import { effect, entryLabel, entryValue, isBillMove, isCount, parseFix } from '$lib/stockEdit';
   import type { Price, Product, ProductImage, ProductVariant, StockMovement, StockStatus } from '$lib/types';
 
   /**
@@ -31,14 +32,14 @@
   const priceOf = (id: string) => prices.find((x) => x.variant_id === id) ?? null;
   const costOf = (id: string) => costs.find((x) => x.variant_id === id)?.cost_price ?? null;
   const imgsOf = (id: string): ProductImage[] => (product.images ?? []).filter((i) => i.variant_id === id);
-  const movesOf = (id: string) => movements.filter((m) => m.variant_id === id).slice(0, 8);
+  const movesOf = (id: string) => movements.filter((m) => m.variant_id === id && !parseFix(m.reference_id)).slice(0, 8);
   const status = (v: ProductVariant): StockStatus =>
     v.stock_quantity == null ? v.stock_status : v.stock_quantity === 0 ? 'out_of_stock' : v.stock_quantity <= threshold ? 'low_stock' : 'in_stock';
   const total = $derived(variants.reduce((t, v) => t + (v.stock_quantity ?? 0), 0));
   const REASONS = ['Stock received', 'Sold on WhatsApp', 'Order cancelled / returned', 'Damaged or lost', 'Stock count correction', 'Other'];
-  /** The newest change of a colour can be undone, unless it came from a credit bill/return or stock changed since. */
-  const canUndo = (v: ProductVariant, h: StockMovement) =>
-    v.stock_quantity === h.new_stock && h.previous_stock !== h.new_stock && !/^khata/i.test(h.reference_id ?? '') && !/^(khata|credit bill|sold on credit bill)/i.test(h.reason ?? '');
+  /** The newest fix of an entry (its edited number, or null when deleted). Fix lines themselves are not listed. */
+  const fixOf = (h: StockMovement) => movements.map((x) => parseFix(x.reference_id)).find((f) => f?.id === h.id) ?? null;
+  let editing = $state('');
 
   let opened = $state<Record<string, boolean>>({});
   let busy = $state('');
@@ -79,7 +80,7 @@
       <div class="body">
         {#if m?.message}<div class="alert alert--error">{m.message}</div>{/if}
         {#if m?.variantSaved}<div class="alert alert--success">Saved.</div>{/if}
-        {#if m?.stockSaved}<div class="alert alert--success">{m.stockUndone ? 'Undone — stock is back to the old number.' : 'Stock updated.'}</div>{/if}
+        {#if m?.stockSaved}<div class="alert alert--success">{m.stockEdited === 'deleted' ? 'Entry deleted — stock adjusted.' : m.stockEdited ? 'Entry changed — stock adjusted.' : 'Stock updated.'}</div>{/if}
 
         <!-- 1. details + price -->
         <form method="POST" action="?/updateVariant" use:enhance={keep} class="blk">
@@ -119,15 +120,42 @@
             <button class="btn btn--sm" type="submit">Update stock</button>
           </form>
           {#if movesOf(v.id).length}
+            <p class="sub">History <small>· tap an entry to change or delete it</small></p>
             <ul class="hist">
-              {#each movesOf(v.id) as h, k (h.id)}
-                <li><span>{when(h.created_at)}</span><b class:neg={h.new_stock < h.previous_stock}>{h.movement_type === 'set' || h.movement_type === 'initial' ? `Set ${h.new_stock}` : h.movement_type === 'add' ? `+${h.quantity}` : `−${h.quantity}`}</b><span>{h.previous_stock} → {h.new_stock}</span><span class="muted">{h.reason}{h.reference_id ? ` · ${h.reference_id}` : ''}</span>
-                  {#if k === 0 && canUndo(v, h)}
-                    <form method="POST" action="?/undoStock" use:enhance={({ cancel }) => { if (!confirm(`Undo this change? Stock goes back to ${h.previous_stock}.`)) cancel(); return keep(); }} class="undo">
-                      <input type="hidden" name="variant_id" value={v.id} /><input type="hidden" name="movement_id" value={h.id} />
-                      <button type="submit">↶ Undo</button>
-                    </form>
-                  {/if}
+              {#each movesOf(v.id) as h (h.id)}
+                {@const fx = fixOf(h)}
+                {@const bill = isBillMove(h)}
+                {@const now = fx ? fx.value : entryValue(h)}
+                <li>
+                  <details class="hrow" class:gone={now === null} open={editing === h.id} ontoggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) editing = h.id; else if (editing === h.id) editing = ''; }}>
+                    <summary class:nobtn={bill}>
+                      <span>{when(h.created_at)}</span>
+                      {#if fx}<s>{entryLabel(h, entryValue(h))}</s>{/if}
+                      {#if now === null}<b class="neg">Deleted</b>{:else}<b class:neg={effect(h, now) < 0}>{h.movement_type === 'initial' || /^opening/i.test(h.reason) ? `Opening ${now}` : entryLabel(h, now)}</b>{/if}
+                      <span class="muted">{h.reason}{h.reference_id && !bill ? ` · ${h.reference_id}` : ''}{fx && now !== null ? ' · edited' : ''}</span>
+                      {#if !bill}<span class="pen" aria-hidden="true">✎</span>{/if}
+                    </summary>
+                    {#if bill}
+                      <p class="note">This came from a credit bill / goods return. To change it, cancel that bill or return.</p>
+                    {:else if editing === h.id}
+                      <div class="ed">
+                        <form method="POST" action="?/editStock" use:enhance={() => async ({ update, result }) => { await update({ reset: false }); if (result.type === 'success') editing = ''; }}>
+                          <input type="hidden" name="variant_id" value={v.id} /><input type="hidden" name="movement_id" value={h.id} />
+                          <label>
+                            {isCount(h) ? 'Correct number (pieces in stock)' : h.movement_type === 'remove' ? 'Pieces removed' : 'Pieces added'}
+                            <input name="qty" type="number" inputmode="numeric" min={isCount(h) ? 0 : 1} required value={now ?? ''} />
+                          </label>
+                          <button class="btn btn--sm" type="submit">Save</button>
+                        </form>
+                        {#if now !== null}
+                          <form method="POST" action="?/editStock" use:enhance={({ cancel }) => { if (!confirm('Delete this entry? The stock will be adjusted.')) { cancel(); return; } return async ({ update, result }) => { await update({ reset: false }); if (result.type === 'success') editing = ''; }; }}>
+                            <input type="hidden" name="variant_id" value={v.id} /><input type="hidden" name="movement_id" value={h.id} /><input type="hidden" name="mode" value="delete" />
+                            <button class="del" type="submit">🗑 Delete entry</button>
+                          </form>
+                        {/if}
+                      </div>
+                    {/if}
+                  </details>
                 </li>
               {/each}
             </ul>
@@ -304,18 +332,79 @@
     text-transform: uppercase;
     color: var(--muted);
   }
-  .undo {
-    margin-left: auto;
+  .sub small {
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
   }
-  .undo button {
-    border: 1px solid var(--burgundy);
-    background: #fff;
-    color: var(--burgundy);
-    border-radius: 999px;
-    padding: 2px 10px;
-    font-weight: 700;
-    font-size: 0.78rem;
+  .hrow summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 6px 4px;
     cursor: pointer;
+    list-style: none;
+    border-radius: 6px;
+  }
+  .hrow summary::-webkit-details-marker {
+    display: none;
+  }
+  .hrow summary:hover {
+    background: var(--cream, #f8f1e9);
+  }
+  .hrow summary.nobtn {
+    cursor: default;
+  }
+  .hrow[open] summary {
+    background: var(--cream, #f8f1e9);
+  }
+  .hrow.gone summary > span:not(.pen) {
+    opacity: 0.6;
+  }
+  .hrow s {
+    color: var(--muted);
+  }
+  .pen {
+    margin-left: auto;
+    color: var(--burgundy);
+    font-weight: 700;
+  }
+  .ed {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 8px 4px 10px;
+  }
+  .ed form:first-child {
+    display: flex;
+    gap: 6px;
+    align-items: flex-end;
+  }
+  .ed label {
+    display: grid;
+    gap: 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  .ed input {
+    width: 110px;
+    min-height: 40px;
+  }
+  .del {
+    border: 0;
+    background: none;
+    color: #a3122b;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 8px 4px;
+  }
+  .note {
+    margin: 4px 4px 8px;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
   @media (max-width: 520px) {
     .fix {
@@ -345,10 +434,6 @@
     font-size: 0.82rem;
   }
   .hist li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 10px;
-    padding: 5px 0;
     border-bottom: 1px dashed var(--charcoal-08);
   }
   .hist b {

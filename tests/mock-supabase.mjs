@@ -152,7 +152,7 @@ createServer(async (req, res) => {
           { id: 'm2222222-2222-4222-8222-222222222222', variant_id: 'v1111111-1111-4111-8111-111111111111', colour_name: 'Ruby Red', movement_type: 'add', quantity: 5, previous_stock: 20, new_stock: 25, reason: 'Stock received', reference_id: null, created_at: '2026-12-10T10:00:00Z' },
           { id: 'm1111111-1111-4111-8111-111111111111', variant_id: 'v1111111-1111-4111-8111-111111111111', colour_name: 'Ruby Red', movement_type: 'set', quantity: 20, previous_stock: 0, new_stock: 20, reason: 'Opening stock', reference_id: null, created_at: '2026-12-01T10:00:00Z' },
           { id: 'm3333333-3333-4333-8333-333333333333', variant_id: 'v2222222-2222-4222-8222-222222222222', colour_name: 'Emerald', movement_type: 'remove', quantity: 3, previous_stock: 3, new_stock: 0, reason: 'Khata bill 2 – Raju', reference_id: 'khata Raju #2', created_at: '2026-12-11T10:00:00Z' }
-        ].filter((m) => !q.variant_id || m.variant_id === q.variant_id.replace('eq.', ''))
+        ].filter((m) => (!q.variant_id || m.variant_id === q.variant_id.replace('eq.', '')) && (!q.id || m.id === q.id.replace('eq.', '')) && (!q.created_at || !q.created_at.startsWith('gt.') || m.created_at > q.created_at.slice(3)))
       : [];
   else if (table === 'parties') rows = user?.role === 'admin' ? eqf([partyA, partyB], q, ['id']) : [];
   else if (table === 'party_balances') rows = user?.role === 'admin' ? partyBalances : [];

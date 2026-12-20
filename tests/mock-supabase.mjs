@@ -53,7 +53,7 @@ const creditBill2 = { id: 'b2222222-2222-4222-8222-222222222222', bill_no: '2', 
 // Sana (sale or return): bill 1 = 100 sets + 2.5 kg chain, paid 20,000, returned 40 sets -> 47,500 left
 const creditBill3 = { id: 'b3333333-3333-4333-8333-333333333333', bill_no: '1', n: 3, party_id: 'a2222222-2222-4222-8222-222222222222', bill_date: '2027-01-01', status: 'issued', subtotal: 107500, round_off: 0, total: 107500, notes: null, created_at: '2027-01-01T10:00:00Z' };
 const creditItems = [
-  { id: 'd1111111-1111-4111-8111-111111111111', bill_id: creditBill.id, line_no: 1, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Ruby Red', unit: 'pcs', qty: 100, rate: 5000, amount: 500000 },
+  { id: 'd1111111-1111-4111-8111-111111111111', bill_id: creditBill.id, variant_id: 'v1111111-1111-4111-8111-111111111111', line_no: 1, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Ruby Red', unit: 'pcs', qty: 100, rate: 5000, amount: 500000 },
   { id: 'd5555555-5555-4555-8555-555555555555', bill_id: creditBill.id, line_no: 2, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Emerald', unit: 'pcs', qty: 100, rate: 5000, amount: 500000 },
   { id: 'd2222222-2222-4222-8222-222222222222', bill_id: creditBill2.id, line_no: 1, description: 'Loose jhumka', unit: 'pcs', qty: 1000, rate: 400, amount: 400000 },
   { id: 'd3333333-3333-4333-8333-333333333333', bill_id: creditBill3.id, line_no: 1, description: 'MJ-ER-014 · AD Jhumka Earrings', unit: 'pcs', qty: 100, rate: 1000, amount: 100000 },

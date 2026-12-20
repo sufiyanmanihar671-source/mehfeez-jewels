@@ -11,10 +11,11 @@
   const s = $derived(data.summary);
   // How much of what was billed (after returns) in this period has come in.
   const collected = $derived(s.sales - s.returns > 0 ? Math.round((s.received / (s.sales - s.returns)) * 100) : null);
-  const sum = <K extends 'sales' | 'returns' | 'received' | 'bills'>(rows: Record<K, number>[], k: K) => rows.reduce((a, r) => a + r[k], 0);
+  const sum = <K extends 'sales' | 'returns' | 'received' | 'bills' | 'profit'>(rows: Record<K, number>[], k: K) => rows.reduce((a, r) => a + r[k], 0);
   const maxMonth = $derived(Math.max(1, ...data.months.map((m) => Math.max(m.sales, m.received))));
   const future = (m: number) => data.year > data.current || (data.year === data.current && m > data.thisMonth);
   const quiet = (m: (typeof data.months)[number]) => future(m.month) && !m.sales && !m.received && !m.returns;
+  const pct = (n: number | null) => (n === null ? '–' : `${n}%`);
 
   function link(p: { year?: number; month?: number; party?: string }) {
     const q = new URLSearchParams();
@@ -42,21 +43,21 @@
       line('Customer', whoName),
       line('Made on', data.today),
       '',
-      line('Opening baaki', 'Sales', 'Bills', 'Returns', 'Received', 'Closing baaki'),
-      line(s.opening, s.sales, s.bills, s.returns, s.received, s.closing),
+      line('Opening baaki', 'Sales', 'Bills', 'Returns', 'Received', 'Profit earned', 'Profit margin %', 'Closing baaki'),
+      line(s.opening, s.sales, s.bills, s.returns, s.received, Math.round(s.profit), s.margin, s.closing),
       '',
       line(`Month by month ${data.year}`),
-      line('Month', 'Bills', 'Sales', 'Returns', 'Received', 'Baaki at month end'),
-      ...data.months.map((m) => line(m.name, m.bills, m.sales, m.returns, m.received, m.closing)),
-      line('Total', sum(data.months, 'bills'), sum(data.months, 'sales'), sum(data.months, 'returns'), sum(data.months, 'received'), data.months[11].closing),
+      line('Month', 'Bills', 'Sales', 'Returns', 'Received', 'Profit earned', 'Baaki at month end'),
+      ...data.months.map((m) => line(m.name, m.bills, m.sales, m.returns, m.received, Math.round(m.profit), m.closing)),
+      line('Total', sum(data.months, 'bills'), sum(data.months, 'sales'), sum(data.months, 'returns'), sum(data.months, 'received'), Math.round(sum(data.months, 'profit')), data.months[11].closing),
       '',
       line(`Customer-wise — ${periodName}`),
-      line('Customer', 'City', 'Opening baaki', 'Bills', 'Sales', 'Returns', 'Received', 'Closing baaki'),
-      ...data.customers.map((c) => line(c.name, c.city, c.opening, c.bills, c.sales, c.returns, c.received, c.closing)),
+      line('Customer', 'City', 'Opening baaki', 'Bills', 'Sales', 'Returns', 'Received', 'Profit margin %', 'Profit earned', 'Closing baaki'),
+      ...data.customers.map((c) => line(c.name, c.city, c.opening, c.bills, c.sales, c.returns, c.received, c.margin, Math.round(c.profit), c.closing)),
       '',
       line('Year by year'),
-      line('Year', 'Bills', 'Sales', 'Returns', 'Received', 'Baaki at year end'),
-      ...data.years.map((y) => line(y.year, y.bills, y.sales, y.returns, y.received, y.closing))
+      line('Year', 'Bills', 'Sales', 'Returns', 'Received', 'Profit earned', 'Baaki at year end'),
+      ...data.years.map((y) => line(y.year, y.bills, y.sales, y.returns, y.received, Math.round(y.profit), y.closing))
     ];
     const blob = new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
@@ -130,13 +131,18 @@
     <span class="v">{formatPrice(s.received)}</span>
     <span class="h">{collected === null ? 'money in' : `${collected}% of net sales`}</span>
   </div>
+  <div class="kpi gain">
+    <span class="l">Profit earned</span>
+    <span class="v">{formatPrice(s.profit)}</span>
+    <span class="h">on money received{s.margin === null ? '' : ` · ${s.margin}% margin`}</span>
+  </div>
   <div class="kpi main">
     <span class="l">Closing baaki</span>
     <span class="v">{formatPrice(s.closing)}</span>
     <span class="h">still to receive at period end</span>
   </div>
 </section>
-<p class="formula muted">Opening baaki + Sales − Returns − Received = Closing baaki</p>
+<p class="formula muted">Opening baaki + Sales − Returns − Received = Closing baaki. Profit is counted only on payments received (payment × profit margin of the goods, from the cost price in Products).</p>
 
 <section class="card block">
   <div class="bhead">
@@ -146,7 +152,7 @@
   <div class="scroll">
     <table class="rep">
       <thead>
-        <tr><th>Month</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Baaki at month end</th></tr>
+        <tr><th>Month</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit earned</th><th class="n">Baaki at month end</th></tr>
       </thead>
       <tbody>
         {#each data.months as m (m.month)}
@@ -164,12 +170,13 @@
             <td class="n">{m.sales ? formatPrice(m.sales) : '–'}</td>
             <td class="n">{m.returns ? formatPrice(m.returns) : '–'}</td>
             <td class="n">{m.received ? formatPrice(m.received) : '–'}</td>
+            <td class="n gain">{m.profit ? formatPrice(m.profit) : '–'}</td>
             <td class="n b">{quiet(m) ? '' : formatPrice(m.closing)}</td>
           </tr>
         {/each}
       </tbody>
       <tfoot>
-        <tr><th>Total {data.year}</th><th class="n">{sum(data.months, 'bills')}</th><th class="n">{formatPrice(sum(data.months, 'sales'))}</th><th class="n">{formatPrice(sum(data.months, 'returns'))}</th><th class="n">{formatPrice(sum(data.months, 'received'))}</th><th class="n">{formatPrice(data.months[11].closing)}</th></tr>
+        <tr><th>Total {data.year}</th><th class="n">{sum(data.months, 'bills')}</th><th class="n">{formatPrice(sum(data.months, 'sales'))}</th><th class="n">{formatPrice(sum(data.months, 'returns'))}</th><th class="n">{formatPrice(sum(data.months, 'received'))}</th><th class="n">{formatPrice(sum(data.months, 'profit'))}</th><th class="n">{formatPrice(data.months[11].closing)}</th></tr>
       </tfoot>
     </table>
   </div>
@@ -181,7 +188,7 @@
     <div class="scroll">
       <table class="rep">
         <thead>
-          <tr><th>Customer</th><th class="n">Opening</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Closing baaki</th></tr>
+          <tr><th>Customer</th><th class="n">Opening</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Margin</th><th class="n">Profit earned</th><th class="n">Closing baaki</th></tr>
         </thead>
         <tbody>
           {#each data.customers as c (c.id)}
@@ -195,12 +202,14 @@
               <td class="n">{c.sales ? formatPrice(c.sales) : '–'}</td>
               <td class="n">{c.returns ? formatPrice(c.returns) : '–'}</td>
               <td class="n">{c.received ? formatPrice(c.received) : '–'}</td>
+              <td class="n">{pct(c.margin)}</td>
+              <td class="n gain">{c.profit ? formatPrice(c.profit) : '–'}</td>
               <td class="n b" class:due={c.closing > 0} class:adv={c.closing < 0}>{formatPrice(c.closing)}</td>
             </tr>
           {/each}
         </tbody>
         <tfoot>
-          <tr><th>Total</th><th class="n">{formatPrice(s.opening)}</th><th class="n">{s.bills}</th><th class="n">{formatPrice(s.sales)}</th><th class="n">{formatPrice(s.returns)}</th><th class="n">{formatPrice(s.received)}</th><th class="n">{formatPrice(s.closing)}</th></tr>
+          <tr><th>Total</th><th class="n">{formatPrice(s.opening)}</th><th class="n">{s.bills}</th><th class="n">{formatPrice(s.sales)}</th><th class="n">{formatPrice(s.returns)}</th><th class="n">{formatPrice(s.received)}</th><th class="n">{pct(s.margin)}</th><th class="n">{formatPrice(s.profit)}</th><th class="n">{formatPrice(s.closing)}</th></tr>
         </tfoot>
       </table>
     </div>
@@ -215,7 +224,7 @@
   <div class="scroll">
     <table class="rep">
       <thead>
-        <tr><th>Year</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Baaki at year end</th></tr>
+        <tr><th>Year</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit earned</th><th class="n">Baaki at year end</th></tr>
       </thead>
       <tbody>
         {#each data.years as y (y.year)}
@@ -225,6 +234,7 @@
             <td class="n">{y.sales ? formatPrice(y.sales) : '–'}</td>
             <td class="n">{y.returns ? formatPrice(y.returns) : '–'}</td>
             <td class="n">{y.received ? formatPrice(y.received) : '–'}</td>
+            <td class="n gain">{y.profit ? formatPrice(y.profit) : '–'}</td>
             <td class="n b">{formatPrice(y.closing)}</td>
           </tr>
         {/each}
@@ -249,12 +259,15 @@
   .filters select { min-height: 42px; }
   .reset { padding-bottom: 10px; font-size: 0.88rem; }
 
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
   .kpi { display: grid; gap: 4px; align-content: start; padding: 14px 16px; border: 1px solid var(--charcoal-08); border-radius: 14px; background: var(--white); }
   .kpi .l { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #756666); }
   .kpi .v { font-size: 1.3rem; font-weight: 700; color: #302323; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
   .kpi .h { font-size: 0.78rem; color: var(--muted, #756666); }
   .kpi.ok .v { color: #1f6b3a; }
+  .kpi.gain { background: #fbf3f5; border-color: rgba(101, 13, 38, 0.25); }
+  .kpi.gain .v, .rep td.gain { color: var(--burgundy); }
+  .rep td.gain { font-weight: 600; }
   .kpi.main { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; gap: 2px 18px; background: var(--burgundy); border-color: var(--burgundy); }
   .kpi.main .v { grid-row: span 2; grid-column: 2; justify-self: end; font-size: 1.6rem; }
   .kpi.main .l, .kpi.main .h { color: rgba(255, 249, 243, 0.8); }
@@ -270,8 +283,9 @@
   .sw.recv, .bars .recv { background: #c9a1ab; }
 
   .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .rep { width: 100%; border-collapse: collapse; font-size: 0.92rem; font-variant-numeric: tabular-nums lining-nums; }
-  .rep th, .rep td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--charcoal-08); white-space: nowrap; }
+  .rep { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums lining-nums; }
+  .rep th, .rep td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--charcoal-08); white-space: nowrap; }
+  .rep thead th { white-space: normal; line-height: 1.25; vertical-align: bottom; }
   .rep thead th { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #756666); background: var(--cream, #f8f1e9); }
   .rep .n { text-align: right; }
   .rep .b { font-weight: 700; }
@@ -292,6 +306,9 @@
   .foot { margin: 4px 2px 0; }
   .small { font-size: 0.8rem; }
 
+  @media (max-width: 1150px) {
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
   @media (max-width: 560px) {
     .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .kpi .v { font-size: 1.1rem; }
@@ -306,7 +323,7 @@
     :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), :global(.toast), :global(.topbar), .no-print { display: none !important; }
     :global(.admin) { display: block !important; min-height: 0 !important; background: #fff !important; }
     :global(.content) { padding: 0 !important; }
-    .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
     .kpi { padding: 8px 10px; border-radius: 8px; }
     .kpi .v { font-size: 11pt; }
     .block { border: 0; padding: 0; box-shadow: none; margin-bottom: 12px; break-inside: avoid; }

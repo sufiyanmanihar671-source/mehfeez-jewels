@@ -2,10 +2,16 @@
  * Udhaar khata sales report — pure calculations (no database), so they can be tested.
  * Bills (+), goods returns (−) and payments received (−) are counted only when not cancelled.
  * A customer's old balance (from before the khata) counts as before every period.
+ *
+ * Profit is counted only on money RECEIVED: each payment earns
+ *   payment × the customer's profit margin on the goods billed to them up to that day
+ * where margin = (selling amount − cost) ÷ selling amount, net of goods returns. Cost comes from
+ * the colour's cost price in Products; lines without a cost (hand-written items) add no profit.
  */
 
 export type RParty = { id: string; name: string; city: string | null; opening_balance: number };
-export type REvent = { party_id: string; date: string; kind: 'bill' | 'return' | 'pay'; amount: number };
+/** profit: for a bill, its profit (amount − cost of costed lines); for a return, the profit given back. */
+export type REvent = { party_id: string; date: string; kind: 'bill' | 'return' | 'pay'; amount: number; profit?: number };
 
 export type Totals = {
   opening: number; // balance at the start of the period
@@ -13,6 +19,7 @@ export type Totals = {
   bills: number; // number of bills
   returns: number; // goods returns
   received: number; // payments received
+  profit: number; // profit earned on the payments received
   closing: number; // balance at the end of the period
 };
 
@@ -27,10 +34,52 @@ export function periodOf(year: number, month: number): [string, string] {
   return [`${year}-${pad(month)}-01`, month === 12 ? `${year + 1}-01-01` : `${year}-${pad(month + 1)}-01`];
 }
 
+const order = { bill: 0, return: 1, pay: 2 } as const;
+
+/** Gives every payment its earned profit (margin of that customer's goods billed up to that day). */
+export function withPayProfit(events: REvent[]): REvent[] {
+  const byParty = new Map<string, REvent[]>();
+  for (const e of events) {
+    const l = byParty.get(e.party_id) ?? [];
+    l.push(e);
+    byParty.set(e.party_id, l);
+  }
+  const out: REvent[] = [];
+  for (const list of byParty.values()) {
+    let sold = 0;
+    let gain = 0;
+    for (const e of [...list].sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind])) {
+      if (e.kind === 'bill') {
+        sold += e.amount;
+        gain += e.profit ?? 0;
+        out.push(e);
+      } else if (e.kind === 'return') {
+        sold -= e.amount;
+        gain -= e.profit ?? 0;
+        out.push(e);
+      } else out.push({ ...e, profit: sold > 0 ? (e.amount * gain) / sold : 0 });
+    }
+  }
+  return out;
+}
+
+/** Profit margin (%) of the goods billed (net of returns) before `to`, or null when nothing was sold. */
+export function marginOf(events: REvent[], to: string): number | null {
+  let sold = 0;
+  let gain = 0;
+  for (const e of events) {
+    if (e.date >= to || e.kind === 'pay') continue;
+    const s = e.kind === 'bill' ? 1 : -1;
+    sold += s * e.amount;
+    gain += s * (e.profit ?? 0);
+  }
+  return sold > 0 ? Math.round((gain / sold) * 1000) / 10 : null;
+}
+
 export function totals(parties: RParty[], events: REvent[], from: string, to: string): Totals {
   const ids = new Set(parties.map((p) => p.id));
   let opening = parties.reduce((a, p) => a + Number(p.opening_balance || 0), 0);
-  let sales = 0, bills = 0, returns = 0, received = 0;
+  let sales = 0, bills = 0, returns = 0, received = 0, profit = 0;
   for (const e of events) {
     if (!ids.has(e.party_id)) continue;
     const signed = e.kind === 'bill' ? e.amount : -e.amount;
@@ -40,10 +89,13 @@ export function totals(parties: RParty[], events: REvent[], from: string, to: st
         sales += e.amount;
         bills += 1;
       } else if (e.kind === 'return') returns += e.amount;
-      else received += e.amount;
+      else {
+        received += e.amount;
+        profit += e.profit ?? 0;
+      }
     }
   }
-  return { opening: round(opening), sales: round(sales), bills, returns: round(returns), received: round(received), closing: round(opening + sales - returns - received) };
+  return { opening: round(opening), sales: round(sales), bills, returns: round(returns), received: round(received), profit: round(profit), closing: round(opening + sales - returns - received) };
 }
 
 /** Years that have activity, plus the current year, newest first. */
@@ -53,10 +105,12 @@ export function yearsOf(events: REvent[], current: number): number[] {
   return [...s].filter((y) => y > 2000).sort((a, b) => b - a);
 }
 
-export function buildReport(parties: RParty[], events: REvent[], opts: { year: number; month: number; party: string; current: number }) {
+export function buildReport(parties: RParty[], rawEvents: REvent[], opts: { year: number; month: number; party: string; current: number }) {
+  const events = withPayProfit(rawEvents);
   const scope = opts.party ? parties.filter((p) => p.id === opts.party) : parties;
+  const scopeIds = new Set(scope.map((p) => p.id));
   const [from, to] = periodOf(opts.year, opts.month);
-  const summary = totals(scope, events, from, to);
+  const summary = { ...totals(scope, events, from, to), margin: marginOf(events.filter((e) => scopeIds.has(e.party_id)), to) };
   const months = MONTHS.map((name, i) => {
     const [f, t] = periodOf(opts.year, i + 1);
     return { month: i + 1, name, ...totals(scope, events, f, t) };
@@ -67,7 +121,7 @@ export function buildReport(parties: RParty[], events: REvent[], opts: { year: n
   });
   // Customer-wise for the chosen period (customers with nothing to show are left out).
   const customers = scope
-    .map((p) => ({ id: p.id, name: p.name, city: p.city, ...totals([p], events, from, to) }))
+    .map((p) => ({ id: p.id, name: p.name, city: p.city, margin: marginOf(events.filter((e) => e.party_id === p.id), to), ...totals([p], events, from, to) }))
     .filter((c) => c.opening || c.sales || c.returns || c.received || c.closing)
     .sort((a, b) => b.closing - a.closing || b.sales - a.sales || a.name.localeCompare(b.name));
   return { from, to, summary, months, years, customers, yearList: yearsOf(events, opts.current) };

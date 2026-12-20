@@ -391,6 +391,12 @@ await check('admin: sales report — month, year and customer-wise sales, receiv
   assert.match(dec.body, /14,00,000/, 'December sales');
   assert.match(dec.body, /4,00,000/, 'December received');
   assert.match(dec.body, /10,00,000/, 'closing baaki');
+  // profit only on money received: Ruby Red line 100 × (5000 − cost 2000) = 3,00,000 profit on 10,00,000 billed → 30%;
+  // payments of 2,00,000 + 2,00,000 in December → 1,20,000 profit earned; margin by month end 3,00,000 / 14,00,000 = 21.4%
+  assert.match(dec.body, /Profit earned/);
+  assert.match(dec.body, /1,20,000/, 'profit earned on payments received');
+  assert.match(dec.body, /21\.4%/, 'profit margin');
+  assert.ok(!/₹2,000\b/.test(dec.body), 'cost price is never shown');
   const y27 = await get('/admin/khata/report?year=2027', 'admin-token');
   assert.match(y27.body, /Year 2027/);
   assert.match(y27.body, /10,47,500/, 'baaki at the end of 2027 = 10,00,000 + 1,07,500 − 40,000 − 20,000');

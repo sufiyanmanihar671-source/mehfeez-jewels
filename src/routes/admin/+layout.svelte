@@ -17,7 +17,7 @@
     { href: '/admin', label: 'Dashboard', short: 'Home', icon: 'home', exact: true },
     { href: '/admin/customers', label: 'Customers', short: 'Customers', icon: 'user', count: data.pendingCount },
     { href: '/admin/products', label: 'Products & Prices', short: 'Products', icon: 'designs' },
-    { href: '/admin/khata', label: 'Credit Billing', short: 'Billing', icon: 'handshake' },
+    { href: '/admin/khata', label: 'Udhaar Khata', short: 'Khata', icon: 'handshake' },
     { href: '/admin/enquiries', label: 'Enquiries', short: 'Enquiries', icon: 'mail', count: data.newEnquiries },
     { href: '/admin/invoices', label: 'GST Invoices', short: 'Invoices', icon: 'tag' },
     { href: '/admin/categories', label: 'Categories', short: 'Categories', icon: 'grid' },

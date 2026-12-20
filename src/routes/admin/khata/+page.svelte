@@ -11,11 +11,11 @@
   });
 </script>
 
-<Seo title="Credit billing — Admin" noindex />
+<Seo title="Udhaar khata — Admin" noindex />
 
 <div class="toolbar">
   <div>
-    <h1>Credit billing</h1>
+    <h1>Udhaar khata</h1>
     <p class="muted sub">Shop bills on credit and payments — every customer’s bills are numbered 1, 2, 3 … Separate from GST invoices.</p>
   </div>
   <div class="acts">
@@ -26,11 +26,11 @@
 
 <div class="sum">
   <div class="due">
-    <span class="l">Total due (to receive)</span>
+    <span class="l">Total baaki (to receive)</span>
     <span class="v">{formatPrice(data.totalDue)}</span>
   </div>
   <div>
-    <span class="l">Customers with dues</span>
+    <span class="l">Customers with baaki</span>
     <span class="v small">{data.dueCount}</span>
   </div>
 </div>
@@ -66,7 +66,7 @@
       <input id="p-addr" name="address" value={v.address ?? ''} />
     </div>
     <div class="old">
-      <p class="old-h">Old balance <span class="muted">(amount due from before — leave empty if none)</span></p>
+      <p class="old-h">Old balance <span class="muted">(purana baaki, from before the khata — leave empty if none)</span></p>
       <div>
         <div class="field">
           <label for="p-open">Amount due ₹</label>
@@ -89,7 +89,7 @@
   <button class="btn btn--sm" type="submit">Search</button>
 </form>
 <nav class="chips" aria-label="Show">
-  <a class="btn btn--sm" class:btn--outline={data.show !== 'due' || data.q} href="/admin/khata">With dues</a>
+  <a class="btn btn--sm" class:btn--outline={data.show !== 'due' || data.q} href="/admin/khata">With baaki</a>
   <a class="btn btn--sm" class:btn--outline={data.show !== 'all' || data.q} href="/admin/khata?show=all">All customers ({data.allCount})</a>
 </nav>
 
@@ -111,7 +111,7 @@
     </a>
   {:else}
     <p class="muted empty">
-      {#if data.q}No customer matches “{data.q}”.{:else if data.show === 'due'}Nothing due — everyone has paid. <a href="/admin/khata?show=all">See all customers</a>{:else}No customers yet — tap “+ Customer”.{/if}
+      {#if data.q}No customer matches “{data.q}”.{:else if data.show === 'due'}No baaki — everyone has paid. <a href="/admin/khata?show=all">See all customers</a>{:else}No customers yet — tap “+ Customer”.{/if}
     </p>
   {/each}
 </div>

@@ -4,7 +4,7 @@
 
   // Which admin section the missing page belongs to, so the button goes back to the right list.
   const SECTIONS: [RegExp, string, string, string][] = [
-    [/^\/admin\/khata/, '/admin/khata', 'Credit billing', 'This customer, bill or return was not found. It may have been deleted, or the link is old.'],
+    [/^\/admin\/khata/, '/admin/khata', 'Udhaar khata', 'This customer, bill or return was not found. It may have been deleted, or the link is old.'],
     [/^\/admin\/products/, '/admin/products', 'Products', 'This design was not found. It may have been deleted, or the link is old.'],
     [/^\/admin\/invoices/, '/admin/invoices', 'Invoices', 'This invoice was not found. The link may be old.'],
     [/^\/admin\/customers/, '/admin/customers', 'Customers', 'This customer account was not found. It may have been deleted.'],

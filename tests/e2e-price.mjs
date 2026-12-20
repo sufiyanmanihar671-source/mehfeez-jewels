@@ -470,7 +470,7 @@ await check('admin: bulk upload creates a draft design with colours, prices, cos
   // A deleted customer's old link shows a clear admin message (not the shop's 404).
   const gone = await get('/admin/khata/00000000-0000-4000-8000-000000000999', 'admin-token');
   assert.equal(gone.status, 404);
-  assert.match(gone.body, /Back to Credit billing/);
+  assert.match(gone.body, /Back to Udhaar khata/);
   assert.ok(!/Browse collections/.test(gone.body));
   const home = await get('/', undefined);
   assert.match(home.headers.get('permissions-policy') ?? '', /microphone=\(\)/);

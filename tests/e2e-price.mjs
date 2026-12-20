@@ -384,6 +384,24 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   }
 });
 
+await check('admin: sales report — month, year and customer-wise sales, received and baaki (admin only)', async () => {
+  const dec = await get('/admin/khata/report?year=2026&month=12', 'admin-token');
+  assert.equal(dec.status, 200);
+  assert.match(dec.body, /December 2026/);
+  assert.match(dec.body, /14,00,000/, 'December sales');
+  assert.match(dec.body, /4,00,000/, 'December received');
+  assert.match(dec.body, /10,00,000/, 'closing baaki');
+  const y27 = await get('/admin/khata/report?year=2027', 'admin-token');
+  assert.match(y27.body, /Year 2027/);
+  assert.match(y27.body, /10,47,500/, 'baaki at the end of 2027 = 10,00,000 + 1,07,500 − 40,000 − 20,000');
+  const sana = await get('/admin/khata/report?year=2027&party=a2222222-2222-4222-8222-222222222222', 'admin-token');
+  assert.match(sana.body, /Sana Collection/);
+  assert.match(sana.body, /47,500/);
+  const cust = await get('/admin/khata/report', 'approved-token');
+  assert.notEqual(cust.status, 200, 'customers cannot open the report');
+  assert.ok(!/14,00,000/.test(cust.body));
+});
+
 await check('admin: credit bill above stock warns; ticking "add the extra" adds the missing pieces, then saves', async () => {
   const post = (fields) => {
     const fd = new FormData();

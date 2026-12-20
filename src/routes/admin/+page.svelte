@@ -29,6 +29,7 @@
     { href: '/admin/invoices/new', label: 'New GST bill', icon: 'tag' as const },
     { href: '/admin/khata', label: 'Udhaar khata', icon: 'handshake' as const, sub: data.khataDue > 0 ? `${formatPrice(data.khataDue)} baaki` : '' },
     { href: '/admin/khata/bill/new', label: 'New credit bill', icon: 'box' as const },
+    { href: '/admin/khata/report', label: 'Sales report', icon: 'handshake' as const, sub: '' },
     { href: '/admin/customers?status=pending', label: 'Approve customers', icon: 'user' as const, count: s.customers_pending },
     { href: '/admin/enquiries?status=new', label: 'New enquiries', icon: 'mail' as const, count: s.enquiries_new }
   ]);

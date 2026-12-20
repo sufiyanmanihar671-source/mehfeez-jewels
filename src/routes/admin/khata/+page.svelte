@@ -19,6 +19,7 @@
     <p class="muted sub">Shop bills on credit and payments — every customer’s bills are numbered 1, 2, 3 … Separate from GST invoices.</p>
   </div>
   <div class="acts">
+    <a class="btn btn--sm btn--outline" href="/admin/khata/report">📊 Sales report</a>
     <button class="btn btn--sm btn--outline" type="button" onclick={() => (adding = !adding)}>+ Customer</button>
     <a class="btn btn--sm" href="/admin/khata/bill/new">+ New bill</a>
   </div>

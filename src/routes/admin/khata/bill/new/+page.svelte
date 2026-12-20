@@ -127,7 +127,13 @@
     const pk = pickOf(r);
     return !!pk && pk.stock !== null && Number(r.qty) > pk.stock;
   };
-  const overCount = $derived(rows.filter(over).length);
+  const overRows = $derived(rows.filter(over));
+  const overCount = $derived(overRows.length);
+  // Ticked after checking the shelf: the extra pieces are added to stock when the bill is saved.
+  let addStock = $state(false);
+  $effect(() => {
+    if (!overCount) addStock = false;
+  });
   const amount = (r: Row) => (Number(r.qty) || 0) * (Number(r.rate) || 0);
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
   const partyName = $derived(data.parties.find((p) => p.id === party)?.name ?? '');
@@ -232,7 +238,7 @@
         <div class="c">
           <label class="mini" for={`q${i}`}>{r.unit === 'kg' ? 'Kg' : 'Qty'}</label>
           <input id={`q${i}`} name="item_qty" type="number" inputmode="decimal" min={r.unit === 'kg' ? '0.001' : '1'} step={r.unit === 'kg' ? '0.001' : '1'} bind:value={r.qty} placeholder={r.unit === 'kg' ? '0.000' : '0'} class:bad={over(r)} aria-invalid={over(r)} />
-          {#if over(r)}<span class="over">Only {pickOf(r)?.stock} in stock</span>{/if}
+          {#if over(r)}<span class="over">Only {pickOf(r)?.stock} in stock — check</span>{/if}
         </div>
         <div class="c">
           <label class="mini" for={`r${i}`}>Rate ₹{r.unit === 'kg' ? '/kg' : ''}</label>
@@ -252,6 +258,20 @@
     <input id="b-notes" name="notes" bind:value={notes} placeholder="e.g. Delivered by hand" />
   </div>
 
+  {#if overCount}
+    <div class="stockwarn" role="alert">
+      <p class="swt">⚠ More than the stock on {overCount === 1 ? '1 line' : `${overCount} lines`} — please check your shelf</p>
+      <ul>
+        {#each overRows as r (r.pick)}
+          {@const pk = pickOf(r)}
+          <li><strong>{pk?.sku} · {pk?.colour}</strong>: {pk?.stock} in stock, {Number(r.qty)} on this bill <span class="extra">({Number(r.qty) - (pk?.stock ?? 0)} extra)</span></li>
+        {/each}
+      </ul>
+      <p class="muted swh">If the count is wrong, lower the quantity on the red {overCount === 1 ? 'line' : 'lines'}. If you really have these pieces, tick below — the extra is added to stock (shown in the colour's stock history) and the bill is saved.</p>
+      <label class="swc"><input type="checkbox" name="add_stock" value="1" bind:checked={addStock} /> I checked — I have them. Add the extra to stock.</label>
+    </div>
+  {/if}
+
   <div class="foot">
     <dl class="sum">
       <dt>This bill</dt><dd>{formatPrice(total)}</dd>
@@ -261,9 +281,9 @@
       {/if}
     </dl>
     <div class="save">
-      {#if overCount}<p class="warn">Lower the quantity on {overCount === 1 ? 'the red line' : `the ${overCount} red lines`} — more than the stock.</p>{/if}
+      {#if overCount && !addStock}<p class="warn">Check the stock above to save.</p>{/if}
       {#if form?.message}<p class="warn">{form.message}</p>{/if}
-      <button class="btn" type="submit" disabled={busy || overCount > 0}>{busy ? 'Saving…' : 'Save bill'}</button>
+      <button class="btn" type="submit" disabled={busy || (overCount > 0 && !addStock)}>{busy ? 'Saving…' : 'Save bill'}</button>
     </div>
   </div>
 </form>
@@ -287,6 +307,13 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--burgundy); flex: none; }
   .item input.bad { border-color: #a3122b; background: #fff5f5; }
   .over { display: block; margin-top: 3px; font-size: 0.75rem; font-weight: 600; color: #a3122b; }
+  .stockwarn { border: 1px solid #e2b4bd; border-left: 4px solid #a3122b; border-radius: 10px; background: #fff7f7; padding: 12px 14px; display: grid; gap: 6px; }
+  .stockwarn ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 0.92rem; }
+  .swt { margin: 0; font-weight: 700; color: #a3122b; }
+  .swh { margin: 0; font-size: 0.85rem; }
+  .extra { color: #a3122b; font-weight: 600; }
+  .swc { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; margin-top: 2px; }
+  .swc input { width: 18px; height: 18px; accent-color: var(--burgundy); }
   .save { display: grid; gap: 6px; justify-items: end; }
   .warn { margin: 0; color: #a3122b; font-weight: 600; font-size: 0.88rem; text-align: right; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; }

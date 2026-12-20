@@ -62,16 +62,35 @@ export const actions: Actions = {
       else if (!(qty > 0)) message ||= `Line ${i + 1}: enter the quantity.`;
       else if (r.unit === 'pcs' && !Number.isInteger(qty)) message ||= `Line ${i + 1}: pieces must be a whole number (use Kg for weight).`;
       else if (!Number.isFinite(rate) || rate < 0 || r.rate.trim() === '') message ||= `Line ${i + 1}: enter the rate.`;
-      else items.push({ ...(/^[0-9a-f-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : {}), description: r.description.trim().slice(0, 200), unit: r.unit, qty, rate });
+      else items.push({ ...(/^[0-9a-z-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : {}), description: r.description.trim().slice(0, 200), unit: r.unit, qty, rate });
     });
     if (!items.length) message ||= 'Add at least one item.';
     if (message) return fail(400, { values, message });
+
+    // More on the bill than in stock: the admin checked the shelf and ticked "add the extra" —
+    // the missing pieces go into stock first (through admin_adjust_stock, with history), then the bill.
+    if (form.get('add_stock') === '1') {
+      const need = new Map<string, number>();
+      for (const it of items) if (it.variant_id) need.set(it.variant_id, (need.get(it.variant_id) ?? 0) + it.qty);
+      if (need.size) {
+        const { data: vs } = await supabase.from('product_variants').select('id, stock_quantity').in('id', [...need.keys()]);
+        for (const v of vs ?? []) {
+          const extra = (need.get(v.id) ?? 0) - Number(v.stock_quantity ?? 0);
+          if (extra <= 0) continue;
+          const { error: se } = await supabase.rpc('admin_adjust_stock', { p_variant: v.id, p_type: 'add', p_qty: extra, p_reason: 'Extra stock found while billing' });
+          if (se) {
+            console.error('bill add stock', se.code, se.message);
+            return fail(400, { values, message: 'The extra stock could not be added. Please try again.' });
+          }
+        }
+      }
+    }
 
     const { data: id, error } = await supabase.rpc('admin_create_credit_bill', { p: { party_id, bill_date, notes, items } });
     if (error) {
       console.error('credit bill', error.code, error.message);
       const m = /not enough stock: (\d+)/.exec(error.message);
-      return fail(400, { values, message: m ? `Not enough stock for one of the items (only ${m[1]} left). Lower the quantity.` : 'The bill could not be saved. Please check the items.' });
+      return fail(400, { values, message: m ? `Not enough stock for one of the items (only ${m[1]} left). Lower the quantity, or tick “I checked — add the extra to stock”.` : 'The bill could not be saved. Please check the items.' });
     }
     redirect(303, `/admin/khata/bill/${id}`);
   }

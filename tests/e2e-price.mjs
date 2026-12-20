@@ -384,6 +384,30 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   }
 });
 
+await check('admin: credit bill above stock warns; ticking "add the extra" adds the missing pieces, then saves', async () => {
+  const post = (fields) => {
+    const fd = new FormData();
+    for (const [k, v] of fields) fd.append(k, v);
+    return fetch(BASE + '/admin/khata/bill/new?/create', { method: 'POST', headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: fd }).then((r) => r.json());
+  };
+  const nb = await get('/admin/khata/bill/new', 'admin-token');
+  assert.equal(nb.status, 200);
+  const party = 'a1111111-1111-4111-8111-111111111111';
+  const line = [['party_id', party], ['bill_date', '2026-12-20'], ['item_description', 'MJ-NS-001 · Ruby Red'], ['item_variant', 'v1111111-1111-4111-8111-111111111111'], ['item_unit', 'pcs'], ['item_qty', '28'], ['item_rate', '100']];
+  const count = async () => (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((w) => w.table === 'rpc/admin_adjust_stock').length;
+  const before = await count();
+  // without the tick: no extra stock is added (the database still refuses an over-sale)
+  await post(line);
+  assert.equal(await count(), before, 'no stock added without the tick');
+  // with the tick: 28 on the bill, 25 in stock → 3 added, then the bill is created
+  const r = await post([...line, ['add_stock', '1']]);
+  assert.equal(r.type, 'redirect', JSON.stringify(r).slice(0, 300));
+  const writes = await (await fetch('http://127.0.0.1:54321/__writes')).json();
+  const add = writes.filter((w) => w.table === 'rpc/admin_adjust_stock').at(-1).rows[0];
+  assert.deepEqual([add.p_type, add.p_qty, add.p_variant], ['add', 3, 'v1111111-1111-4111-8111-111111111111']);
+  assert.match(add.p_reason, /Extra stock found while billing/);
+});
+
 await check('admin: bulk upload creates a draft design with colours, prices, costs and stock', async () => {
   const post = (path, fields, token = 'admin-token') => {
     const fd = new FormData();

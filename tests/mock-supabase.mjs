@@ -118,12 +118,13 @@ createServer(async (req, res) => {
     return send(res, 200, ids.map((id) => ({ id })));
   }
   if (req.method === 'GET' && table === 'product_images' && q.id) return user?.role === 'admin' ? send(res, 200, { storage_path: 'products/x/y.webp' }) : send(res, 406, { code: 'PGRST116', message: 'no rows' });
-  if (req.method === 'POST' && ['products', 'product_variants', 'product_prices', 'product_costs', 'product_images', 'rpc/admin_adjust_stock'].includes(table)) {
+  if (req.method === 'POST' && ['products', 'product_variants', 'product_prices', 'product_costs', 'product_images', 'rpc/admin_adjust_stock', 'rpc/admin_create_credit_bill'].includes(table)) {
     if (user?.role !== 'admin') return send(res, 401, { code: '42501', message: 'permission denied' });
     const data = JSON.parse(body || 'null');
     const list = (Array.isArray(data) ? data : [data]).map((r, i) => ({ id: `${table.slice(0, 3)}${writes.length}-${i}-0000-4000-8000-000000000000`.slice(0, 36), ...r }));
     if (table === 'products' && list.some((r) => [product.sku, product2.sku].includes(r.sku))) return send(res, 409, { code: '23505', message: 'duplicate key value violates unique constraint "products_sku_key"' });
     writes.push({ table, rows: list });
+    if (table === 'rpc/admin_create_credit_bill') return send(res, 200, 'b9999999-9999-4999-8999-999999999999');
     if (table.startsWith('rpc/')) return send(res, 200, null);
     return single ? send(res, 201, list[0]) : send(res, 201, list);
   }
@@ -144,7 +145,7 @@ createServer(async (req, res) => {
   else if (table === 'invoice_items') rows = user?.role === 'admin' ? invoiceItems : [];
   else if (table === 'product_costs') rows = user?.role === 'admin' ? [{ variant_id: 'v1111111-1111-4111-8111-111111111111', cost_price: 2000 }] : [];
   else if (table === 'invoice_settings') rows = user?.role === 'admin' ? [invoiceSettings] : [];
-  else if (table === 'product_variants') rows = user?.role === 'admin' && !q.product_id ? product.variants.map((v) => ({ ...v, product_id: product.id })).filter((v) => !q.id || v.id === q.id.replace('eq.', '')) : user?.role === 'admin' && q.id && q.product_id === `eq.${product.id}` ? product.variants.filter((v) => v.id === q.id.replace('eq.', '')) : [];
+  else if (table === 'product_variants') rows = user?.role === 'admin' && !q.product_id ? product.variants.map((v) => ({ ...v, product_id: product.id })).filter((v) => !q.id || (q.id.startsWith('in.(') ? q.id.slice(4, -1).split(',').includes(v.id) : v.id === q.id.replace('eq.', ''))) : user?.role === 'admin' && q.id && q.product_id === `eq.${product.id}` ? product.variants.filter((v) => v.id === q.id.replace('eq.', '')) : [];
   else if (table === 'enquiries') rows = [];
   else if (table === 'stock_movements')
     rows = user?.role === 'admin'

@@ -227,7 +227,7 @@
 
   <footer>
     <p class="thanks">Thank you for your business!</p>
-    <p class="fine">This is not a GST invoice.{#if data.shop.phone} For any query, call {data.shop.phone}.{/if}</p>
+    <p class="fine">This is not a GST invoice.{#if data.shop.phone}{" "}For any query, call {data.shop.phone}.{/if}</p>
   </footer>
 </article>
 

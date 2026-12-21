@@ -9,7 +9,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const { data: bill } = await supabase.from('credit_bills').select('*').eq('id', params.id).maybeSingle();
   if (!bill) error(404, 'Bill not found');
   const [{ data: items }, { data: party }, settings, all] = await Promise.all([
-    supabase.from('credit_bill_items').select('id, line_no, description, unit, qty, rate, amount').eq('bill_id', params.id).order('line_no'),
+    supabase.from('credit_bill_items').select('id, line_no, description, unit, qty, rate, list_rate, amount').eq('bill_id', params.id).order('line_no'),
     supabase.from('parties').select('id, name, phone, city, address, gstin').eq('id', bill.party_id).maybeSingle(),
     getSettings(supabase, true),
     accountEntries(supabase, bill.party_id)

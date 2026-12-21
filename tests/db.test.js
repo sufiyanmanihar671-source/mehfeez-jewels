@@ -545,3 +545,14 @@ test('hardening: trigger functions cannot be called through the API; profile rul
   const u = await as('authenticated', APPROVED, `update public.profiles set full_name = 'x' where id = $1 returning id`, [PENDING]);
   assert.equal(u.rows.length, 0);
 });
+
+test('khata bill discount: list_rate kept, amount uses the discounted rate, discount never above the rate', async () => {
+  const adm = (sql, params) => as('authenticated', ADMIN, sql, params);
+  const { rows: [party] } = await adm(`insert into public.parties (name) values ('Discount Traders') returning id`);
+  const { rows: [{ id: bill }] } = await adm(`select public.admin_create_credit_bill($1::jsonb) id`, [JSON.stringify({ party_id: party.id, items: [{ description: 'Necklace set', unit: 'pcs', qty: 10, rate: 1150, list_rate: 1250 }, { description: 'Chain', unit: 'pcs', qty: 2, rate: 500, list_rate: 500 }] })]);
+  const { rows: items } = await adm(`select rate, list_rate, amount from public.credit_bill_items where bill_id = $1 order by line_no`, [bill]);
+  assert.deepEqual(items.map((i) => [Number(i.rate), i.list_rate === null ? null : Number(i.list_rate), Number(i.amount)]), [[1150, 1250, 11500], [500, null, 1000]]);
+  const { rows: [b] } = await adm(`select total from public.credit_bills where id = $1`, [bill]);
+  assert.equal(Number(b.total), 12500);
+  await assert.rejects(adm(`select public.admin_create_credit_bill($1::jsonb)`, [JSON.stringify({ party_id: party.id, items: [{ description: 'X', unit: 'pcs', qty: 1, rate: 100, list_rate: 90 }] })]), /discount cannot be more/);
+});

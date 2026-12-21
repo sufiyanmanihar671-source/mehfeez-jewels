@@ -3,7 +3,7 @@
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
   import { amountInWords, inr } from '$lib/gst';
-  import { colourList, groupLines, groupRate, rateText, splitDescription } from '$lib/khataGroups';
+  import { discountText, groupLines, hasDiscount, listRateText, splitDescription } from '$lib/khataGroups';
   import { waLink } from '$lib/whatsapp';
   import { downloadBlob, safeFileName, sheetToPdf, shareFile } from '$lib/pdfShare';
   let { data, form } = $props();
@@ -13,7 +13,9 @@
   const digits = $derived((p?.phone ?? '').replace(/\D/g, ''));
   const wa = $derived(digits.length === 10 ? `91${digits}` : digits);
   const rs = (n: number) => formatPrice(n);
+  // The bill shows each design once with its total quantity (colours are not listed).
   const groups = $derived(groupLines(data.items));
+  const anyDisc = $derived(groups.some(hasDiscount));
   // Previous balance + this bill − goods returned from this bill. On the LATEST bill, payments
   // received after it (and returns from older bills after it) come off too = today's balance.
   const paidAfterTotal = $derived(data.paidAfter.reduce((a, e) => a + e.amount, 0));
@@ -28,16 +30,16 @@
       `Mehfeez Jewels — Bill No. ${b.bill_no}, dated ${formatDate(b.bill_date)}`,
       '',
       ...groupLines(data.items).map((g) => {
-        const rate = groupRate(g);
-        const name = g.design ? `${g.design} (${g.lines.length > 1 ? (rate === null ? g.lines.map((l) => `${l.colour} ${Number(l.qty)} × ${rs(Number(l.rate))}`).join(' · ') : colourList(g)) : g.lines[0].colour})` : g.lines[0].description;
-        return `• ${name} — ${qtyText({ qty: g.qty, unit: g.unit })}${rate === null ? '' : ` × ${rs(rate)}`} = ${rs(g.amount)}`;
+        const name = g.design ?? g.lines[0].description;
+        const disc = discountText(g, (n) => rs(n));
+        return `• ${name} — ${qtyText({ qty: g.qty, unit: g.unit })} × ${listRateText(g, (n) => rs(n))}${disc ? ` (discount ${disc} each)` : ''} = ${rs(g.amount)}`;
       }),
       `Bill total: ${rs(Number(b.total))}`,
       '',
       `Previous balance: ${rs(data.base)}`,
       ...data.since.map((l) => `Less: ${l.kind === 'pay' ? 'Payment received' : 'Goods returned'} ${formatDate(l.date)}${l.kind === 'pay' ? ` (${l.label.replace(/^Payment · /, '')})` : ''}: −${rs(l.amount)}`),
       `This bill: +${rs(Number(b.total))}`,
-      ...data.returns.map((rt) => `Less: Goods returned ${formatDate(rt.date)} (${rt.lines.map((l) => `${qtyText(l)}${l.unit === 'kg' ? '' : ' pcs'} ${splitDescription(l.description).colour ?? l.description}`).join(', ')}): −${rs(rt.amount)}`),
+      ...data.returns.map((rt) => `Less: Goods returned ${formatDate(rt.date)} (${rt.lines.map((l) => `${qtyText(l)}${l.unit === 'kg' ? '' : ' pcs'} ${splitDescription(l.description).design ?? l.description}`).join(', ')}): −${rs(rt.amount)}`),
       ...data.paidAfter.map((l) => `Less: Payment received ${formatDate(l.date)} (${method(l.label)}): −${rs(l.amount)}`),
       ...data.otherReturnsAfter.map((l) => `Less: Goods returned ${formatDate(l.date)} (earlier bill): −${rs(l.amount)}`),
       `${data.paidAfter.length || data.otherReturnsAfter.length ? `Balance due as on ${formatDate(today)}` : 'Total balance due'}: ${rs(dueHere)}`,
@@ -141,25 +143,23 @@
   </section>
 
   <table class="items">
-    <thead><tr><th class="sr">#</th><th>Item</th><th class="n">Qty</th><th class="n">Rate (₹)</th><th class="n">Amount (₹)</th></tr></thead>
+    <thead><tr><th class="sr">#</th><th>Item</th><th class="n">Qty</th><th class="n">Rate (₹)</th>{#if anyDisc}<th class="n">Discount (₹)</th>{/if}<th class="n">Amount (₹)</th></tr></thead>
     <tbody>
       {#each groups as g, gi (gi)}
         {@const i = g.lines[0]}
-        {@const rate = groupRate(g)}
         <tr>
           <td class="sr">{gi + 1}</td>
-          <td>
-            {#if g.design}<span class="dn">{g.design}</span><span class="cols">{#each g.lines as l (l.line_no)}<span class="chip">{l.colour} <b>× {Number(l.qty)}</b>{#if rate === null} <i>@ {inr(Number(l.rate))}</i>{/if}</span>{/each}</span>{:else}<span class="dn">{i.description}</span>{/if}
-          </td>
+          <td><span class="dn">{g.design ?? i.description}</span></td>
           <td class="n">{qtyText({ qty: g.qty, unit: g.unit })}</td>
-          <td class="n">{rateText(g, inr)}</td>
+          <td class="n">{listRateText(g, inr)}</td>
+          {#if anyDisc}<td class="n">{discountText(g, inr) || '–'}</td>{/if}
           <td class="n amt">{inr(g.amount)}</td>
         </tr>
       {/each}
     </tbody>
     <tfoot>
-      {#if Number(b.round_off)}<tr class="ro"><td colspan="4" class="n">Round off</td><td class="n">{inr(Number(b.round_off))}</td></tr>{/if}
-      <tr class="grand"><td colspan="4" class="n">Bill total</td><td class="n">₹ {inr(Number(b.total))}</td></tr>
+      {#if Number(b.round_off)}<tr class="ro"><td colspan={anyDisc ? 5 : 4} class="n">Round off</td><td class="n">{inr(Number(b.round_off))}</td></tr>{/if}
+      <tr class="grand"><td colspan={anyDisc ? 5 : 4} class="n">Bill total</td><td class="n">₹ {inr(Number(b.total))}</td></tr>
     </tfoot>
   </table>
 
@@ -254,10 +254,6 @@
   .items .sr { width: 28px; color: #8a7676; }
   .dn { display: block; font-weight: 600; color: #302323; }
   .amt { font-weight: 600; }
-  .cols { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-  .chip { display: inline-block; padding: 1px 8px; border: 1px solid rgba(48, 35, 35, 0.18); border-radius: 999px; font-size: 0.76rem; color: #302323; background: #fff; white-space: nowrap; }
-  .chip i { font-style: normal; color: #5c4a4a; }
-  .chip b { color: var(--burgundy); font-weight: 600; }
   .n { text-align: right !important; white-space: nowrap; }
   tfoot td { padding: 8px 10px; border: 0; }
   .ro td { color: #5c4a4a; }
@@ -322,7 +318,6 @@
     .items { font-size: 9.5pt; }
     .items th { font-size: 7.5pt; padding: 6px 8px; }
     .items td { padding: 6px 8px; }
-    .chip { font-size: 7.5pt; }
     .bottom { grid-template-columns: minmax(0, 1fr) 85mm; gap: 8mm; }
     .left { order: 0; }
     .acc { font-size: 9.5pt; }

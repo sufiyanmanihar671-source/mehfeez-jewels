@@ -110,16 +110,7 @@
   <div>
     <h2>Fill the Excel sheet</h2>
     <p class="muted">One row per colour. Repeat the same SKU, name and category on every colour of a design.</p>
-    <div class="tbl-wrap">
-      <table class="demo">
-        <thead><tr><th>SKU</th><th>Design name</th><th>Category</th><th>Colour</th><th>Selling price</th><th>Cost price</th><th>Stock</th></tr></thead>
-        <tbody>
-          <tr><td>MJ-BR-101</td><td>Kundan Bridal Set</td><td>Bridal Jewellery</td><td>Ruby Red</td><td>1250</td><td>800</td><td>20</td></tr>
-          <tr><td>MJ-BR-101</td><td>Kundan Bridal Set</td><td>Bridal Jewellery</td><td>White</td><td>1250</td><td>800</td><td>15</td></tr>
-          <tr><td>MJ-BR-102</td><td>Polki Choker</td><td>Choker Sets</td><td>Pink</td><td>950</td><td>600</td><td>10</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <p class="muted small">Columns: SKU · Design name · Category · Colour · Selling price · Cost price · Stock.</p>
     <p class="muted small">Material and Description columns are optional. Category must match a name in Admin › Categories (for a subcategory: <i>Main › Sub</i>).</p>
     <button class="btn btn--outline" type="button" onclick={downloadTemplate}>⬇ Download blank Excel sheet</button>
   </div>
@@ -192,8 +183,6 @@
   .grow { display: grid; gap: 10px; min-width: 0; }
   .step > div { min-width: 0; }
   .tbl-wrap { overflow-x: auto; margin: 8px 0; }
-  .demo { font-size: 0.8rem; min-width: 560px; }
-  .demo th, .demo td { padding: 6px 8px; white-space: nowrap; }
   .small { font-size: 0.8rem; }
   .drop { display: block; padding: 16px; border: 2px dashed rgba(101, 13, 38, 0.35); border-radius: 12px; background: #fdf8f9; text-align: center; cursor: pointer; font-weight: 600; color: var(--burgundy); }
   .drop input { display: block; margin: 0 auto 6px; max-width: 100%; }

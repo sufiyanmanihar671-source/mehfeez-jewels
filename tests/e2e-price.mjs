@@ -332,7 +332,10 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b.body, /not a GST invoice/);
   assert.match(b.body, /Indian Rupees Ten Lakh Only/, 'amount in words');
   assert.match(b.body, /Previous balance/, 'the bill shows the previous balance');
-  assert.match(b.body, /Ruby Red <b[^>]*>× 100/, 'colours are shown under the design');
+  assert.ok(!/Ruby Red|Emerald/.test(b.body.replace(/<script[\s\S]*?<\/script>/g, '')), 'colours are not shown on the bill');
+  assert.match(b.body, /Royal Kundan Bridal Set<\/span><\/td>\s*<td[^>]*>200<\/td>/, 'one line per design with the total quantity');
+  assert.match(b.body, /Discount \(₹\)/, 'discount column when a line has a discount');
+  assert.match(b.body, /0\.00 – 500\.00|500\.00/, 'discount per piece');
   assert.ok(!/Account summary/.test(b.body), 'no long account summary on the bill');
   // bill 2 carries the old 6 lakh forward: previous balance + this bill = 10 lakh
   const b2 = await get('/admin/khata/bill/b2222222-2222-4222-8222-222222222222', 'admin-token');
@@ -382,6 +385,22 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
       assert.ok(!x.body.includes('Raju Jewellers') && !x.body.includes('10,00,000'), `${path} leaked khata to ${token ?? 'guests'}`);
     }
   }
+});
+
+await check('admin: credit bill line discount — ₹ or % off, bill keeps the old rate as list rate', async () => {
+  const post = (fields) => {
+    const fd = new FormData();
+    for (const [k, v] of fields) fd.append(k, v);
+    return fetch(BASE + '/admin/khata/bill/new?/create', { method: 'POST', headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: fd }).then((r) => r.json());
+  };
+  const base = [['party_id', 'a1111111-1111-4111-8111-111111111111'], ['bill_date', '2026-12-21']];
+  const line = (desc, qty, rate, disc, type) => [['item_description', desc], ['item_variant', ''], ['item_unit', 'pcs'], ['item_qty', qty], ['item_rate', rate], ['item_disc', disc], ['item_disc_type', type]];
+  const r = await post([...base, ...line('Necklace set', '10', '1250', '100', 'rs'), ...line('Chain', '4', '500', '10', 'pct'), ...line('Ring', '2', '300', '', 'rs')]);
+  assert.equal(r.type, 'redirect', JSON.stringify(r).slice(0, 300));
+  const w = (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((x) => x.table === 'rpc/admin_create_credit_bill').at(-1).rows[0].p.items;
+  assert.deepEqual(w.map((i) => [i.rate, i.list_rate ?? null]), [[1150, 1250], [450, 500], [300, null]]);
+  const bad = await post([...base, ...line('Ring', '1', '100', '150', 'rs')]);
+  assert.equal(bad.type, 'failure', 'discount above the rate is refused');
 });
 
 await check('admin: sales report — month, year and customer-wise sales, received and baaki (admin only)', async () => {

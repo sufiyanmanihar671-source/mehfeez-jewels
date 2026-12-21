@@ -6,7 +6,7 @@
  *       White      1 × 1,150 = 1,150
  * Catalogue lines are saved as "SKU · Design name · Colour"; anything else is a plain line.
  */
-export type Line = { line_no: number; description: string; unit?: string | null; qty: number | string; rate: number | string; amount: number | string };
+export type Line = { line_no: number; description: string; unit?: string | null; qty: number | string; rate: number | string; amount: number | string; list_rate?: number | string | null };
 export type Group<T extends Line> = { design: string | null; lines: (T & { colour: string | null })[]; qty: number; amount: number; unit: string };
 
 export function splitDescription(description: string): { design: string | null; colour: string | null } {
@@ -45,5 +45,28 @@ export const rateText = <T extends Line>(g: Group<T>, fmt: (n: number) => string
   const r = g.lines.map((l) => Number(l.rate));
   const lo = Math.min(...r);
   const hi = Math.max(...r);
+  return lo === hi ? fmt(lo) : `${fmt(lo)} – ${fmt(hi)}`;
+};
+
+/** Price before the discount (the rate when there is no discount). */
+const listOf = (l: Line) => (l.list_rate === null || l.list_rate === undefined ? Number(l.rate) : Number(l.list_rate));
+
+/** Any line of the group has a discount. */
+export const hasDiscount = <T extends Line>(g: Group<T>) => g.lines.some((l) => listOf(l) > Number(l.rate));
+
+/** Rate before the discount: "1,250.00", or a range when colours differ. */
+export const listRateText = <T extends Line>(g: Group<T>, fmt: (n: number) => string) => {
+  const r = g.lines.map(listOf);
+  const lo = Math.min(...r);
+  const hi = Math.max(...r);
+  return lo === hi ? fmt(lo) : `${fmt(lo)} – ${fmt(hi)}`;
+};
+
+/** Discount per piece / kg: "100.00", a range, or '' when none. */
+export const discountText = <T extends Line>(g: Group<T>, fmt: (n: number) => string) => {
+  const d = g.lines.map((l) => Math.round((listOf(l) - Number(l.rate)) * 100) / 100);
+  const lo = Math.min(...d);
+  const hi = Math.max(...d);
+  if (hi <= 0) return '';
   return lo === hi ? fmt(lo) : `${fmt(lo)} – ${fmt(hi)}`;
 };

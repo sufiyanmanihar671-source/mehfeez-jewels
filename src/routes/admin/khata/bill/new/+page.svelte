@@ -236,13 +236,13 @@
         <div class="dhead">
           <strong>{sp.design}</strong>
           <span class="dacts">
-            <button type="button" class="discbtn" class:on={openDisc[sp.design ?? '']} onclick={() => (openDisc[sp.design ?? ''] = !openDisc[sp.design ?? ''])}>% Discount on all</button>
+            <button type="button" class="discbtn" class:on={openDisc[sp.design ?? ''] || Number(r.disc) > 0} onclick={() => (openDisc[sp.design ?? ''] = !openDisc[sp.design ?? ''])}>% Discount</button>
             <button type="button" class="linkbtn" onclick={() => removeDesign(sp.design ?? '')}>Remove design</button>
           </span>
         </div>
-        {#if openDisc[sp.design ?? '']}
+        {#if openDisc[sp.design ?? ''] || Number(r.disc) > 0}
           <div class="discrow">
-            <label for={`dd${i}`}>Discount on every colour</label>
+            <label for={`dd${i}`}>Discount on this design</label>
             <input id={`dd${i}`} type="number" inputmode="decimal" min="0" step="0.01" value={r.disc ?? ''} placeholder="0" oninput={(e) => setDesignDisc(sp.design ?? '', e.currentTarget.value, r.discType ?? 'rs')} />
             <select aria-label="Discount type" value={r.discType ?? 'rs'} onchange={(e) => setDesignDisc(sp.design ?? '', r.disc ?? '', e.currentTarget.value === 'pct' ? 'pct' : 'rs')}>
               <option value="rs">₹ per pc</option>
@@ -287,7 +287,9 @@
           <input id={`r${i}`} name="item_rate" type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.rate} placeholder="0" />
           <input type="hidden" name="item_disc" value={r.disc ?? ''} />
           <input type="hidden" name="item_disc_type" value={r.discType ?? 'rs'} />
-          {#if r.showDisc || Number(r.disc) > 0}
+          {#if sp?.colour}
+            {#if Number(r.disc) > 0}<span class="disc">{discText(r)}</span>{/if}
+          {:else if r.showDisc || Number(r.disc) > 0}
             <span class="discin">
               <input type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.disc} placeholder="Disc" aria-label={`Discount on item ${i + 1}`} />
               <select bind:value={r.discType} aria-label="Discount type"><option value="rs">₹</option><option value="pct">%</option></select>

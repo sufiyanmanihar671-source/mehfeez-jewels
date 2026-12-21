@@ -40,10 +40,10 @@
       `Dear ${p?.name ?? 'Customer'},`,
       `Mehfeez Jewels — Bill No. ${b.bill_no}, dated ${formatDate(b.bill_date)}`,
       '',
-      ...groupLines(data.items).map((g) => {
+      ...groupLines(data.items).map((g, gi) => {
         const name = g.design ?? g.lines[0].description;
         const disc = discountText(g, (n) => rs(n));
-        return `• ${name} — ${qtyText({ qty: g.qty, unit: g.unit })} × ${listRateText(g, (n) => rs(n))}${disc ? ` (discount ${disc} each)` : ''} = ${rs(g.amount)}`;
+        return `${gi + 1}. ${name} — ${qtyText({ qty: g.qty, unit: g.unit })} × ${listRateText(g, (n) => rs(n))}${disc ? ` (discount ${disc} each)` : ''} = ${rs(g.amount)}`;
       }),
       `Bill total: ${rs(Number(b.total))}`,
       '',
@@ -154,7 +154,7 @@
   </section>
 
   <table class="items">
-    <thead><tr><th class="sr">#</th><th>Design</th><th class="n">Qty</th><th class="n">Rate (₹)</th>{#if anyDisc}<th class="n">Disc / pc (₹)</th>{/if}<th class="n">Amount (₹)</th></tr></thead>
+    <thead><tr><th class="sr">Sr. No.</th><th>Design</th><th class="n">Qty</th><th class="n">Rate (₹)</th>{#if anyDisc}<th class="n">Disc / pc (₹)</th>{/if}<th class="n">Amount (₹)</th></tr></thead>
     <tbody>
       {#each groups as g, gi (gi)}
         {@const i = g.lines[0]}
@@ -268,7 +268,7 @@
   .items { font-size: 0.92rem; }
   .items th { padding: 9px 10px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; color: var(--burgundy); background: #fbf3f5; border-top: 2px solid var(--burgundy); border-bottom: 1px solid rgba(101, 13, 38, 0.3); }
   .items td { padding: 10px; vertical-align: top; border-bottom: 1px solid rgba(48, 35, 35, 0.1); }
-  .items .sr { width: 28px; color: #8a7676; }
+  .items .sr { width: 56px; text-align: center !important; font-weight: 700; color: #302323; }
   .dn { font-weight: 600; color: #302323; }
   .sku { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 6px; background: #fbf3f5; border: 1px solid rgba(101, 13, 38, 0.2); color: var(--burgundy); font-weight: 700; font-size: 0.85em; }
   .items tbody tr:nth-child(even) td { background: #fdfaf7; }
@@ -319,7 +319,7 @@
     .items { font-size: 0.82rem; }
     .items th, .items td { padding: 7px 3px; }
     .items th { font-size: 0.62rem; letter-spacing: 0.04em; }
-    .items .sr { width: 16px; }
+    .items .sr { width: 30px; }
     .items td:nth-child(2) { min-width: 84px; }
     .items td.n { font-size: 0.74rem; }
     .items th { white-space: normal; }

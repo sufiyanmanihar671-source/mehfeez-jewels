@@ -334,7 +334,9 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b.body, /Previous balance/, 'the bill shows the previous balance');
   assert.ok(!/Ruby Red|Emerald/.test(b.body.replace(/<script[\s\S]*?<\/script>/g, '')), 'colours are not shown on the bill');
   assert.match(b.body, /Royal Kundan Bridal Set<\/span><\/td>\s*<td[^>]*>200<\/td>/, 'one line per design with the total quantity');
-  assert.match(b.body, /Discount \(₹\)/, 'discount column when a line has a discount');
+  assert.match(b.body, /Disc \/ pc/, 'discount column when a line has a discount');
+  assert.match(b.body, /Less: Discount/, 'discount total in the bill footer');
+  assert.match(b.body, /Total quantity/);
   assert.match(b.body, /0\.00 – 500\.00|500\.00/, 'discount per piece');
   assert.ok(!/Account summary/.test(b.body), 'no long account summary on the bill');
   // bill 2 carries the old 6 lakh forward: previous balance + this bill = 10 lakh

@@ -16,6 +16,17 @@
   // The bill shows each design once with its total quantity (colours are not listed).
   const groups = $derived(groupLines(data.items));
   const anyDisc = $derived(groups.some(hasDiscount));
+  const listOf = (l: { rate: number | string; list_rate?: number | string | null }) => (l.list_rate === null || l.list_rate === undefined ? Number(l.rate) : Number(l.list_rate));
+  // Bill before the discount, the discount given, and total pieces.
+  const gross = $derived(data.items.reduce((a, l) => a + Number(l.qty) * listOf(l), 0));
+  const discTotal = $derived(Math.round((gross - data.items.reduce((a, l) => a + Number(l.amount), 0)) * 100) / 100);
+  const pcs = $derived(data.items.filter((l) => (l.unit ?? 'pcs') !== 'kg').reduce((a, l) => a + Number(l.qty), 0));
+  const kgs = $derived(data.items.filter((l) => l.unit === 'kg').reduce((a, l) => a + Number(l.qty), 0));
+  // "10030 · Necklace Set" → number + name
+  const parts = (d: string) => {
+    const i = d.indexOf(' · ');
+    return i > 0 ? { no: d.slice(0, i), name: d.slice(i + 3) } : { no: '', name: d };
+  };
   // Previous balance + this bill − goods returned from this bill. On the LATEST bill, payments
   // received after it (and returns from older bills after it) come off too = today's balance.
   const paidAfterTotal = $derived(data.paidAfter.reduce((a, e) => a + e.amount, 0));
@@ -143,13 +154,14 @@
   </section>
 
   <table class="items">
-    <thead><tr><th class="sr">#</th><th>Item</th><th class="n">Qty</th><th class="n">Rate (₹)</th>{#if anyDisc}<th class="n">Discount (₹)</th>{/if}<th class="n">Amount (₹)</th></tr></thead>
+    <thead><tr><th class="sr">#</th><th>Design</th><th class="n">Qty</th><th class="n">Rate (₹)</th>{#if anyDisc}<th class="n">Disc / pc (₹)</th>{/if}<th class="n">Amount (₹)</th></tr></thead>
     <tbody>
       {#each groups as g, gi (gi)}
         {@const i = g.lines[0]}
+        {@const nm = parts(g.design ?? i.description)}
         <tr>
           <td class="sr">{gi + 1}</td>
-          <td><span class="dn">{g.design ?? i.description}</span></td>
+          <td>{#if nm.no}<span class="sku">{nm.no}</span>{/if}<span class="dn">{nm.name}</span></td>
           <td class="n">{qtyText({ qty: g.qty, unit: g.unit })}</td>
           <td class="n">{listRateText(g, inr)}</td>
           {#if anyDisc}<td class="n">{discountText(g, inr) || '–'}</td>{/if}
@@ -158,6 +170,11 @@
       {/each}
     </tbody>
     <tfoot>
+      <tr class="tq"><td></td><td>Total quantity</td><td class="n">{[pcs ? `${pcs} pcs` : '', kgs ? `${Math.round(kgs * 1000) / 1000} kg` : ''].filter(Boolean).join(' + ')}</td><td colspan={anyDisc ? 3 : 2}></td></tr>
+      {#if discTotal > 0}
+        <tr class="ro"><td colspan={anyDisc ? 5 : 4} class="n">Total before discount</td><td class="n">{inr(gross)}</td></tr>
+        <tr class="dsc"><td colspan={anyDisc ? 5 : 4} class="n">Less: Discount</td><td class="n">− {inr(discTotal)}</td></tr>
+      {/if}
       {#if Number(b.round_off)}<tr class="ro"><td colspan={anyDisc ? 5 : 4} class="n">Round off</td><td class="n">{inr(Number(b.round_off))}</td></tr>{/if}
       <tr class="grand"><td colspan={anyDisc ? 5 : 4} class="n">Bill total</td><td class="n">₹ {inr(Number(b.total))}</td></tr>
     </tfoot>
@@ -183,7 +200,7 @@
                 <span class="back">
                   {#each rt.lines as l (l.line_no)}
                     {@const sp = splitDescription(l.description)}
-                    <span><b>{qtyText(l)}{l.unit === 'kg' ? '' : ' pcs'}</b> {sp.colour ? `${sp.colour} (${sp.design})` : l.description}</span>
+                    <span><b>{qtyText(l)}{l.unit === 'kg' ? '' : ' pcs'}</b> {sp.design ?? l.description}</span>
                   {/each}
                 </span>
               </th>
@@ -252,12 +269,16 @@
   .items th { padding: 9px 10px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; color: var(--burgundy); background: #fbf3f5; border-top: 2px solid var(--burgundy); border-bottom: 1px solid rgba(101, 13, 38, 0.3); }
   .items td { padding: 10px; vertical-align: top; border-bottom: 1px solid rgba(48, 35, 35, 0.1); }
   .items .sr { width: 28px; color: #8a7676; }
-  .dn { display: block; font-weight: 600; color: #302323; }
+  .dn { font-weight: 600; color: #302323; }
+  .sku { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 6px; background: #fbf3f5; border: 1px solid rgba(101, 13, 38, 0.2); color: var(--burgundy); font-weight: 700; font-size: 0.85em; }
+  .items tbody tr:nth-child(even) td { background: #fdfaf7; }
+  .tq td { font-size: 0.85rem; font-weight: 600; color: #5c4a4a; border-top: 1px solid rgba(48, 35, 35, 0.15); }
+  .dsc td { color: #1d6b38; font-weight: 600; }
   .amt { font-weight: 600; }
   .n { text-align: right !important; white-space: nowrap; }
   tfoot td { padding: 8px 10px; border: 0; }
   .ro td { color: #5c4a4a; }
-  .grand td { font-weight: 700; font-size: 1.05rem; color: var(--burgundy); border-top: 2px solid var(--burgundy); }
+  .grand td { font-weight: 700; font-size: 1.1rem; color: #fff; background: var(--burgundy); }
   .bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 24px; align-items: start; }
   .left { display: grid; gap: 14px; }
   .words { margin: 0; font-size: 0.9rem; font-weight: 500; }
@@ -325,6 +346,6 @@
     .due strong { font-size: 13pt; }
     thead { display: table-header-group; }
     tr, .bottom, .to, footer, .top { break-inside: avoid; }
-    .items th, .meta th, .due, .acc .sub th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .items th, .meta th, .due, .grand td, .sku, .acc .sub th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>

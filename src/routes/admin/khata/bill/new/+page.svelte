@@ -152,6 +152,16 @@
       x.discType = type;
     }
   }
+  // One discount on every item of the bill (each item can still be changed after).
+  let allOpen = $state(false);
+  let allDisc = $state('');
+  let allType = $state<'rs' | 'pct'>('rs');
+  function applyAll() {
+    for (const x of rows) if (x.description.trim() && String(x.rate ?? '').trim()) {
+      x.disc = allDisc;
+      x.discType = allType;
+    }
+  }
   const discText = (r: Row) => (Number(r.disc) > 0 ? (r.discType === 'pct' ? `${Number(r.disc)}% off` : `₹${Number(r.disc)} off`) + ` → ₹${netRate(r)}` : '');
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
   const partyName = $derived(data.parties.find((p) => p.id === party)?.name ?? '');
@@ -296,6 +306,18 @@
     <button type="button" class="addrow" onclick={() => rows.push(blank())}>+ Add item</button>
   </div>
 
+  <div class="alldisc">
+    {#if allOpen}
+      <label for="all-disc">Discount on all items</label>
+      <input id="all-disc" type="number" inputmode="decimal" min="0" step="0.01" bind:value={allDisc} placeholder="0" />
+      <select aria-label="Discount type" bind:value={allType}><option value="rs">₹ per pc</option><option value="pct">%</option></select>
+      <button type="button" class="btn btn--sm" onclick={applyAll}>Apply to all</button>
+      <button type="button" class="linkbtn" onclick={() => { allDisc = ''; applyAll(); allOpen = false; }}>Remove all discounts</button>
+    {:else}
+      <button type="button" class="discbtn" onclick={() => (allOpen = true)}>% Discount on whole bill</button>
+    {/if}
+  </div>
+
   <div class="field">
     <label for="b-notes">Note (optional)</label>
     <input id="b-notes" name="notes" bind:value={notes} placeholder="e.g. Delivered by hand" />
@@ -359,6 +381,10 @@
   .swc input { width: 18px; height: 18px; accent-color: var(--burgundy); }
   .save { display: grid; gap: 6px; justify-items: end; }
   .warn { margin: 0; color: #a3122b; font-weight: 600; font-size: 0.88rem; text-align: right; }
+  .alldisc { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px dashed rgba(101, 13, 38, 0.3); border-radius: 10px; background: #fbf7f2; }
+  .alldisc label { font-weight: 600; color: var(--burgundy); font-size: 0.9rem; }
+  .alldisc input { width: 100px; min-height: 38px; padding: 4px 8px; border-radius: 8px; }
+  .alldisc select { min-height: 38px; padding: 4px 8px; border-radius: 8px; }
   .dacts { display: inline-flex; align-items: center; gap: 12px; }
   .discbtn { border: 1px solid rgba(101, 13, 38, 0.35); background: #fff; color: var(--burgundy); font: inherit; font-size: 0.78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
   .discbtn.on, .discbtn:hover { background: #fbf3f5; }

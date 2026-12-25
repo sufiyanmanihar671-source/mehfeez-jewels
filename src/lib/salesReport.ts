@@ -3,9 +3,8 @@
  * Bills (+), goods returns (−) and payments received (−) are counted only when not cancelled.
  * A customer's old balance (from before the khata) counts as before every period.
  *
- * Profit is counted only on money RECEIVED: each payment earns
- *   payment × the customer's profit margin on the goods billed to them up to that day
- * where margin = (selling amount − cost) ÷ selling amount, net of goods returns. Cost comes from
+ * Profit is counted when the BILL is made (goods returned take their profit off).
+ * Margin = (selling amount − cost) ÷ selling amount, net of goods returns. Cost comes from
  * the cost price in Products; a piece item without one counts cost = price before discount × (100 − margin)%.
  * Kg items never add profit — their sale is shown separately (kgSales).
  */
@@ -20,7 +19,7 @@ export type Totals = {
   bills: number; // number of bills
   returns: number; // goods returns
   received: number; // payments received
-  profit: number; // profit earned on the payments received
+  profit: number; // profit on the bills of the period (minus goods returned), counted when the bill is made
   kgSales: number; // sale of kg items (bills − returns), shown separately; no profit is counted on kg
   kgQty: number; // kg sold (bills − returns)
   closing: number; // balance at the end of the period
@@ -91,17 +90,15 @@ export function totals(parties: RParty[], events: REvent[], from: string, to: st
       if (e.kind === 'bill') {
         sales += e.amount;
         bills += 1;
+        profit += e.profit ?? 0; // profit counts as soon as the bill is made
         kgSales += e.kgAmount ?? 0;
         kgQty += e.kgQty ?? 0;
       } else if (e.kind === 'return') {
         returns += e.amount;
+        profit -= e.profit ?? 0; // goods back: their profit comes off
         kgSales -= e.kgAmount ?? 0;
         kgQty -= e.kgQty ?? 0;
-      }
-      else {
-        received += e.amount;
-        profit += e.profit ?? 0;
-      }
+      } else received += e.amount;
     }
   }
   return { opening: round(opening), sales: round(sales), bills, returns: round(returns), received: round(received), profit: round(profit), kgSales: round(kgSales), kgQty: Math.round(kgQty * 1000) / 1000, closing: round(opening + sales - returns - received) };
@@ -115,7 +112,7 @@ export function yearsOf(events: REvent[], current: number): number[] {
 }
 
 export function buildReport(parties: RParty[], rawEvents: REvent[], opts: { year: number; month: number; party: string; current: number }) {
-  const events = withPayProfit(rawEvents);
+  const events = rawEvents;
   const scope = opts.party ? parties.filter((p) => p.id === opts.party) : parties;
   const scopeIds = new Set(scope.map((p) => p.id));
   const [from, to] = periodOf(opts.year, opts.month);

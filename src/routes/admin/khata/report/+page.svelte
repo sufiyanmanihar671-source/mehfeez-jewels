@@ -45,20 +45,20 @@
       line('Customer', whoName),
       line('Made on', data.today),
       '',
-      line('Opening baaki', 'Sales', 'Bills', 'Kg sales', 'Kg sold', 'Returns', 'Received', 'Profit earned', 'Profit margin %', 'Closing baaki'),
+      line('Opening baaki', 'Sales', 'Bills', 'Kg sales', 'Kg sold', 'Returns', 'Received', 'Profit', 'Profit margin %', 'Closing baaki'),
       line(s.opening, s.sales, s.bills, s.kgSales, s.kgQty, s.returns, s.received, Math.round(s.profit), s.margin, s.closing),
       '',
       line(`Month by month ${data.year}`),
-      line('Month', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Returns', 'Received', 'Profit earned', 'Baaki at month end'),
+      line('Month', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Returns', 'Received', 'Profit', 'Baaki at month end'),
       ...data.months.map((m) => line(m.name, m.bills, m.sales, m.kgSales, m.kgQty, m.returns, m.received, Math.round(m.profit), m.closing)),
       line('Total', sum(data.months, 'bills'), sum(data.months, 'sales'), sum(data.months, 'returns'), sum(data.months, 'received'), Math.round(sum(data.months, 'profit')), data.months[11].closing),
       '',
       line(`Customer-wise — ${periodName}`),
-      line('Customer', 'City', 'Opening baaki', 'Bills', 'Sales', 'Returns', 'Received', 'Profit margin %', 'Profit earned', 'Closing baaki'),
+      line('Customer', 'City', 'Opening baaki', 'Bills', 'Sales', 'Returns', 'Received', 'Profit margin %', 'Profit', 'Closing baaki'),
       ...data.customers.map((c) => line(c.name, c.city, c.opening, c.bills, c.sales, c.returns, c.received, c.margin, Math.round(c.profit), c.closing)),
       '',
       line('Year by year'),
-      line('Year', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Returns', 'Received', 'Profit earned', 'Baaki at year end'),
+      line('Year', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Returns', 'Received', 'Profit', 'Baaki at year end'),
       ...data.years.map((y) => line(y.year, y.bills, y.sales, y.kgSales, y.kgQty, y.returns, y.received, Math.round(y.profit), y.closing))
     ];
     const blob = new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -139,9 +139,9 @@
     <span class="h">{s.kgQty ? `${kg(s.kgQty)} · ` : ''}in sales · no profit counted</span>
   </div>
   <div class="kpi gain">
-    <span class="l">Profit earned</span>
+    <span class="l">Profit</span>
     <span class="v">{formatPrice(s.profit)}</span>
-    <span class="h">on money received{s.margin === null ? '' : ` · ${s.margin}% margin`}</span>
+    <span class="h">on bills of this period{s.margin === null ? '' : ` · ${s.margin}% margin`}</span>
   </div>
   <div class="kpi main">
     <span class="l">Closing baaki</span>
@@ -149,7 +149,7 @@
     <span class="h">still to receive at period end</span>
   </div>
 </section>
-<p class="formula muted">Opening baaki + Sales − Returns − Received = Closing baaki. Profit is counted only on payments received. Piece items use the cost price in Products, or the margin below; kg items count no profit.</p>
+<p class="formula muted">Opening baaki + Sales − Returns − Received = Closing baaki. Profit is counted as soon as a bill is made (goods returned take it off). Piece items use the cost price in Products, or the margin below; kg items count no profit.</p>
 <form class="margin no-print" method="POST" action="?/margin" use:enhance={() => async ({ update }) => update({ reset: false })}>
   <label for="mg">Profit margin for piece items without a cost price</label>
   <span class="mgin"><input id="mg" name="margin" type="number" inputmode="decimal" min="0" max="95" step="0.5" value={data.margin} /> %</span>
@@ -167,7 +167,7 @@
   <div class="scroll">
     <table class="rep">
       <thead>
-        <tr><th>Month</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit earned</th><th class="n">Baaki at month end</th></tr>
+        <tr><th>Month</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at month end</th></tr>
       </thead>
       <tbody>
         {#each data.months as m (m.month)}
@@ -204,7 +204,7 @@
     <div class="scroll">
       <table class="rep">
         <thead>
-          <tr><th>Customer</th><th class="n">Opening</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Margin</th><th class="n">Profit earned</th><th class="n">Closing baaki</th></tr>
+          <tr><th>Customer</th><th class="n">Opening</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Margin</th><th class="n">Profit</th><th class="n">Closing baaki</th></tr>
         </thead>
         <tbody>
           {#each data.customers as c (c.id)}
@@ -240,7 +240,7 @@
   <div class="scroll">
     <table class="rep">
       <thead>
-        <tr><th>Year</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit earned</th><th class="n">Baaki at year end</th></tr>
+        <tr><th>Year</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at year end</th></tr>
       </thead>
       <tbody>
         {#each data.years as y (y.year)}

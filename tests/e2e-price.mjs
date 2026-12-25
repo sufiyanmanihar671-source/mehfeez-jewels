@@ -431,12 +431,12 @@ await check('admin: sales report — month, year and customer-wise sales, receiv
   assert.match(dec.body, /14,00,000/, 'December sales');
   assert.match(dec.body, /4,00,000/, 'December received');
   assert.match(dec.body, /10,00,000/, 'closing baaki');
-  // profit only on money received. Bill 1: Ruby Red 100 × (5000 − cost 2000) = 3,00,000; Emerald has no cost
-  // price → margin 40% of its price before discount (5500) → cost 3300 → 100 × 1700 = 1,70,000. 4,70,000 on 10,00,000 = 47%;
-  // payments 2,00,000 + 2,00,000 in December (before bill 2) → 1,88,000 earned. Bill 2 (loose jhumka 1000 × 400, no cost)
-  // → 1,60,000 more profit → margin by month end 6,30,000 / 14,00,000 = 45%.
-  assert.match(dec.body, /Profit earned/);
-  assert.match(dec.body, /1,88,000/, 'profit earned on payments received');
+  // Profit counts when the bill is made. Bill 1: Ruby Red 100 × (5000 − cost 2000) = 3,00,000; Emerald (no cost price)
+  // → 40% margin on its price before discount (5500) → cost 3300 → 100 × 1700 = 1,70,000. Bill 2: loose jhumka
+  // 1000 × 400, no cost → cost 240 → 1,60,000. December profit 6,30,000 on 14,00,000 = 45%.
+  assert.match(dec.body, />Profit</);
+  assert.ok(!/money received/.test(dec.body));
+  assert.match(dec.body, /6,30,000/, 'profit of the December bills');
   assert.match(dec.body, /45%/, 'profit margin');
   assert.match(dec.body, /Profit margin for piece items without a cost price/);
   assert.ok(!/₹2,000\b/.test(dec.body), 'cost price is never shown');

@@ -7,7 +7,7 @@
   let { data, form } = $props();
 
   type Row = { description: string; variant_id: string; product_id?: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string; disc?: string; discType?: 'rs' | 'pct'; showDisc?: boolean; noCost?: boolean };
-  const blank = (): Row => ({ description: '', variant_id: '', unit: 'pcs', qty: '', rate: '', disc: '', discType: 'rs' });
+  const blank = (): Row => ({ description: '', variant_id: '', unit: 'pcs', qty: '', rate: '', disc: '', discType: 'pct' });
   // Start values (after a failed save, keep what was typed).
   const start = untrack(() => ({
     rows: (form?.values?.items as Row[] | undefined)?.length ? (form!.values!.items as Row[]) : [blank(), blank()],
@@ -86,7 +86,7 @@
     rate: p.rate !== null ? String(p.rate) : '',
     pick: p.key,
     disc: '',
-    discType: 'rs'
+    discType: 'pct'
   });
   async function focusQty(i: number) {
     await tick();
@@ -156,7 +156,7 @@
   // One discount on every item of the bill (each item can still be changed after).
   let allOpen = $state(false);
   let allDisc = $state('');
-  let allType = $state<'rs' | 'pct'>('rs');
+  let allType = $state<'rs' | 'pct'>('pct');
   function applyAll() {
     for (const x of rows) if (x.unit !== 'kg' && x.description.trim() && String(x.rate ?? '').trim()) {
       x.disc = allDisc;
@@ -244,8 +244,8 @@
         {#if openDisc[sp.design ?? ''] || Number(r.disc) > 0}
           <div class="discrow">
             <label for={`dd${i}`}>Discount on this design</label>
-            <input id={`dd${i}`} type="number" inputmode="decimal" min="0" step="0.01" value={r.disc ?? ''} placeholder="0" oninput={(e) => setDesignDisc(sp.design ?? '', e.currentTarget.value, r.discType ?? 'rs')} />
-            <select aria-label="Discount type" value={r.discType ?? 'rs'} onchange={(e) => setDesignDisc(sp.design ?? '', r.disc ?? '', e.currentTarget.value === 'pct' ? 'pct' : 'rs')}>
+            <input id={`dd${i}`} type="number" inputmode="decimal" min="0" step="0.01" value={r.disc ?? ''} placeholder="0" oninput={(e) => setDesignDisc(sp.design ?? '', e.currentTarget.value, r.discType ?? 'pct')} />
+            <select aria-label="Discount type" value={r.discType ?? 'pct'} onchange={(e) => setDesignDisc(sp.design ?? '', r.disc ?? '', e.currentTarget.value === 'pct' ? 'pct' : 'rs')}>
               <option value="rs">₹ per pc</option>
               <option value="pct">%</option>
             </select>
@@ -289,7 +289,7 @@
           <input id={`r${i}`} name="item_rate" type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.rate} placeholder="0" />
           <input type="hidden" name="item_disc" value={r.unit === 'kg' ? '' : (r.disc ?? '')} />
           <input type="hidden" name="item_nocost" value={r.unit !== 'kg' && r.noCost ? '1' : ''} />
-          <input type="hidden" name="item_disc_type" value={r.discType ?? 'rs'} />
+          <input type="hidden" name="item_disc_type" value={r.discType ?? 'pct'} />
           {#if sp?.colour}
             {#if Number(r.disc) > 0}<span class="disc">{discText(r)}</span>{/if}
           {:else if r.unit === 'kg'}
@@ -297,7 +297,7 @@
           {:else if r.showDisc || Number(r.disc) > 0}
             <span class="discin">
               <input type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.disc} placeholder="Disc" aria-label={`Discount on item ${i + 1}`} />
-              <select bind:value={r.discType} aria-label="Discount type"><option value="rs">₹</option><option value="pct">%</option></select>
+              <select bind:value={r.discType} aria-label="Discount type"><option value="pct">%</option><option value="rs">₹</option></select>
             </span>
             {#if Number(r.disc) > 0}<span class="disc">{discText(r)}</span>{/if}
           {:else}
@@ -320,7 +320,7 @@
     {#if allOpen}
       <label for="all-disc">Discount on all piece items</label>
       <input id="all-disc" type="number" inputmode="decimal" min="0" step="0.01" bind:value={allDisc} placeholder="0" />
-      <select aria-label="Discount type" bind:value={allType}><option value="rs">₹ per pc</option><option value="pct">%</option></select>
+      <select aria-label="Discount type" bind:value={allType}><option value="pct">%</option><option value="rs">₹ per pc</option></select>
       <button type="button" class="btn btn--sm" onclick={applyAll}>Apply to all</button>
       <button type="button" class="linkbtn" onclick={() => { allDisc = ''; applyAll(); allOpen = false; }}>Remove all discounts</button>
     {:else}

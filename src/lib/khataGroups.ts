@@ -70,3 +70,16 @@ export const discountText = <T extends Line>(g: Group<T>, fmt: (n: number) => st
   if (hi <= 0) return '';
   return lo === hi ? fmt(lo) : `${fmt(lo)} – ${fmt(hi)}`;
 };
+
+/** Discount as a percent of the price before the discount: "10%", a range, or '' when none. */
+export const discountPctText = <T extends Line>(g: Group<T>) => {
+  const d = g.lines.map((l) => {
+    const list = listOf(l);
+    return list > 0 ? Math.round(((list - Number(l.rate)) / list) * 10000) / 100 : 0;
+  });
+  const lo = Math.min(...d);
+  const hi = Math.max(...d);
+  if (hi <= 0) return '';
+  const f = (n: number) => `${Number(n.toFixed(2))}%`;
+  return lo === hi ? f(lo) : `${f(lo)} – ${f(hi)}`;
+};

@@ -3,7 +3,7 @@
   import Seo from '$lib/components/Seo.svelte';
   import { formatDate, formatPrice } from '$lib/format';
   import { amountInWords, inr } from '$lib/gst';
-  import { discountText, groupLines, hasDiscount, listRateText, splitDescription } from '$lib/khataGroups';
+  import { discountPctText, groupLines, hasDiscount, listRateText, splitDescription } from '$lib/khataGroups';
   import { waLink } from '$lib/whatsapp';
   import { downloadBlob, safeFileName, sheetToPdf, shareFile } from '$lib/pdfShare';
   let { data, form } = $props();
@@ -42,8 +42,8 @@
       '',
       ...groupLines(data.items).map((g, gi) => {
         const name = g.design ?? g.lines[0].description;
-        const disc = discountText(g, (n) => rs(n));
-        return `${gi + 1}. ${name} — ${qtyText({ qty: g.qty, unit: g.unit })} × ${listRateText(g, (n) => rs(n))}${disc ? ` (discount ${disc} each)` : ''} = ${rs(g.amount)}`;
+        const disc = discountPctText(g);
+        return `${gi + 1}. ${name} — ${qtyText({ qty: g.qty, unit: g.unit })} × ${listRateText(g, (n) => rs(n))}${disc ? ` (less ${disc})` : ''} = ${rs(g.amount)}`;
       }),
       `Bill total: ${rs(Number(b.total))}`,
       '',
@@ -154,7 +154,7 @@
   </section>
 
   <table class="items">
-    <thead><tr><th class="sr">Sr. No.</th><th>Design</th><th class="n">Qty</th><th class="n">Rate (₹)</th>{#if anyDisc}<th class="n">Disc / pc (₹)</th>{/if}<th class="n">Amount (₹)</th></tr></thead>
+    <thead><tr><th class="sr">Sr. No.</th><th>Design</th><th class="n">Qty</th><th class="n">Rate (₹)</th>{#if anyDisc}<th class="n">Disc %</th>{/if}<th class="n">Amount (₹)</th></tr></thead>
     <tbody>
       {#each groups as g, gi (gi)}
         {@const i = g.lines[0]}
@@ -164,7 +164,7 @@
           <td>{#if nm.no}<span class="sku">{nm.no}</span>{/if}<span class="dn">{nm.name}</span></td>
           <td class="n">{qtyText({ qty: g.qty, unit: g.unit })}</td>
           <td class="n">{listRateText(g, inr)}</td>
-          {#if anyDisc}<td class="n">{discountText(g, inr) || '–'}</td>{/if}
+          {#if anyDisc}<td class="n">{discountPctText(g) || '–'}</td>{/if}
           <td class="n amt">{inr(g.amount)}</td>
         </tr>
       {/each}

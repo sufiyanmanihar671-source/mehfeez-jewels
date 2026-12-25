@@ -416,7 +416,7 @@
 
   /* The bill: a fixed A4-width sheet (794px = A4 at 96dpi), boxed like a standard tax invoice.
      One spacing scale: cells 8px/10px, bars 5px/10px, table cells 7px/8px. */
-  .sheet { position: relative; width: 794px; box-sizing: border-box; background: #fff; color: #302323; padding: 24px 28px 18px; font-size: 11px; line-height: 1.45; border: 1px solid #e8dccf; }
+  .sheet { position: relative; width: 794px; box-sizing: border-box; background: #fff; color: #302323; padding: 24px 28px 18px; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; font-size: 11px; line-height: 1.45; font-variant-numeric: tabular-nums lining-nums; border: 1px solid #e8dccf; }
   .sheet p { margin: 0; }
   .title { text-align: center; font-weight: 700; font-size: 15px; letter-spacing: 0.02em; margin-bottom: 8px !important; }
   .box { border: 1px solid #302323; }

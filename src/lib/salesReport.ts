@@ -11,7 +11,7 @@
 
 export type RParty = { id: string; name: string; city: string | null; opening_balance: number };
 /** profit: for a bill, its profit (amount − cost of costed lines); for a return, the profit given back. */
-export type REvent = { party_id: string; date: string; kind: 'bill' | 'return' | 'pay'; amount: number; profit?: number; kgAmount?: number; kgQty?: number };
+export type REvent = { party_id: string; date: string; kind: 'bill' | 'return' | 'pay'; amount: number; profit?: number; kgAmount?: number; kgQty?: number; noCost?: number };
 
 export type Totals = {
   opening: number; // balance at the start of the period
@@ -22,6 +22,7 @@ export type Totals = {
   profit: number; // profit on the bills of the period (minus goods returned), counted when the bill is made
   kgSales: number; // sale of kg items (bills − returns), shown separately; no profit is counted on kg
   kgQty: number; // kg sold (bills − returns)
+  noCostSales: number; // sale of piece items marked "Cost not known" (no profit counted)
   closing: number; // balance at the end of the period
 };
 
@@ -81,7 +82,7 @@ export function marginOf(events: REvent[], to: string): number | null {
 export function totals(parties: RParty[], events: REvent[], from: string, to: string): Totals {
   const ids = new Set(parties.map((p) => p.id));
   let opening = parties.reduce((a, p) => a + Number(p.opening_balance || 0), 0);
-  let sales = 0, bills = 0, returns = 0, received = 0, profit = 0, kgSales = 0, kgQty = 0;
+  let sales = 0, bills = 0, returns = 0, received = 0, profit = 0, kgSales = 0, kgQty = 0, noCostSales = 0;
   for (const e of events) {
     if (!ids.has(e.party_id)) continue;
     const signed = e.kind === 'bill' ? e.amount : -e.amount;
@@ -93,15 +94,17 @@ export function totals(parties: RParty[], events: REvent[], from: string, to: st
         profit += e.profit ?? 0; // profit counts as soon as the bill is made
         kgSales += e.kgAmount ?? 0;
         kgQty += e.kgQty ?? 0;
+        noCostSales += e.noCost ?? 0;
       } else if (e.kind === 'return') {
         returns += e.amount;
         profit -= e.profit ?? 0; // goods back: their profit comes off
         kgSales -= e.kgAmount ?? 0;
         kgQty -= e.kgQty ?? 0;
+        noCostSales -= e.noCost ?? 0;
       } else received += e.amount;
     }
   }
-  return { opening: round(opening), sales: round(sales), bills, returns: round(returns), received: round(received), profit: round(profit), kgSales: round(kgSales), kgQty: Math.round(kgQty * 1000) / 1000, closing: round(opening + sales - returns - received) };
+  return { opening: round(opening), sales: round(sales), bills, returns: round(returns), received: round(received), profit: round(profit), kgSales: round(kgSales), kgQty: Math.round(kgQty * 1000) / 1000, noCostSales: round(noCostSales), closing: round(opening + sales - returns - received) };
 }
 
 /** Years that have activity, plus the current year, newest first. */

@@ -402,6 +402,10 @@ await check('admin: credit bill line discount — ₹ or % off, bill keeps the o
   assert.equal(r.type, 'redirect', JSON.stringify(r).slice(0, 300));
   const w = (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((x) => x.table === 'rpc/admin_create_credit_bill').at(-1).rows[0].p.items;
   assert.deepEqual(w.map((i) => [i.rate, i.list_rate ?? null]), [[1150, 1250], [450, 500], [300, null]]);
+  // "Cost not known" tick: saved for piece items, ignored for kg
+  await post([...base, ...line('Loose jhumka', '50', '100', '', 'rs'), ['item_nocost', '1']]);
+  const nc = (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((x) => x.table === 'rpc/admin_create_credit_bill').at(-1).rows[0].p.items[0];
+  assert.equal(nc.no_cost, true);
   // kg items never get a discount
   await post([...base, ['item_description', 'Silver chain'], ['item_variant', ''], ['item_unit', 'kg'], ['item_qty', '2.5'], ['item_rate', '3000'], ['item_disc', '10'], ['item_disc_type', 'pct']]);
   const kgLine = (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((x) => x.table === 'rpc/admin_create_credit_bill').at(-1).rows[0].p.items[0];
@@ -432,12 +436,13 @@ await check('admin: sales report — month, year and customer-wise sales, receiv
   assert.match(dec.body, /4,00,000/, 'December received');
   assert.match(dec.body, /10,00,000/, 'closing baaki');
   // Profit counts when the bill is made. Bill 1: Ruby Red 100 × (5000 − cost 2000) = 3,00,000; Emerald (no cost price)
-  // → 40% margin on its price before discount (5500) → cost 3300 → 100 × 1700 = 1,70,000. Bill 2: loose jhumka
-  // 1000 × 400, no cost → cost 240 → 1,60,000. December profit 6,30,000 on 14,00,000 = 45%.
+  // → 40% margin on its price before discount (5500) → cost 3300 → 100 × 1700 = 1,70,000. Bill 2: loose jhumka is
+  // marked "Cost not known" → no profit, shown as Sales without cost (4,00,000). December profit 4,70,000 on 14,00,000 = 33.6%.
   assert.match(dec.body, />Profit</);
   assert.ok(!/money received/.test(dec.body));
-  assert.match(dec.body, /6,30,000/, 'profit of the December bills');
-  assert.match(dec.body, /45%/, 'profit margin');
+  assert.match(dec.body, /4,70,000/, 'profit of the December bills');
+  assert.match(dec.body, /33\.6%/, 'profit margin');
+  assert.match(dec.body, /Sales without cost/);
   assert.match(dec.body, /Profit margin for piece items without a cost price/);
   assert.ok(!/₹2,000\b/.test(dec.body), 'cost price is never shown');
   const y27 = await get('/admin/khata/report?year=2027', 'admin-token');

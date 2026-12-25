@@ -32,7 +32,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     all<{ id: string; party_id: string; bill_date: string; total: number }>((f, t) => supabase.from('credit_bills').select('id, party_id, bill_date, total').eq('status', 'issued').order('id').range(f, t)),
     all<{ party_id: string; pay_date: string; amount: number }>((f, t) => supabase.from('party_payments').select('party_id, pay_date, amount').eq('status', 'received').order('id').range(f, t)),
     all<{ id: string; party_id: string; return_date: string; total: number }>((f, t) => supabase.from('credit_returns').select('id, party_id, return_date, total').eq('status', 'received').order('id').range(f, t)),
-    all<{ id: string; bill_id: string; product_id: string | null; variant_id: string | null; unit: string | null; qty: number; rate: number; list_rate: number | null; amount: number }>((f, t) => supabase.from('credit_bill_items').select('id, bill_id, product_id, variant_id, unit, qty, rate, list_rate, amount').order('id').range(f, t)),
+    all<{ id: string; bill_id: string; product_id: string | null; variant_id: string | null; unit: string | null; qty: number; rate: number; list_rate: number | null; amount: number; no_cost: boolean | null }>((f, t) => supabase.from('credit_bill_items').select('id, bill_id, product_id, variant_id, unit, qty, rate, list_rate, amount, no_cost').order('id').range(f, t)),
     all<{ return_id: string; bill_item_id: string; unit: string | null; qty: number; amount: number }>((f, t) => supabase.from('credit_return_items').select('return_id, bill_item_id, unit, qty, amount').order('return_id').range(f, t)),
     // Cost price per colour (admin-only) — used only to work out profit, never shown.
     all<{ variant_id: string; product_id: string; cost_price: number }>((f, t) => supabase.from('product_costs').select('variant_id, product_id, cost_price').order('variant_id').range(f, t))
@@ -56,7 +56,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   // Profit of one bill line: selling amount − qty × cost (only when the colour has a cost price).
   // Profit of one bill line (per piece): selling rate − cost. Cost = the cost price in Products,
   // else price before discount × (100 − margin)%. Kg lines add no profit; their sale is counted apart.
-  const lineProfit = new Map<string, { perPc: number | null; kg: boolean }>();
+  const lineProfit = new Map<string, { perPc: number | null; kg: boolean; noCost?: boolean; price?: number }>();
+  const billNoCost = new Map<string, number>();
   const billProfit = new Map<string, number>();
   const billKg = new Map<string, { amt: number; qty: number }>();
   for (const i of items) {
@@ -69,6 +70,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       billKg.set(i.bill_id, k);
       continue;
     }
+    if (i.no_cost) {
+      // "Cost not known": the sale counts, profit does not.
+      lineProfit.set(i.id, { perPc: null, kg: false, noCost: true, price: qty > 0 ? Number(i.amount) / qty : 0 });
+      billNoCost.set(i.bill_id, (billNoCost.get(i.bill_id) ?? 0) + Number(i.amount));
+      continue;
+    }
     const known = i.variant_id ? costOf.get(i.variant_id) : i.product_id ? designCost(i.product_id) : undefined;
     const list = i.list_rate === null || i.list_rate === undefined ? Number(i.rate) : Number(i.list_rate);
     const cost = known ?? list * (1 - margin / 100);
@@ -78,6 +85,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   }
   const returnProfit = new Map<string, number>();
   const returnKg = new Map<string, { amt: number; qty: number }>();
+  const returnNoCost = new Map<string, number>();
   for (const r of retItems) {
     const lp = lineProfit.get(r.bill_item_id);
     if (lp?.kg || r.unit === 'kg') {
@@ -85,12 +93,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       k.amt += Number(r.amount);
       k.qty += Number(r.qty);
       returnKg.set(r.return_id, k);
-    } else if (lp?.perPc !== null && lp?.perPc !== undefined) returnProfit.set(r.return_id, (returnProfit.get(r.return_id) ?? 0) + lp.perPc * Number(r.qty));
+    } else if (lp?.noCost) returnNoCost.set(r.return_id, (returnNoCost.get(r.return_id) ?? 0) + Number(r.amount));
+    else if (lp?.perPc !== null && lp?.perPc !== undefined) returnProfit.set(r.return_id, (returnProfit.get(r.return_id) ?? 0) + lp.perPc * Number(r.qty));
   }
   const events: REvent[] = [
-    ...bills.map((b) => ({ party_id: b.party_id, date: String(b.bill_date), kind: 'bill' as const, amount: Number(b.total), profit: billProfit.get(b.id) ?? 0, kgAmount: billKg.get(b.id)?.amt ?? 0, kgQty: billKg.get(b.id)?.qty ?? 0 })),
+    ...bills.map((b) => ({ party_id: b.party_id, date: String(b.bill_date), kind: 'bill' as const, amount: Number(b.total), profit: billProfit.get(b.id) ?? 0, kgAmount: billKg.get(b.id)?.amt ?? 0, kgQty: billKg.get(b.id)?.qty ?? 0, noCost: billNoCost.get(b.id) ?? 0 })),
     ...pays.map((p) => ({ party_id: p.party_id, date: String(p.pay_date), kind: 'pay' as const, amount: Number(p.amount) })),
-    ...rets.map((r) => ({ party_id: r.party_id, date: String(r.return_date), kind: 'return' as const, amount: Number(r.total), profit: returnProfit.get(r.id) ?? 0, kgAmount: returnKg.get(r.id)?.amt ?? 0, kgQty: returnKg.get(r.id)?.qty ?? 0 }))
+    ...rets.map((r) => ({ party_id: r.party_id, date: String(r.return_date), kind: 'return' as const, amount: Number(r.total), profit: returnProfit.get(r.id) ?? 0, kgAmount: returnKg.get(r.id)?.amt ?? 0, kgQty: returnKg.get(r.id)?.qty ?? 0, noCost: returnNoCost.get(r.id) ?? 0 }))
   ];
   const report = buildReport(
     parties.map((p) => ({ ...p, opening_balance: Number(p.opening_balance ?? 0) })),

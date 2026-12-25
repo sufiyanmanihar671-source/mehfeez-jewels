@@ -49,12 +49,13 @@ export const actions: Actions = {
     const rates = col('item_rate');
     const discs = col('item_disc');
     const discTypes = col('item_disc_type');
-    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], product_id: pids[i] ?? '', unit: units[i] === 'kg' ? 'kg' : 'pcs', qty: qtys[i], rate: rates[i], disc: discs[i] ?? '', discType: discTypes[i] === 'pct' ? 'pct' : 'rs' })) };
+    const noCosts = col('item_nocost');
+    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], product_id: pids[i] ?? '', unit: units[i] === 'kg' ? 'kg' : 'pcs', qty: qtys[i], rate: rates[i], disc: discs[i] ?? '', discType: discTypes[i] === 'pct' ? 'pct' : 'rs', noCost: noCosts[i] === '1' })) };
 
     let message = '';
     if (!/^[0-9a-f-]{36}$/i.test(party_id)) message = 'Choose the customer.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(bill_date)) message ||= 'Choose the bill date.';
-    const items: { variant_id?: string; product_id?: string; description: string; unit: string; qty: number; rate: number; list_rate?: number }[] = [];
+    const items: { variant_id?: string; product_id?: string; description: string; unit: string; qty: number; rate: number; list_rate?: number; no_cost?: boolean }[] = [];
     values.items.forEach((r, i) => {
       if (!r.description.trim() && !r.qty.trim() && !r.rate.trim()) return; // empty row
       if (r.variant_id && !r.qty.trim()) return; // a colour of the design with no quantity typed = not in the bill
@@ -71,7 +72,7 @@ export const actions: Actions = {
         const net = Math.round((r.discType === 'pct' ? rate * (1 - d / 100) : rate - d) * 100) / 100;
         if (!Number.isFinite(d) || d < 0) message ||= `Line ${i + 1}: enter a valid discount.`;
         else if (net < 0 || (r.discType === 'pct' && d > 100)) message ||= `Line ${i + 1}: discount is more than the rate.`;
-        else items.push({ ...(/^[0-9a-z-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : /^[0-9a-z-]{36}$/i.test(r.product_id ?? '') ? { product_id: r.product_id } : {}), description: r.description.trim().slice(0, 200), unit: r.unit, qty, rate: d > 0 ? net : rate, ...(d > 0 ? { list_rate: rate } : {}) });
+        else items.push({ ...(/^[0-9a-z-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : /^[0-9a-z-]{36}$/i.test(r.product_id ?? '') ? { product_id: r.product_id } : {}), description: r.description.trim().slice(0, 200), unit: r.unit, qty, rate: d > 0 ? net : rate, ...(d > 0 ? { list_rate: rate } : {}), ...(r.noCost && r.unit !== 'kg' ? { no_cost: true } : {}) });
       }
     });
     if (!items.length) message ||= 'Add at least one item.';

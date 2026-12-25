@@ -13,7 +13,7 @@
   const s = $derived(data.summary);
   // How much of what was billed (after returns) in this period has come in.
   const collected = $derived(s.sales - s.returns > 0 ? Math.round((s.received / (s.sales - s.returns)) * 100) : null);
-  const sum = <K extends 'sales' | 'returns' | 'received' | 'bills' | 'profit' | 'kgSales' | 'kgQty'>(rows: Record<K, number>[], k: K) => rows.reduce((a, r) => a + r[k], 0);
+  const sum = <K extends 'sales' | 'returns' | 'received' | 'bills' | 'profit' | 'kgSales' | 'kgQty' | 'noCostSales'>(rows: Record<K, number>[], k: K) => rows.reduce((a, r) => a + r[k], 0);
   const maxMonth = $derived(Math.max(1, ...data.months.map((m) => Math.max(m.sales, m.received))));
   const future = (m: number) => data.year > data.current || (data.year === data.current && m > data.thisMonth);
   const quiet = (m: (typeof data.months)[number]) => future(m.month) && !m.sales && !m.received && !m.returns;
@@ -45,12 +45,12 @@
       line('Customer', whoName),
       line('Made on', data.today),
       '',
-      line('Opening baaki', 'Sales', 'Bills', 'Kg sales', 'Kg sold', 'Returns', 'Received', 'Profit', 'Profit margin %', 'Closing baaki'),
-      line(s.opening, s.sales, s.bills, s.kgSales, s.kgQty, s.returns, s.received, Math.round(s.profit), s.margin, s.closing),
+      line('Opening baaki', 'Sales', 'Bills', 'Kg sales', 'Kg sold', 'Sales without cost', 'Returns', 'Received', 'Profit', 'Profit margin %', 'Closing baaki'),
+      line(s.opening, s.sales, s.bills, s.kgSales, s.kgQty, s.noCostSales, s.returns, s.received, Math.round(s.profit), s.margin, s.closing),
       '',
       line(`Month by month ${data.year}`),
-      line('Month', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Returns', 'Received', 'Profit', 'Baaki at month end'),
-      ...data.months.map((m) => line(m.name, m.bills, m.sales, m.kgSales, m.kgQty, m.returns, m.received, Math.round(m.profit), m.closing)),
+      line('Month', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Sales without cost', 'Returns', 'Received', 'Profit', 'Baaki at month end'),
+      ...data.months.map((m) => line(m.name, m.bills, m.sales, m.kgSales, m.kgQty, m.noCostSales, m.returns, m.received, Math.round(m.profit), m.closing)),
       line('Total', sum(data.months, 'bills'), sum(data.months, 'sales'), sum(data.months, 'returns'), sum(data.months, 'received'), Math.round(sum(data.months, 'profit')), data.months[11].closing),
       '',
       line(`Customer-wise — ${periodName}`),
@@ -58,8 +58,8 @@
       ...data.customers.map((c) => line(c.name, c.city, c.opening, c.bills, c.sales, c.returns, c.received, c.margin, Math.round(c.profit), c.closing)),
       '',
       line('Year by year'),
-      line('Year', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Returns', 'Received', 'Profit', 'Baaki at year end'),
-      ...data.years.map((y) => line(y.year, y.bills, y.sales, y.kgSales, y.kgQty, y.returns, y.received, Math.round(y.profit), y.closing))
+      line('Year', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Sales without cost', 'Returns', 'Received', 'Profit', 'Baaki at year end'),
+      ...data.years.map((y) => line(y.year, y.bills, y.sales, y.kgSales, y.kgQty, y.noCostSales, y.returns, y.received, Math.round(y.profit), y.closing))
     ];
     const blob = new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
@@ -138,6 +138,11 @@
     <span class="v">{formatPrice(s.kgSales)}</span>
     <span class="h">{s.kgQty ? `${kg(s.kgQty)} · ` : ''}in sales · no profit counted</span>
   </div>
+  <div class="kpi">
+    <span class="l">Sales without cost</span>
+    <span class="v">{formatPrice(s.noCostSales)}</span>
+    <span class="h">“Cost not known” items · no profit counted</span>
+  </div>
   <div class="kpi gain">
     <span class="l">Profit</span>
     <span class="v">{formatPrice(s.profit)}</span>
@@ -149,7 +154,7 @@
     <span class="h">still to receive at period end</span>
   </div>
 </section>
-<p class="formula muted">Opening baaki + Sales − Returns − Received = Closing baaki. Profit is counted as soon as a bill is made (goods returned take it off). Piece items use the cost price in Products, or the margin below; kg items count no profit.</p>
+<p class="formula muted">Opening baaki + Sales − Returns − Received = Closing baaki. Profit is counted as soon as a bill is made (goods returned take it off). Piece items use the cost price in Products, or the margin below; kg items and “Cost not known” items count no profit.</p>
 <form class="margin no-print" method="POST" action="?/margin" use:enhance={() => async ({ update }) => update({ reset: false })}>
   <label for="mg">Profit margin for piece items without a cost price</label>
   <span class="mgin"><input id="mg" name="margin" type="number" inputmode="decimal" min="0" max="95" step="0.5" value={data.margin} /> %</span>
@@ -167,7 +172,7 @@
   <div class="scroll">
     <table class="rep">
       <thead>
-        <tr><th>Month</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at month end</th></tr>
+        <tr><th>Month</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Without cost</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at month end</th></tr>
       </thead>
       <tbody>
         {#each data.months as m (m.month)}
@@ -184,6 +189,7 @@
             <td class="n">{m.bills || '–'}</td>
             <td class="n">{m.sales ? formatPrice(m.sales) : '–'}</td>
             <td class="n">{m.kgSales ? formatPrice(m.kgSales) : '–'}{#if m.kgQty}<span class="sub2">{kg(m.kgQty)}</span>{/if}</td>
+            <td class="n">{m.noCostSales ? formatPrice(m.noCostSales) : '–'}</td>
             <td class="n">{m.returns ? formatPrice(m.returns) : '–'}</td>
             <td class="n">{m.received ? formatPrice(m.received) : '–'}</td>
             <td class="n gain">{m.profit ? formatPrice(m.profit) : '–'}</td>
@@ -192,7 +198,7 @@
         {/each}
       </tbody>
       <tfoot>
-        <tr><th>Total {data.year}</th><th class="n">{sum(data.months, 'bills')}</th><th class="n">{formatPrice(sum(data.months, 'sales'))}</th><th class="n">{formatPrice(sum(data.months, 'kgSales'))}</th><th class="n">{formatPrice(sum(data.months, 'returns'))}</th><th class="n">{formatPrice(sum(data.months, 'received'))}</th><th class="n">{formatPrice(sum(data.months, 'profit'))}</th><th class="n">{formatPrice(data.months[11].closing)}</th></tr>
+        <tr><th>Total {data.year}</th><th class="n">{sum(data.months, 'bills')}</th><th class="n">{formatPrice(sum(data.months, 'sales'))}</th><th class="n">{formatPrice(sum(data.months, 'kgSales'))}</th><th class="n">{formatPrice(sum(data.months, 'noCostSales'))}</th><th class="n">{formatPrice(sum(data.months, 'returns'))}</th><th class="n">{formatPrice(sum(data.months, 'received'))}</th><th class="n">{formatPrice(sum(data.months, 'profit'))}</th><th class="n">{formatPrice(data.months[11].closing)}</th></tr>
       </tfoot>
     </table>
   </div>
@@ -240,7 +246,7 @@
   <div class="scroll">
     <table class="rep">
       <thead>
-        <tr><th>Year</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at year end</th></tr>
+        <tr><th>Year</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Without cost</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at year end</th></tr>
       </thead>
       <tbody>
         {#each data.years as y (y.year)}
@@ -249,6 +255,7 @@
             <td class="n">{y.bills || '–'}</td>
             <td class="n">{y.sales ? formatPrice(y.sales) : '–'}</td>
             <td class="n">{y.kgSales ? formatPrice(y.kgSales) : '–'}{#if y.kgQty}<span class="sub2">{kg(y.kgQty)}</span>{/if}</td>
+            <td class="n">{y.noCostSales ? formatPrice(y.noCostSales) : '–'}</td>
             <td class="n">{y.returns ? formatPrice(y.returns) : '–'}</td>
             <td class="n">{y.received ? formatPrice(y.received) : '–'}</td>
             <td class="n gain">{y.profit ? formatPrice(y.profit) : '–'}</td>
@@ -276,7 +283,7 @@
   .filters select { min-height: 42px; }
   .reset { padding-bottom: 10px; font-size: 0.88rem; }
 
-  .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .margin { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: -8px 2px 18px; padding: 10px 12px; border: 1px dashed rgba(101, 13, 38, 0.3); border-radius: 10px; background: #fbf7f2; font-size: 0.88rem; }
   .margin label { font-weight: 600; color: var(--burgundy); }
   .mgin { display: inline-flex; align-items: center; gap: 4px; }
@@ -347,7 +354,7 @@
     :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), :global(.toast), :global(.topbar), .no-print { display: none !important; }
     :global(.admin) { display: block !important; min-height: 0 !important; background: #fff !important; }
     :global(.content) { padding: 0 !important; }
-    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     .kpi { padding: 8px 10px; border-radius: 8px; }
     .kpi .v { font-size: 11pt; }
     .block { border: 0; padding: 0; box-shadow: none; margin-bottom: 12px; break-inside: avoid; }

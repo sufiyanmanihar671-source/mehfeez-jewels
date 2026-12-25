@@ -6,7 +6,7 @@
   import { splitDescription } from '$lib/khataGroups';
   let { data, form } = $props();
 
-  type Row = { description: string; variant_id: string; product_id?: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string; disc?: string; discType?: 'rs' | 'pct'; showDisc?: boolean };
+  type Row = { description: string; variant_id: string; product_id?: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string; disc?: string; discType?: 'rs' | 'pct'; showDisc?: boolean; noCost?: boolean };
   const blank = (): Row => ({ description: '', variant_id: '', unit: 'pcs', qty: '', rate: '', disc: '', discType: 'rs' });
   // Start values (after a failed save, keep what was typed).
   const start = untrack(() => ({
@@ -288,6 +288,7 @@
           <label class="mini" for={`r${i}`}>Rate ₹{r.unit === 'kg' ? '/kg' : ''}</label>
           <input id={`r${i}`} name="item_rate" type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.rate} placeholder="0" />
           <input type="hidden" name="item_disc" value={r.unit === 'kg' ? '' : (r.disc ?? '')} />
+          <input type="hidden" name="item_nocost" value={r.unit !== 'kg' && r.noCost ? '1' : ''} />
           <input type="hidden" name="item_disc_type" value={r.discType ?? 'rs'} />
           {#if sp?.colour}
             {#if Number(r.disc) > 0}<span class="disc">{discText(r)}</span>{/if}
@@ -301,6 +302,9 @@
             {#if Number(r.disc) > 0}<span class="disc">{discText(r)}</span>{/if}
           {:else}
             <button type="button" class="discbtn sm" onclick={() => (r.showDisc = true)}>% Discount</button>
+          {/if}
+          {#if r.unit !== 'kg' && r.description.trim()}
+            <label class="nocost" title="Sale is recorded; no profit is counted for it in the sales report"><input type="checkbox" bind:checked={r.noCost} /> Cost not known</label>
           {/if}
         </div>
         <div class="c amt"><strong>{formatPrice(amount(r))}</strong></div>
@@ -402,6 +406,8 @@
   .discin { display: grid; grid-template-columns: minmax(64px, 1fr) 52px; gap: 4px; margin-top: 4px; }
   .discin input { min-width: 0; }
   .item .discin select { min-height: 34px; padding: 2px 4px; }
+  .nocost { display: flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 0.72rem; font-weight: 600; color: var(--muted, #756666); cursor: pointer; white-space: nowrap; }
+  .nocost input { width: 14px; height: 14px; min-height: 0; padding: 0; accent-color: var(--burgundy); }
   .disc { display: block; margin-top: 3px; font-size: 0.74rem; font-weight: 600; color: #1f6b3a; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; }
   .item input, .item select { min-height: 40px; padding: 6px 10px; font-size: 0.95rem; border-radius: 8px; }

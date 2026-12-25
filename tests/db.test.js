@@ -586,3 +586,11 @@ test('profit margin setting: admins only, 0–95%', async () => {
   assert.equal(c.rows.length, 0, 'customers cannot read it');
   await assert.rejects(as('authenticated', ADMIN, `update public.invoice_settings set profit_margin = 120 where id = 1`), /check/);
 });
+
+test('bill line "cost not known": saved on piece lines only', async () => {
+  const adm = (sql, params) => as('authenticated', ADMIN, sql, params);
+  const { rows: [party] } = await adm(`insert into public.parties (name) values ('No Cost Traders') returning id`);
+  const { rows: [{ id: bill }] } = await adm(`select public.admin_create_credit_bill($1::jsonb) id`, [JSON.stringify({ party_id: party.id, items: [{ description: 'Loose jhumka', unit: 'pcs', qty: 50, rate: 100, no_cost: true }, { description: 'Kundan set', unit: 'pcs', qty: 10, rate: 1200 }, { description: 'Chain', unit: 'kg', qty: 1.5, rate: 3000, no_cost: true }] })]);
+  const { rows } = await adm(`select no_cost from public.credit_bill_items where bill_id = $1 order by line_no`, [bill]);
+  assert.deepEqual(rows.map((r) => r.no_cost), [true, false, false]);
+});

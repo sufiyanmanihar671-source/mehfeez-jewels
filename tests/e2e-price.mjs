@@ -427,14 +427,20 @@ await check('admin: sales report — month, year and customer-wise sales, receiv
   assert.match(dec.body, /14,00,000/, 'December sales');
   assert.match(dec.body, /4,00,000/, 'December received');
   assert.match(dec.body, /10,00,000/, 'closing baaki');
-  // profit only on money received: Ruby Red line 100 × (5000 − cost 2000) = 3,00,000 profit on 10,00,000 billed → 30%;
-  // payments of 2,00,000 + 2,00,000 in December → 1,20,000 profit earned; margin by month end 3,00,000 / 14,00,000 = 21.4%
+  // profit only on money received. Bill 1: Ruby Red 100 × (5000 − cost 2000) = 3,00,000; Emerald has no cost
+  // price → margin 40% of its price before discount (5500) → cost 3300 → 100 × 1700 = 1,70,000. 4,70,000 on 10,00,000 = 47%;
+  // payments 2,00,000 + 2,00,000 in December (before bill 2) → 1,88,000 earned. Bill 2 (loose jhumka 1000 × 400, no cost)
+  // → 1,60,000 more profit → margin by month end 6,30,000 / 14,00,000 = 45%.
   assert.match(dec.body, /Profit earned/);
-  assert.match(dec.body, /1,20,000/, 'profit earned on payments received');
-  assert.match(dec.body, /21\.4%/, 'profit margin');
+  assert.match(dec.body, /1,88,000/, 'profit earned on payments received');
+  assert.match(dec.body, /45%/, 'profit margin');
+  assert.match(dec.body, /Profit margin for piece items without a cost price/);
   assert.ok(!/₹2,000\b/.test(dec.body), 'cost price is never shown');
   const y27 = await get('/admin/khata/report?year=2027', 'admin-token');
   assert.match(y27.body, /Year 2027/);
+  assert.match(y27.body, /Kg sales/);
+  assert.match(y27.body, /₹7,500/, 'kg items sold in 2027 (2.5 kg × 3000)');
+  assert.match(y27.body, /2\.5 kg/);
   assert.match(y27.body, /10,47,500/, 'baaki at the end of 2027 = 10,00,000 + 1,07,500 − 40,000 − 20,000');
   const sana = await get('/admin/khata/report?year=2027&party=a2222222-2222-4222-8222-222222222222', 'admin-token');
   assert.match(sana.body, /Sana Collection/);

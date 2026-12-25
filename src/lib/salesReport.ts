@@ -6,12 +6,13 @@
  * Profit is counted only on money RECEIVED: each payment earns
  *   payment × the customer's profit margin on the goods billed to them up to that day
  * where margin = (selling amount − cost) ÷ selling amount, net of goods returns. Cost comes from
- * the colour's cost price in Products; lines without a cost (hand-written items) add no profit.
+ * the cost price in Products; a piece item without one counts cost = price before discount × (100 − margin)%.
+ * Kg items never add profit — their sale is shown separately (kgSales).
  */
 
 export type RParty = { id: string; name: string; city: string | null; opening_balance: number };
 /** profit: for a bill, its profit (amount − cost of costed lines); for a return, the profit given back. */
-export type REvent = { party_id: string; date: string; kind: 'bill' | 'return' | 'pay'; amount: number; profit?: number };
+export type REvent = { party_id: string; date: string; kind: 'bill' | 'return' | 'pay'; amount: number; profit?: number; kgAmount?: number; kgQty?: number };
 
 export type Totals = {
   opening: number; // balance at the start of the period
@@ -20,6 +21,8 @@ export type Totals = {
   returns: number; // goods returns
   received: number; // payments received
   profit: number; // profit earned on the payments received
+  kgSales: number; // sale of kg items (bills − returns), shown separately; no profit is counted on kg
+  kgQty: number; // kg sold (bills − returns)
   closing: number; // balance at the end of the period
 };
 
@@ -79,7 +82,7 @@ export function marginOf(events: REvent[], to: string): number | null {
 export function totals(parties: RParty[], events: REvent[], from: string, to: string): Totals {
   const ids = new Set(parties.map((p) => p.id));
   let opening = parties.reduce((a, p) => a + Number(p.opening_balance || 0), 0);
-  let sales = 0, bills = 0, returns = 0, received = 0, profit = 0;
+  let sales = 0, bills = 0, returns = 0, received = 0, profit = 0, kgSales = 0, kgQty = 0;
   for (const e of events) {
     if (!ids.has(e.party_id)) continue;
     const signed = e.kind === 'bill' ? e.amount : -e.amount;
@@ -88,14 +91,20 @@ export function totals(parties: RParty[], events: REvent[], from: string, to: st
       if (e.kind === 'bill') {
         sales += e.amount;
         bills += 1;
-      } else if (e.kind === 'return') returns += e.amount;
+        kgSales += e.kgAmount ?? 0;
+        kgQty += e.kgQty ?? 0;
+      } else if (e.kind === 'return') {
+        returns += e.amount;
+        kgSales -= e.kgAmount ?? 0;
+        kgQty -= e.kgQty ?? 0;
+      }
       else {
         received += e.amount;
         profit += e.profit ?? 0;
       }
     }
   }
-  return { opening: round(opening), sales: round(sales), bills, returns: round(returns), received: round(received), profit: round(profit), closing: round(opening + sales - returns - received) };
+  return { opening: round(opening), sales: round(sales), bills, returns: round(returns), received: round(received), profit: round(profit), kgSales: round(kgSales), kgQty: Math.round(kgQty * 1000) / 1000, closing: round(opening + sales - returns - received) };
 }
 
 /** Years that have activity, plus the current year, newest first. */

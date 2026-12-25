@@ -578,3 +578,11 @@ test('price switch: when prices are off, approved customers cannot read prices (
   assert.equal(line.stock_taken, false);
   assert.equal(Number(line.amount), 5000);
 });
+
+test('profit margin setting: admins only, 0–95%', async () => {
+  const r = await as('authenticated', ADMIN, `select profit_margin from public.invoice_settings where id = 1`);
+  assert.equal(Number(r.rows[0].profit_margin), 40);
+  const c = await as('authenticated', APPROVED, `select profit_margin from public.invoice_settings`).catch(() => ({ rows: [] }));
+  assert.equal(c.rows.length, 0, 'customers cannot read it');
+  await assert.rejects(as('authenticated', ADMIN, `update public.invoice_settings set profit_margin = 120 where id = 1`), /check/);
+});

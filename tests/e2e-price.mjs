@@ -402,6 +402,10 @@ await check('admin: credit bill line discount — ₹ or % off, bill keeps the o
   assert.equal(r.type, 'redirect', JSON.stringify(r).slice(0, 300));
   const w = (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((x) => x.table === 'rpc/admin_create_credit_bill').at(-1).rows[0].p.items;
   assert.deepEqual(w.map((i) => [i.rate, i.list_rate ?? null]), [[1150, 1250], [450, 500], [300, null]]);
+  // kg items never get a discount
+  await post([...base, ['item_description', 'Silver chain'], ['item_variant', ''], ['item_unit', 'kg'], ['item_qty', '2.5'], ['item_rate', '3000'], ['item_disc', '10'], ['item_disc_type', 'pct']]);
+  const kgLine = (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((x) => x.table === 'rpc/admin_create_credit_bill').at(-1).rows[0].p.items[0];
+  assert.deepEqual([kgLine.rate, kgLine.list_rate ?? null], [3000, null], 'no discount on kg');
   const bad = await post([...base, ...line('Ring', '1', '100', '150', 'rs')]);
   assert.equal(bad.type, 'failure', 'discount above the rate is refused');
 });

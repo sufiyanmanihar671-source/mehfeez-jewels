@@ -140,7 +140,7 @@
   // Price after the discount (₹ off per piece / kg, or % off).
   const netRate = (r: Row) => {
     const rate = Number(r.rate) || 0;
-    const d = Number(r.disc) || 0;
+    const d = r.unit === 'kg' ? 0 : Number(r.disc) || 0;
     return Math.max(0, Math.round((r.discType === 'pct' ? rate * (1 - d / 100) : rate - d) * 100) / 100);
   };
   const amount = (r: Row) => (Number(r.qty) || 0) * netRate(r);
@@ -158,7 +158,7 @@
   let allDisc = $state('');
   let allType = $state<'rs' | 'pct'>('rs');
   function applyAll() {
-    for (const x of rows) if (x.description.trim() && String(x.rate ?? '').trim()) {
+    for (const x of rows) if (x.unit !== 'kg' && x.description.trim() && String(x.rate ?? '').trim()) {
       x.disc = allDisc;
       x.discType = allType;
     }
@@ -173,7 +173,7 @@
 
 <p class="back"><a class="backbtn" href={party ? `/admin/khata/${party}` : '/admin/khata'}><span class="arr">←</span> Back</a></p>
 <h1>New credit bill</h1>
-<p class="muted sub">No GST. The bill number (1, 2, 3 … for this customer) is given when you save. Catalogue colours lower the stock.</p>
+<p class="muted sub">No GST. The bill number (1, 2, 3 … for this customer) is given when you save. Discount only on piece items.</p>
 
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
 
@@ -287,10 +287,12 @@
         <div class="c">
           <label class="mini" for={`r${i}`}>Rate ₹{r.unit === 'kg' ? '/kg' : ''}</label>
           <input id={`r${i}`} name="item_rate" type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.rate} placeholder="0" />
-          <input type="hidden" name="item_disc" value={r.disc ?? ''} />
+          <input type="hidden" name="item_disc" value={r.unit === 'kg' ? '' : (r.disc ?? '')} />
           <input type="hidden" name="item_disc_type" value={r.discType ?? 'rs'} />
           {#if sp?.colour}
             {#if Number(r.disc) > 0}<span class="disc">{discText(r)}</span>{/if}
+          {:else if r.unit === 'kg'}
+            <!-- no discount on kg items -->
           {:else if r.showDisc || Number(r.disc) > 0}
             <span class="discin">
               <input type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.disc} placeholder="Disc" aria-label={`Discount on item ${i + 1}`} />
@@ -312,13 +314,13 @@
 
   <div class="alldisc">
     {#if allOpen}
-      <label for="all-disc">Discount on all items</label>
+      <label for="all-disc">Discount on all piece items</label>
       <input id="all-disc" type="number" inputmode="decimal" min="0" step="0.01" bind:value={allDisc} placeholder="0" />
       <select aria-label="Discount type" bind:value={allType}><option value="rs">₹ per pc</option><option value="pct">%</option></select>
       <button type="button" class="btn btn--sm" onclick={applyAll}>Apply to all</button>
       <button type="button" class="linkbtn" onclick={() => { allDisc = ''; applyAll(); allOpen = false; }}>Remove all discounts</button>
     {:else}
-      <button type="button" class="discbtn" onclick={() => (allOpen = true)}>% Discount on whole bill</button>
+      <button type="button" class="discbtn" onclick={() => (allOpen = true)}>% Discount on all piece items</button>
     {/if}
   </div>
 
@@ -397,7 +399,7 @@
   .discrow label { font-weight: 600; color: var(--burgundy); }
   .discrow input { width: 90px; min-height: 36px; padding: 4px 8px; border-radius: 8px; }
   .discrow select { min-height: 36px; padding: 4px 8px; border-radius: 8px; }
-  .discin { display: flex; gap: 4px; margin-top: 4px; }
+  .discin { display: grid; grid-template-columns: minmax(64px, 1fr) 52px; gap: 4px; margin-top: 4px; }
   .discin input { min-width: 0; }
   .item .discin select { min-height: 34px; padding: 2px 4px; }
   .disc { display: block; margin-top: 3px; font-size: 0.74rem; font-weight: 600; color: #1f6b3a; }

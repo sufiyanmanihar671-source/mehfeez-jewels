@@ -66,7 +66,8 @@ export const actions: Actions = {
       else if (!Number.isFinite(rate) || rate < 0 || r.rate.trim() === '') message ||= `Line ${i + 1}: enter the rate.`;
       else {
         // Discount: ₹ off per piece (or per kg) or % off. The bill keeps the old rate and charges the new one.
-        const d = r.disc.trim() === '' ? 0 : Number(r.disc);
+        // No discount on kg items.
+        const d = r.unit === 'kg' || r.disc.trim() === '' ? 0 : Number(r.disc);
         const net = Math.round((r.discType === 'pct' ? rate * (1 - d / 100) : rate - d) * 100) / 100;
         if (!Number.isFinite(d) || d < 0) message ||= `Line ${i + 1}: enter a valid discount.`;
         else if (net < 0 || (r.discType === 'pct' && d > 100)) message ||= `Line ${i + 1}: discount is more than the rate.`;

@@ -73,7 +73,7 @@
     shareNote = '';
     pendingFile = null;
     try {
-      const file = new File([await sheetToPdf(sheetEl)], fileName, { type: 'application/pdf' });
+      const file = new File([await sheetToPdf(sheetEl, `Bill No. ${b.bill_no} · ${p?.name ?? ''}`)], fileName, { type: 'application/pdf' });
       const res = await shareFile(file, shareText);
       if (res === 'tap-again') {
         pendingFile = file;
@@ -101,7 +101,7 @@
     if (!sheetEl || sharing) return;
     sharing = true;
     try {
-      downloadBlob(await sheetToPdf(sheetEl), fileName);
+      downloadBlob(await sheetToPdf(sheetEl, `Bill No. ${b.bill_no} · ${p?.name ?? ''}`), fileName);
     } catch (err) {
       console.error(err);
       shareNote = 'The PDF could not be made. Please use “Print / Save PDF”.';

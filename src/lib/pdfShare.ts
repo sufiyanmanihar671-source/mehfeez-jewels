@@ -9,7 +9,14 @@ const SHEET_W = 794; // A4 width at 96 dpi
  * (@media max-width …) look at the FRAME's width, so the PDF always has the full A4 layout —
  * the same on a phone and on a computer.
  */
+type Layout = { canvas: HTMLCanvasElement; breaks: number[]; head: { y: number; h: number } | null };
+
 export async function renderA4(sheet: HTMLElement, prepare?: (clone: HTMLElement) => Promise<void>, scale = 2.5) {
+  return (await renderFrame(sheet, prepare, scale)).canvas;
+}
+
+/** Renders the sheet and also notes where a page may break (bottom of every table row and block). */
+async function renderFrame(sheet: HTMLElement, prepare?: (clone: HTMLElement) => Promise<void>, scale = 2.5): Promise<Layout> {
   const { default: html2canvas } = await import('html2canvas-pro');
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
@@ -39,6 +46,19 @@ export async function renderA4(sheet: HTMLElement, prepare?: (clone: HTMLElement
     await Promise.all([...clone.querySelectorAll('img')].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = () => r(0); }))));
     await (doc.fonts?.ready ?? Promise.resolve());
     if (prepare) await prepare(clone);
+    // Safe places to start a new page: under each table row and under each block of the sheet.
+    const top = clone.getBoundingClientRect().top;
+    const breaks = new Set<number>();
+    clone.querySelectorAll('tr').forEach((tr) => breaks.add(tr.getBoundingClientRect().bottom - top));
+    [...clone.children].forEach((c) => {
+      const r = c.getBoundingClientRect();
+      breaks.add(r.top - top);
+      breaks.add(r.bottom - top);
+    });
+    clone.querySelectorAll('.bottom > *, .acc tr, footer > *').forEach((c) => breaks.add(c.getBoundingClientRect().bottom - top));
+    const th = clone.querySelector('table.items thead');
+    const hr = th?.getBoundingClientRect();
+    const head = hr ? { y: hr.top - top, h: hr.height } : null;
     const drawn = await html2canvas(clone, { scale, backgroundColor: '#ffffff', useCORS: true, width: SHEET_W, windowWidth: SHEET_W });
     // Copy the picture out before the frame is removed (a canvas inside a removed frame goes blank).
     const out = document.createElement('canvas');
@@ -48,24 +68,70 @@ export async function renderA4(sheet: HTMLElement, prepare?: (clone: HTMLElement
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, out.width, out.height);
     ctx.drawImage(drawn, 0, 0);
-    return out;
+    return { canvas: out, breaks: [...breaks].filter((y) => y > 0).sort((x, y) => x - y), head };
   } finally {
     frame.remove();
   }
 }
 
-export async function sheetToPdf(sheet: HTMLElement): Promise<Blob> {
-  const [canvas, { jsPDF }] = await Promise.all([renderA4(sheet), import('jspdf')]);
+/**
+ * A4 PDF of a bill / goods return. Long bills go over several pages: a page never cuts a line
+ * in half, the table heading repeats at the top of every next page, and each page shows
+ * "Page 1 of 3" (and the bill name, when given) at the bottom.
+ */
+export async function sheetToPdf(sheet: HTMLElement, label = ''): Promise<Blob> {
+  const [{ canvas, breaks, head }, { jsPDF }] = await Promise.all([renderFrame(sheet), import('jspdf')]);
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   const margin = 8;
-  const w = 210 - margin * 2;
-  const h = (canvas.height * w) / canvas.width;
-  const img = canvas.toDataURL('image/jpeg', 0.92);
-  const pageH = 297 - margin * 2;
-  for (let y = 0, page = 0; y < h - 0.5; y += pageH, page++) {
-    if (page) pdf.addPage();
-    pdf.addImage(img, 'JPEG', margin, margin - y, w, h);
+  const w = 210 - margin * 2; // mm
+  const k = canvas.width / SHEET_W; // canvas px per CSS px
+  const mmPerCss = w / SHEET_W;
+  const footer = 7; // mm kept for the page number
+  const pageCss = (297 - margin * 2 - footer) / mmPerCss; // CSS px that fit on one page
+  const total = canvas.height / k;
+  const headH = head ? head.h : 0;
+
+  // Work out the slices first (so "Page x of N" is known).
+  const slices: { from: number; to: number; withHead: boolean }[] = [];
+  let from = 0;
+  while (from < total - 1) {
+    const withHead = slices.length > 0 && !!head && from > head.y + headH;
+    const room = pageCss - (withHead ? headH : 0);
+    let to = from + room;
+    if (to >= total) to = total;
+    else {
+      const safe = breaks.filter((y) => y > from + 40 && y <= to);
+      if (safe.length) to = safe[safe.length - 1];
+    }
+    slices.push({ from, to, withHead });
+    from = to;
   }
+
+  slices.forEach((sl, i) => {
+    if (i) pdf.addPage();
+    const parts: [number, number][] = sl.withHead && head ? [[head.y, head.y + headH], [sl.from, sl.to]] : [[sl.from, sl.to]];
+    const hCss = parts.reduce((a, [f, t]) => a + (t - f), 0);
+    const page = document.createElement('canvas');
+    page.width = canvas.width;
+    page.height = Math.ceil(hCss * k);
+    const ctx = page.getContext('2d')!;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, page.width, page.height);
+    let y = 0;
+    for (const [f, t] of parts) {
+      const sy = Math.round(f * k);
+      const sh = Math.max(1, Math.round((t - f) * k));
+      ctx.drawImage(canvas, 0, sy, canvas.width, sh, 0, y, canvas.width, sh);
+      y += sh;
+    }
+    pdf.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, w, hCss * mmPerCss);
+    if (slices.length > 1) {
+      pdf.setFontSize(8);
+      pdf.setTextColor(120, 102, 102);
+      if (label) pdf.text(label, margin, 297 - margin + 1);
+      pdf.text(`Page ${i + 1} of ${slices.length}`, 210 - margin, 297 - margin + 1, { align: 'right' });
+    }
+  });
   return pdf.output('blob');
 }
 

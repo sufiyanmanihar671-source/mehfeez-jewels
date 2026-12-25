@@ -185,7 +185,6 @@
     {:else}
       <div><span>IGST</span><strong>₹{inr(calc.igst)}</strong></div>
     {/if}
-    {#if calc.roundOff}<div><span>Round off</span><strong>{calc.roundOff > 0 ? '+' : '−'}₹{inr(Math.abs(calc.roundOff))}</strong></div>{/if}
     <div class="grand"><span>Total</span><strong>₹{inr(calc.total)}</strong></div>
   </section>
 

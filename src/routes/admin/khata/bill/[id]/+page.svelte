@@ -175,7 +175,6 @@
         <tr class="ro"><td colspan={anyDisc ? 5 : 4} class="n">Total before discount</td><td class="n">{inr(gross)}</td></tr>
         <tr class="dsc"><td colspan={anyDisc ? 5 : 4} class="n">Less: Discount</td><td class="n">− {inr(discTotal)}</td></tr>
       {/if}
-      {#if Number(b.round_off)}<tr class="ro"><td colspan={anyDisc ? 5 : 4} class="n">Round off</td><td class="n">{inr(Number(b.round_off))}</td></tr>{/if}
       <tr class="grand"><td colspan={anyDisc ? 5 : 4} class="n">Bill total</td><td class="n">₹ {inr(Number(b.total))}</td></tr>
     </tfoot>
   </table>

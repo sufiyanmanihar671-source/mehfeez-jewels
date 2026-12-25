@@ -343,7 +343,6 @@
               {:else}
                 <div><dt>IGST</dt><dd>₹{inr(Number(i.igst))}</dd></div>
               {/if}
-              {#if Number(i.round_off)}<div><dt>Round off</dt><dd>{Number(i.round_off) > 0 ? '+' : '−'}₹{inr(Math.abs(Number(i.round_off)))}</dd></div>{/if}
               <div class="grand"><dt>Total</dt><dd>₹{inr(Number(i.total))}</dd></div>
             </dl>
           </div>

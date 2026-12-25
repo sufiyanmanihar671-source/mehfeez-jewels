@@ -246,8 +246,9 @@ await check('colours: swatches, own photos, one SKU, out-of-stock colour cannot 
   const green = await get('/products/royal-kundan-bridal-set?variant=emerald');
   assert.match(shown(green.body), /ad-choker\.webp/);
   assert.ok(!/kundan-bridal-set\.webp/.test(shown(green.body)), "Emerald must not show Ruby's photo");
-  assert.match(green.body, /This colour is out of stock/);
-  assert.ok(!/Add to Enquiry Cart/.test(green.body), 'out-of-stock colour must not be addable');
+  // stock is not counted any more: every colour can be added to the enquiry cart
+  assert.ok(!/out of stock/i.test(green.body), 'no out-of-stock colours');
+  assert.match(green.body, /Add to Enquiry Cart/);
   // the SKU is common: it never changes with the colour
   assert.match(ruby.body, /MJ-BR-001/);
   assert.match(green.body, /MJ-BR-001/);
@@ -262,12 +263,12 @@ await check('Add product form: colours with photos, price and stock; no video/re
   assert.match(r.body, /One SKU for all colours/);
 });
 
-await check('admin product page lists colours with stock and history sections', async () => {
+await check('admin product page lists colours (no stock box)', async () => {
   const r = await get('/admin/products/p1111111-1111-4111-8111-111111111111', 'admin-token');
   assert.equal(r.status, 200);
   assert.match(r.body, /Colour variants/);
   assert.match(r.body, /Ruby Red/);
-  assert.match(r.body, /Update stock/);
+  assert.ok(!/Update stock/.test(r.body), 'no stock box (stock is not counted)');
   const guest = await get('/admin/products/p1111111-1111-4111-8111-111111111111');
   assert.notEqual(guest.status, 200);
 });
@@ -405,6 +406,20 @@ await check('admin: credit bill line discount — ₹ or % off, bill keeps the o
   assert.equal(bad.type, 'failure', 'discount above the rate is refused');
 });
 
+await check('bills by design: the new bill form has one pick per design (no colours) and saves product_id', async () => {
+  const nb = await get('/admin/khata/bill/new', 'admin-token');
+  assert.equal(nb.status, 200);
+  assert.match(nb.body, /MJ-BR-001 · Royal Kundan Bridal Set/);
+  assert.ok(!/MJ-BR-001 · Royal Kundan Bridal Set · Ruby Red/.test(nb.body), 'no colour picks');
+  const fd = new FormData();
+  for (const [k, v] of [['party_id', 'a1111111-1111-4111-8111-111111111111'], ['bill_date', '2026-12-25'], ['item_description', 'MJ-BR-001 · Royal Kundan Bridal Set'], ['item_variant', ''], ['item_product', 'p1111111-1111-4111-8111-111111111111'], ['item_unit', 'pcs'], ['item_qty', '120'], ['item_rate', '4850'], ['item_disc', ''], ['item_disc_type', 'rs']]) fd.append(k, v);
+  const r = await fetch(BASE + '/admin/khata/bill/new?/create', { method: 'POST', headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: fd }).then((x) => x.json());
+  assert.equal(r.type, 'redirect', JSON.stringify(r).slice(0, 200));
+  const w = (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((x) => x.table === 'rpc/admin_create_credit_bill').at(-1).rows[0].p.items[0];
+  assert.equal(w.product_id, 'p1111111-1111-4111-8111-111111111111');
+  assert.equal(w.variant_id, undefined);
+});
+
 await check('admin: sales report — month, year and customer-wise sales, received and baaki (admin only)', async () => {
   const dec = await get('/admin/khata/report?year=2026&month=12', 'admin-token');
   assert.equal(dec.status, 200);
@@ -486,9 +501,7 @@ await check('admin: bulk upload creates a draft design with colours, prices, cos
   for (const token of [undefined, 'approved-token']) assert.notEqual((await get('/admin/products/photos', token)).status, 200);
   // Stock: any history entry (opening stock too) can be changed or deleted; bill-made ones cannot.
   const pp = await get('/admin/products/p1111111-1111-4111-8111-111111111111', 'admin-token');
-  assert.ok(!/Correct stock/.test(pp.body), 'no separate Correct stock box');
-  assert.match(pp.body, /tap an entry to change or delete it/);
-  assert.match(pp.body, /Opening 20/, 'opening stock is shown as an entry');
+  assert.ok(!/Correct stock|tap an entry to change or delete it/.test(pp.body), 'no stock history on the page any more');
   const edit = (fields) => {
     const fd = new FormData();
     for (const [k, v] of Object.entries(fields)) fd.set(k, v);

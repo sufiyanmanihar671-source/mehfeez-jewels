@@ -73,7 +73,14 @@ export const handle: Handle = async ({ event, resolve }) => {
         .maybeSingle<Profile>();
       event.locals.profile = profile ?? null;
       event.locals.isAdmin = profile?.role === 'admin';
-      event.locals.canSeePrices = profile?.role === 'admin' || profile?.status === 'approved';
+      // Approved customers see prices only while "Show prices on website" is on (Admin > Settings).
+      // The database enforces the same rule (RLS on product_prices).
+      let showPrices = true;
+      if (profile?.role !== 'admin' && profile?.status === 'approved') {
+        const { data: s } = await event.locals.supabase.from('site_settings').select('show_prices').eq('id', 1).maybeSingle();
+        showPrices = s?.show_prices !== false;
+      }
+      event.locals.canSeePrices = profile?.role === 'admin' || (profile?.status === 'approved' && showPrices);
     }
   }
 

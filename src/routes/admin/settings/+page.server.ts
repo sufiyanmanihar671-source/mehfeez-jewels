@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
   save: async ({ locals, request }) => {
     const supabase = requireAdmin(locals);
-    const raw = formToObject(await request.formData(), [], ['video_call_enabled']);
+    const raw = formToObject(await request.formData(), [], ['video_call_enabled', 'show_prices']);
     const parsed = settingsSchema.safeParse(raw);
     if (!parsed.success) return fail(400, { values: raw, errors: fieldErrors(parsed.error) });
     const row = {

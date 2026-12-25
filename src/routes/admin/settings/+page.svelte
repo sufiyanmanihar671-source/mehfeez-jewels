@@ -33,6 +33,12 @@
       </div>
     </div>
 
+    <h2>Prices on the website</h2>
+    <div class="form-grid">
+      <label class="checkbox"><input type="checkbox" name="show_prices" checked={v.show_prices !== false} /> Show prices on website (only to customers you approve)</label>
+      <p class="muted small">Off = no customer sees any price — designs show “Price on WhatsApp”. Prices stay in Admin, bills and reports.</p>
+    </div>
+
     <h2>Video call request button</h2>
     <div class="form-grid">
       <label class="checkbox"><input type="checkbox" name="video_call_enabled" checked={!!v.video_call_enabled} /> Show “Schedule a Video Call” button</label>

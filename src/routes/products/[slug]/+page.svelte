@@ -26,9 +26,8 @@
   let size = $state<string | null>(null);
   let touchX = 0;
 
-  // Quantity wins when the admin tracks it; otherwise the status they set.
-  const vStatus = (v: { stock_quantity?: number | null; stock_status: StockStatus }): StockStatus =>
-    v.stock_quantity == null ? v.stock_status : v.stock_quantity === 0 ? 'out_of_stock' : v.stock_quantity <= threshold ? 'low_stock' : 'in_stock';
+  // Stock is not counted any more (orders are confirmed on WhatsApp): every colour is shown as available.
+  const vStatus = (_v: { stock_quantity?: number | null; stock_status: StockStatus }): StockStatus => 'in_stock';
 
   // Start on the colour in the link (?variant=ruby-red or an id), else the first colour that is in stock.
   const startColour = () => {
@@ -88,7 +87,7 @@
   const site = $derived((env.PUBLIC_SITE_URL || page.url.origin).replace(/\/$/, ''));
   const productUrl = $derived(`${site}/products/${p.slug}`);
   const sku = $derived(p.sku); // one common SKU for every colour of the design
-  const stockStatus = $derived<StockStatus>(variant ? vStatus(variant) : p.stock_status);
+  const stockStatus = $derived<StockStatus>('in_stock');
   const outOfStock = $derived(stockStatus === 'out_of_stock');
   const stock = $derived(STOCK_LABELS[stockStatus]);
 
@@ -195,7 +194,6 @@
         </div>
         <h1>{p.name}</h1>
         <ul class="facts">
-          <li class="stock" class:out={outOfStock}><span class="dot"></span>{stock}</li>
           {#if variant?.material || p.material}<li><Icon name="gem" size={15} stroke={2} /><span class="fl">Material:</span>{variant?.material || p.material}</li>{/if}
           <li><Icon name="boxes" size={15} stroke={2} />Mix designs · Min. {MIN_ORDER}</li>
         </ul>
@@ -209,6 +207,9 @@
             <span class="pl">Wholesale price</span>
             <span class="amount">{formatPrice(price.price, price.currency)}</span>
             {#if price.price_note}<span class="pnote">{price.price_note}</span>{/if}
+          {:else if s.show_prices === false}
+            <span class="pl">Wholesale price</span>
+            <a class="btn btn--sm loginbtn" href={chatLink} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={14} /> Price on WhatsApp</a>
           {:else if loggedIn && status === 'approved'}
             <span class="pl">Wholesale price</span>
             <span class="pmsg">Price on request — chat with us on WhatsApp.</span>
@@ -466,23 +467,6 @@
   .facts li :global(svg) {
     color: var(--burgundy);
   }
-  .facts .stock {
-    background: #eef6ef;
-    border-color: #cfe5d3;
-    color: #2f6b3a;
-    font-weight: 600;
-  }
-  .facts .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-  .facts .stock.out {
-    background: #F8F1E9;
-    border-color: var(--burgundy-30);
-    color: var(--burgundy);
-  }
   .pricebox {
     display: flex;
     flex-direction: column;
@@ -678,7 +662,6 @@
     .facts::-webkit-scrollbar { display: none; }
     .facts li { flex: none; gap: 4px; padding: 4px 8px; font-size: 0.68rem; }
     .facts li :global(svg) { width: 12px; height: 12px; }
-    .facts .dot { width: 6px; height: 6px; }
     .pricebox { padding: 10px 12px; margin-bottom: 14px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
     .pricebox .pl { flex-basis: 100%; font-size: 0.62rem; }
     .pmsg { font-size: 0.82rem; flex: 1 1 auto; }

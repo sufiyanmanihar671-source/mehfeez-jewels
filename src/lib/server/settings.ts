@@ -18,7 +18,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   hero_title: 'Premium Artificial Jewellery, Direct from Manufacturers',
   hero_subtitle: 'Discover exclusive jewellery collections crafted for retailers, boutiques and wholesale buyers.',
   hero_image_url: null,
-  gstin: null
+  gstin: null,
+  show_prices: true
 };
 
 // The first homepage text stored in the database (before the redesign). If it was never edited,

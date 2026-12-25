@@ -6,7 +6,7 @@
   import { splitDescription } from '$lib/khataGroups';
   let { data, form } = $props();
 
-  type Row = { description: string; variant_id: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string; disc?: string; discType?: 'rs' | 'pct'; showDisc?: boolean };
+  type Row = { description: string; variant_id: string; product_id?: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string; disc?: string; discType?: 'rs' | 'pct'; showDisc?: boolean };
   const blank = (): Row => ({ description: '', variant_id: '', unit: 'pcs', qty: '', rate: '', disc: '', discType: 'rs' });
   // Start values (after a failed save, keep what was typed).
   const start = untrack(() => ({
@@ -80,6 +80,7 @@
   const fromPick = (p: Pick, qty = ''): Row => ({
     description: p.label,
     variant_id: p.variant_id ?? '',
+    product_id: p.product_id ?? '',
     unit: 'pcs',
     qty,
     rate: p.rate !== null ? String(p.rate) : '',
@@ -268,6 +269,7 @@
             {/if}
           {/if}
           <input type="hidden" name="item_variant" value={r.variant_id} />
+          <input type="hidden" name="item_product" value={r.pick ? (r.product_id ?? '') : ''} />
         </div>
         <div class="c">
           <label class="mini" for={`u${i}`}>Unit</label>

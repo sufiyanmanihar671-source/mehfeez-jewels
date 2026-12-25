@@ -25,16 +25,16 @@
   const wa = $derived(waLink(settings.whatsapp_number, settings.whatsapp_message));
 
   // B2B messages for the scrolling top bar (facts only — no invented numbers).
-  const ticker = [
+  const ticker = $derived([
     'Wholesale only',
     'Direct from the manufacturer',
     'Bulk orders welcome',
     'Mix designs · min. order ₹5,000',
     'New designs added regularly',
-    'Approved buyers see wholesale prices',
+    settings.show_prices === false ? 'Ask for prices on WhatsApp' : 'Approved buyers see wholesale prices',
     'Shipping across India & worldwide',
     'Video call available'
-  ];
+  ]);
 
   function active(href: string) {
     const [path, q] = href.split('?');

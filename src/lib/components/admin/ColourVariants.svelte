@@ -51,9 +51,9 @@
 <section class="card cv">
   <div class="head">
     <h2>Colour variants</h2>
-    <span class="muted small">{variants.length} colour{variants.length === 1 ? '' : 's'} · total stock {total} · SKU <b>{product.sku}</b> for all</span>
+    <span class="muted small">{variants.length} colour{variants.length === 1 ? '' : 's'} · SKU <b>{product.sku}</b> for all</span>
   </div>
-  <p class="muted small">Every colour has the same SKU. Each one has its own photos, selling price, cost price and stock.</p>
+  <p class="muted small">Every colour has the same SKU. Each one has its own photos, selling price and cost price. Stock is not counted (bills are made by design).</p>
   {#if !ready}
     <div class="alert alert--error">Colours need the latest database update. Run <b>supabase/setup/run-this-now.sql</b> in Supabase once, then reload.</div>
   {/if}
@@ -71,7 +71,6 @@
         <span class="nm"><b>{v.name}</b><small>SKU {product.sku}</small></span>
         <span class="meta">
           <span>{p ? `₹${Number(p.price).toLocaleString('en-IN')}` : base ? `₹${Number(base.price).toLocaleString('en-IN')}` : 'No price'}</span>
-          <span class="badge" class:badge--solid={st === 'in_stock'} class:badge--dark={st === 'out_of_stock'}>{STOCK_LABELS[st]}{v.stock_quantity != null ? ` · ${v.stock_quantity}` : ''}</span>
           <span>{imgs.length} photo{imgs.length === 1 ? '' : 's'}</span>
           {#if v.is_active === false}<span class="badge badge--muted">Hidden</span>{/if}
         </span>
@@ -80,7 +79,6 @@
       <div class="body">
         {#if m?.message}<div class="alert alert--error">{m.message}</div>{/if}
         {#if m?.variantSaved}<div class="alert alert--success">Saved.</div>{/if}
-        {#if m?.stockSaved}<div class="alert alert--success">{m.stockEdited === 'deleted' ? 'Entry deleted — stock adjusted.' : m.stockEdited ? 'Entry changed — stock adjusted.' : 'Stock updated.'}</div>{/if}
 
         <!-- 1. details + price -->
         <form method="POST" action="?/updateVariant" use:enhance={keep} class="blk">
@@ -97,61 +95,6 @@
           <label class="checkbox"><input type="checkbox" name="is_active" checked={v.is_active !== false} /> Show this colour on the website</label>
           <button class="btn btn--sm" type="submit">Save this colour</button>
         </form>
-
-        <!-- 2. stock -->
-        <div class="blk">
-          <h3>Stock <small>now: <b>{v.stock_quantity ?? '—'}</b> · alert at {threshold} or less</small></h3>
-          <p class="sub">Stock in / out</p>
-          <form method="POST" action="?/adjustStock" use:enhance={() => async ({ update }) => update({ reset: true })} class="stk">
-            <input type="hidden" name="variant_id" value={v.id} />
-            <select name="type" aria-label="Action"><option value="add">Add stock</option><option value="remove">Remove stock</option></select>
-            <input name="qty" type="number" inputmode="numeric" min="0" required placeholder="Qty" aria-label="Quantity" />
-            <select name="reason" aria-label="Reason">{#each REASONS as r}<option value={r}>{r}</option>{/each}</select>
-            <input name="reference" maxlength="80" placeholder="Order / enquiry no. (optional)" aria-label="Reference" />
-            <button class="btn btn--sm" type="submit">Update stock</button>
-          </form>
-          {#if movesOf(v.id).length}
-            <p class="sub">History <small>· tap an entry to change or delete it</small></p>
-            <ul class="hist">
-              {#each movesOf(v.id) as h (h.id)}
-                {@const fx = fixOf(h)}
-                {@const bill = isBillMove(h)}
-                {@const now = fx ? fx.value : entryValue(h)}
-                <li>
-                  <details class="hrow" class:gone={now === null} open={editing === h.id} ontoggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) editing = h.id; else if (editing === h.id) editing = ''; }}>
-                    <summary class:nobtn={bill}>
-                      <span>{when(h.created_at)}</span>
-                      {#if fx}<s>{entryLabel(h, entryValue(h))}</s>{/if}
-                      {#if now === null}<b class="neg">Deleted</b>{:else}<b class:neg={effect(h, now) < 0}>{h.movement_type === 'initial' || /^opening/i.test(h.reason) ? `Opening ${now}` : entryLabel(h, now)}</b>{/if}
-                      <span class="muted">{h.reason}{h.reference_id && !bill ? ` · ${h.reference_id}` : ''}{fx && now !== null ? ' · edited' : ''}</span>
-                      {#if !bill}<span class="pen" aria-hidden="true">✎</span>{/if}
-                    </summary>
-                    {#if bill}
-                      <p class="note">This came from a credit bill / goods return. To change it, cancel that bill or return.</p>
-                    {:else if editing === h.id}
-                      <div class="ed">
-                        <form method="POST" action="?/editStock" use:enhance={() => async ({ update, result }) => { await update({ reset: false }); if (result.type === 'success') editing = ''; }}>
-                          <input type="hidden" name="variant_id" value={v.id} /><input type="hidden" name="movement_id" value={h.id} />
-                          <label>
-                            {isCount(h) ? 'Correct number (pieces in stock)' : h.movement_type === 'remove' ? 'Pieces removed' : 'Pieces added'}
-                            <input name="qty" type="number" inputmode="numeric" min={isCount(h) ? 0 : 1} required value={now ?? ''} />
-                          </label>
-                          <button class="btn btn--sm" type="submit">Save</button>
-                        </form>
-                        {#if now !== null}
-                          <form method="POST" action="?/editStock" use:enhance={({ cancel }) => { if (!confirm('Delete this entry? The stock will be adjusted.')) { cancel(); return; } return async ({ update, result }) => { await update({ reset: false }); if (result.type === 'success') editing = ''; }; }}>
-                            <input type="hidden" name="variant_id" value={v.id} /><input type="hidden" name="movement_id" value={h.id} /><input type="hidden" name="mode" value="delete" />
-                            <button class="del" type="submit">🗑 Delete entry</button>
-                          </form>
-                        {/if}
-                      </div>
-                    {/if}
-                  </details>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        </div>
 
         <!-- 3. photos of THIS colour -->
         <div class="blk">
@@ -212,7 +155,6 @@
       <div class="field"><label for="nv-name">Colour name *</label><input id="nv-name" name="name" required maxlength="60" placeholder="e.g. Ruby Red" value={form?.variantValues?.name ?? ''} />{#if form?.variantErrors?.name}<span class="field-error">{form.variantErrors.name}</span>{/if}</div>
       <div class="field"><label for="nv-price">Selling price (₹)</label><input id="nv-price" name="price" type="number" inputmode="decimal" step="0.01" min="0" placeholder={base ? `Empty = ₹${base.price}` : 'Price on website'} /></div>
       <div class="field"><label for="nv-cost">Cost price (₹)</label><input id="nv-cost" name="cost_price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Your cost" /></div>
-      <div class="field"><label for="nv-qty">Opening stock</label><input id="nv-qty" name="stock_quantity" type="number" inputmode="numeric" min="0" placeholder="0" />{#if form?.variantErrors?.stock_quantity}<span class="field-error">{form.variantErrors.stock_quantity}</span>{/if}</div>
     </div>
     <input type="hidden" name="currency" value="INR" />
     <button class="btn" type="submit">Add colour</button>
@@ -292,132 +234,6 @@
     text-transform: uppercase;
     color: var(--burgundy);
   }
-  .blk h3 small {
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    text-transform: none;
-    color: var(--muted);
-  }
-  .sub {
-    margin: 0 0 6px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .sub small {
-    font-weight: 500;
-    text-transform: none;
-    letter-spacing: 0;
-  }
-  .hrow summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 10px;
-    padding: 6px 4px;
-    cursor: pointer;
-    list-style: none;
-    border-radius: 6px;
-  }
-  .hrow summary::-webkit-details-marker {
-    display: none;
-  }
-  .hrow summary:hover {
-    background: var(--cream, #f8f1e9);
-  }
-  .hrow summary.nobtn {
-    cursor: default;
-  }
-  .hrow[open] summary {
-    background: var(--cream, #f8f1e9);
-  }
-  .hrow.gone summary > span:not(.pen) {
-    opacity: 0.6;
-  }
-  .hrow s {
-    color: var(--muted);
-  }
-  .pen {
-    margin-left: auto;
-    color: var(--burgundy);
-    font-weight: 700;
-  }
-  .ed {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: flex-end;
-    justify-content: space-between;
-    padding: 8px 4px 10px;
-  }
-  .ed form:first-child {
-    display: flex;
-    gap: 6px;
-    align-items: flex-end;
-  }
-  .ed label {
-    display: grid;
-    gap: 4px;
-    font-size: 0.78rem;
-    font-weight: 600;
-  }
-  .ed input {
-    width: 110px;
-    min-height: 40px;
-  }
-  .del {
-    border: 0;
-    background: none;
-    color: #a3122b;
-    font-weight: 700;
-    cursor: pointer;
-    padding: 8px 4px;
-  }
-  .note {
-    margin: 4px 4px 8px;
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  .stk {
-    display: grid;
-    grid-template-columns: 1fr 90px 1fr;
-    gap: 6px;
-  }
-  .stk input[name='reference'],
-  .stk button {
-    grid-column: 1 / -1;
-  }
-  .stk select,
-  .stk input {
-    min-height: 44px;
-  }
-  .hist {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    font-size: 0.82rem;
-  }
-  .hist li {
-    border-bottom: 1px dashed var(--charcoal-08);
-  }
-  .hist b {
-    color: #2f6b3a;
-  }
-  .hist b.neg {
-    color: var(--burgundy);
-  }
-  .imgs {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-    gap: 8px;
-  }
-  .img {
-    position: relative;
-    border: 1px solid var(--charcoal-08);
-    background: var(--white);
-  }
   .img > img {
     width: 100%;
     aspect-ratio: 4 / 5;
@@ -491,11 +307,5 @@
     color: var(--burgundy);
   }
   @media (max-width: 759px) {
-    .stk {
-      grid-template-columns: 1fr 80px;
-    }
-    .stk select[name='reason'] {
-      grid-column: 1 / -1;
-    }
   }
 </style>

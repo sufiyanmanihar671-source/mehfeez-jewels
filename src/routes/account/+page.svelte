@@ -17,7 +17,12 @@
     approved: { title: 'Approved', text: 'Your wholesale account is active. You can view wholesale prices across the catalogue.' },
     rejected: { title: 'Not approved', text: 'We were unable to approve this account for wholesale pricing. Please contact us on WhatsApp if you believe this is a mistake or to share more details.' }
   } as const;
-  const info = $derived(statusInfo[p.status]);
+  // Prices switched off in Admin > Settings: approved buyers ask on WhatsApp.
+  const info = $derived(
+    p.status === 'approved' && data.settings?.show_prices === false
+      ? { title: 'Approved', text: 'Your wholesale account is active. For prices, please message us on WhatsApp with the designs you like.' }
+      : statusInfo[p.status]
+  );
   const ENQ: Record<string, string> = { new: 'Received', in_progress: 'In progress', responded: 'Responded', closed: 'Closed' };
 </script>
 
@@ -42,7 +47,7 @@
       <p>{info.text}</p>
       {#if p.role === 'admin'}<a class="btn btn--sm" href="/admin">Open admin dashboard</a>{/if}
       {#if p.status === 'approved'}
-        <a class="btn btn--sm" href="/collections">Browse with wholesale prices</a>
+        <a class="btn btn--sm" href="/collections">{data.settings?.show_prices === false ? "Browse designs" : "Browse with wholesale prices"}</a>
       {:else}
         <a class="btn btn--sm btn--outline" href={waLink(data.settings.whatsapp_number, `Hello Mehfeez Jewels, I registered as ${p.company_name} (${p.email}). Could you please review my wholesale account?`)} target="_blank" rel="noopener noreferrer"
           ><Icon name="whatsapp" size={16} /> Contact us on WhatsApp</a

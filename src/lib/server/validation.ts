@@ -225,6 +225,7 @@ export const settingsSchema = z.object({
   video_call_number: z.string().trim().regex(phonePattern, 'Enter a valid number with country code'),
   video_call_message: trimmed(5, 600, 'Video call message'),
   video_call_enabled: z.boolean(),
+  show_prices: z.boolean(),
   contact_phone: trimmed(5, 40, 'Contact phone'),
   contact_email: z
     .string()

@@ -5,29 +5,28 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   const supabase = requireAdmin(locals);
-  const [{ data: parties }, { data: products }, { data: variants }, { data: prices }] = await Promise.all([
+  const [{ data: parties }, { data: products }, { data: prices }] = await Promise.all([
     supabase.from('parties').select('id, name, city, phone').order('name').limit(2000),
-    supabase.from('products').select('id, name, sku').order('name').limit(2000),
-    supabase.from('product_variants').select('id, product_id, name, stock_quantity, is_active').order('sort_order').limit(5000),
+    supabase.from('products').select('id, name, sku').order('name').limit(5000),
     // Admin's own session (RLS: admins read prices) — used only to pre-fill the rate.
-    supabase.from('product_prices').select('product_id, variant_id, price').limit(10000)
+    supabase.from('product_prices').select('product_id, variant_id, price').limit(20000)
   ]);
-  const priceOf = (pid: string, vid: string | null) =>
-    prices?.find((p) => p.product_id === pid && p.variant_id === vid)?.price ?? prices?.find((p) => p.product_id === pid && !p.variant_id)?.price ?? null;
-  const byId = new Map((products ?? []).map((p) => [p.id, p]));
-  // Catalogue picks: one per colour (stock goes down when billed); a design without colours is one pick (no stock count).
-  const num = (x: unknown) => (x === null || x === undefined ? null : Number(x));
-  const active = (variants ?? []).filter((v) => v.is_active !== false && byId.has(v.product_id));
-  const withColours = new Set(active.map((v) => v.product_id));
-  const picks = [
-    ...active.map((v) => {
-      const p = byId.get(v.product_id)!;
-      return { key: v.id, variant_id: v.id as string | null, sku: p.sku as string, colour: v.name as string, label: `${p.sku} · ${p.name} · ${v.name}`, stock: v.stock_quantity as number | null, rate: num(priceOf(p.id, v.id)) };
-    }),
-    ...(products ?? [])
-      .filter((p) => !withColours.has(p.id))
-      .map((p) => ({ key: p.id, variant_id: null, sku: p.sku as string, colour: '', label: `${p.sku} · ${p.name}`, stock: null, rate: num(priceOf(p.id, null)) }))
-  ];
+  // Bills are made by DESIGN: one pick per design (all colours share one price), no colour lines
+  // and no stock count. Rate = the design's price (or its colours' price).
+  const rateOf = new Map<string, number>();
+  for (const pr of prices ?? []) {
+    if (!rateOf.has(pr.product_id) || pr.variant_id === null) rateOf.set(pr.product_id, Number(pr.price));
+  }
+  const picks = (products ?? []).map((p) => ({
+    key: p.id as string,
+    product_id: p.id as string,
+    variant_id: null as string | null,
+    sku: p.sku as string,
+    colour: '',
+    label: `${p.sku} · ${p.name}`,
+    stock: null as number | null,
+    rate: rateOf.get(p.id) ?? null
+  }));
   // Current balance per customer (old balance included) so the form can show "previous balance" and the new total.
   const bal = await balances(supabase);
   const balanceOf = Object.fromEntries([...bal].map(([id, b]) => [id, b.balance]));
@@ -44,17 +43,18 @@ export const actions: Actions = {
     const col = (k: string) => form.getAll(k).map((x) => String(x));
     const desc = col('item_description');
     const vids = col('item_variant');
+    const pids = col('item_product');
     const units = col('item_unit');
     const qtys = col('item_qty');
     const rates = col('item_rate');
     const discs = col('item_disc');
     const discTypes = col('item_disc_type');
-    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], unit: units[i] === 'kg' ? 'kg' : 'pcs', qty: qtys[i], rate: rates[i], disc: discs[i] ?? '', discType: discTypes[i] === 'pct' ? 'pct' : 'rs' })) };
+    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], product_id: pids[i] ?? '', unit: units[i] === 'kg' ? 'kg' : 'pcs', qty: qtys[i], rate: rates[i], disc: discs[i] ?? '', discType: discTypes[i] === 'pct' ? 'pct' : 'rs' })) };
 
     let message = '';
     if (!/^[0-9a-f-]{36}$/i.test(party_id)) message = 'Choose the customer.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(bill_date)) message ||= 'Choose the bill date.';
-    const items: { variant_id?: string; description: string; unit: string; qty: number; rate: number; list_rate?: number }[] = [];
+    const items: { variant_id?: string; product_id?: string; description: string; unit: string; qty: number; rate: number; list_rate?: number }[] = [];
     values.items.forEach((r, i) => {
       if (!r.description.trim() && !r.qty.trim() && !r.rate.trim()) return; // empty row
       if (r.variant_id && !r.qty.trim()) return; // a colour of the design with no quantity typed = not in the bill
@@ -70,7 +70,7 @@ export const actions: Actions = {
         const net = Math.round((r.discType === 'pct' ? rate * (1 - d / 100) : rate - d) * 100) / 100;
         if (!Number.isFinite(d) || d < 0) message ||= `Line ${i + 1}: enter a valid discount.`;
         else if (net < 0 || (r.discType === 'pct' && d > 100)) message ||= `Line ${i + 1}: discount is more than the rate.`;
-        else items.push({ ...(/^[0-9a-z-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : {}), description: r.description.trim().slice(0, 200), unit: r.unit, qty, rate: d > 0 ? net : rate, ...(d > 0 ? { list_rate: rate } : {}) });
+        else items.push({ ...(/^[0-9a-z-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : /^[0-9a-z-]{36}$/i.test(r.product_id ?? '') ? { product_id: r.product_id } : {}), description: r.description.trim().slice(0, 200), unit: r.unit, qty, rate: d > 0 ? net : rate, ...(d > 0 ? { list_rate: rate } : {}) });
       }
     });
     if (!items.length) message ||= 'Add at least one item.';

@@ -84,7 +84,6 @@
     {@const r = p as Row}
     {@const bp = base(r)}
     {@const cols = colours(r)}
-    {@const st = stockOf(r)}
     {@const fid = `q-${p.id}`}
     <li class="card" class:open={editing === p.id}>
       <a class="pic" href={`/admin/products/${p.id}`} tabindex="-1" aria-hidden="true">
@@ -110,10 +109,6 @@
         <strong class="price">{cols.length ? money(start(r), bp?.currency ?? 'INR') : money(bp?.price, bp?.currency ?? 'INR')}</strong>
       </div>
 
-      <div class="fig">
-        <span class="lbl">Stock</span>
-        <span class={`pill pill--${st.tone}`}><i></i>{st.label}</span>
-      </div>
 
       <div class="acts">
         {#if !cols.length}
@@ -206,12 +201,6 @@
   .fig { display: grid; gap: 4px; }
   .lbl { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
   .price { font-size: 1.08rem; color: var(--charcoal); font-variant-numeric: tabular-nums; }
-  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 0.86rem; color: var(--charcoal); }
-  .pill i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #2f7d4f; }
-  .pill--low i { background: #c27a12; }
-  .pill--out i { background: #8b1938; }
-  .pill--out { color: #8b1938; font-weight: 600; }
-  .pill--mto i { background: var(--muted); }
 
   .acts { display: flex; gap: 8px; justify-content: flex-end; }
   .acts .btn { white-space: nowrap; }

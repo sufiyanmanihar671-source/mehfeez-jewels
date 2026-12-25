@@ -556,3 +556,25 @@ test('khata bill discount: list_rate kept, amount uses the discounted rate, disc
   assert.equal(Number(b.total), 12500);
   await assert.rejects(adm(`select public.admin_create_credit_bill($1::jsonb)`, [JSON.stringify({ party_id: party.id, items: [{ description: 'X', unit: 'pcs', qty: 1, rate: 100, list_rate: 90 }] })]), /discount cannot be more/);
 });
+
+test('price switch: when prices are off, approved customers cannot read prices (admins still can); bills by design link the product', async () => {
+  const pub = await as('authenticated', ADMIN, `select id from public.products where is_published limit 1`);
+  const pid = pub.rows[0]?.id;
+  const count = async (uid) => Number((await as('authenticated', uid, `select count(*) n from public.product_prices`)).rows[0].n);
+  const before = await count(APPROVED);
+  assert.ok(before > 0, 'approved customer sees prices while the switch is on');
+  await as('authenticated', ADMIN, `update public.site_settings set show_prices = false where id = 1`);
+  assert.equal(await count(APPROVED), 0, 'switch off: no prices for customers');
+  assert.ok((await count(ADMIN)) > 0, 'admins still see prices');
+  await as('authenticated', ADMIN, `update public.site_settings set show_prices = true where id = 1`);
+  assert.equal(await count(APPROVED), before);
+
+  const adm = (sql, params) => as('authenticated', ADMIN, sql, params);
+  const { rows: [party] } = await adm(`insert into public.parties (name) values ('Design Bill Traders') returning id`);
+  const { rows: [{ id: bill }] } = await adm(`select public.admin_create_credit_bill($1::jsonb) id`, [JSON.stringify({ party_id: party.id, items: [{ product_id: pid, description: 'SKU · Design', unit: 'pcs', qty: 50, rate: 100 }] })]);
+  const { rows: [line] } = await adm(`select product_id, variant_id, stock_taken, amount from public.credit_bill_items where bill_id = $1`, [bill]);
+  assert.equal(line.product_id, pid);
+  assert.equal(line.variant_id, null);
+  assert.equal(line.stock_taken, false);
+  assert.equal(Number(line.amount), 5000);
+});

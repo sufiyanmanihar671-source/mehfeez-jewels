@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte';
   import { formatPrice } from '$lib/format';
   import type { Price } from '$lib/types';
+  import { waLink } from '$lib/whatsapp';
 
   /**
    * Displays the wholesale price ONLY if the server sent one. The server only
@@ -23,6 +24,9 @@
 
   let revealed = $state(false);
   const next = $derived(encodeURIComponent(page.url.pathname));
+  // Admin > Settings "Show prices on website" off: everyone is asked to enquire on WhatsApp.
+  const pricesOff = $derived(page.data.settings?.show_prices === false);
+  const wa = $derived(page.data.settings?.whatsapp_number ? waLink(page.data.settings.whatsapp_number, `Hello Mehfeez Jewels, please share the wholesale price for ${page.url.href}`) : '');
 </script>
 
 {#if price}
@@ -31,6 +35,12 @@
     <span class="amount">{formatPrice(price.price, price.currency)}</span>
     {#if price.price_note && !compact}<span class="note">{price.price_note}</span>{/if}
   </div>
+{:else if pricesOff}
+  {#if wa}
+    <a class="gate gate--btn" class:compact href={wa} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={16} /><span>Price on WhatsApp</span></a>
+  {:else}
+    <div class="gate" class:compact><span>Price on WhatsApp</span></div>
+  {/if}
 {:else if loggedIn && status === 'pending'}
   <div class="gate" class:compact>
     <Icon name="lock" size={16} />

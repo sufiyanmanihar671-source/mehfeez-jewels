@@ -248,7 +248,7 @@
   .backrow { margin: 0 0 14px; }
   .acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 14px; }
   @media (max-width: 959px) { .acts { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
-  .sheet { position: relative; max-width: 820px; background: #fff; border: 1px solid rgba(48, 35, 35, 0.1); border-radius: 14px; padding: 32px 34px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; color: #302323; font-family: var(--font-body); font-size: 0.95rem; line-height: 1.45; box-shadow: 0 6px 24px rgba(48, 35, 35, 0.06); }
+  .sheet { position: relative; max-width: 820px; background: #fff; border: 1px solid rgba(48, 35, 35, 0.1); border-radius: 14px; padding: 32px 34px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; color: #302323; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; font-size: 0.92rem; line-height: 1.45; box-shadow: 0 6px 24px rgba(48, 35, 35, 0.06); }
   .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 20px; padding-bottom: 18px; border-bottom: 2px solid var(--burgundy); }
   .brand { display: grid; gap: 1px; max-width: 400px; font-size: 0.84rem; color: #5c4a4a; }
   .brand p { margin: 0; }

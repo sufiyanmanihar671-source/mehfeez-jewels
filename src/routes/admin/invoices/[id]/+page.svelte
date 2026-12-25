@@ -5,6 +5,7 @@
   import { amountInWords, inr, stateName } from '$lib/gst';
   import { waDigits, waLink } from '$lib/whatsapp';
   import { chooseFolder, folderSupported, readyFolder, savedFolder, writeFile } from '$lib/saveFolder';
+  import { renderA4 } from '$lib/pdfShare';
   let { data, form } = $props();
 
   const i = $derived(data.invoice);
@@ -74,32 +75,23 @@
   }
 
   async function makePdf(): Promise<Blob> {
-    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas-pro'), import('jspdf')]);
-    // Draw an un-scaled copy of the sheet, so the PDF looks the same on a phone and a computer.
-    const holder = document.createElement('div');
-    holder.style.cssText = `position:fixed;left:-10000px;top:0;width:${SHEET_W}px;background:#fff`;
-    const clone = sheetEl.cloneNode(true) as HTMLElement;
-    clone.style.margin = '0';
-    holder.appendChild(clone);
-    document.body.appendChild(holder);
-    try {
-      await Promise.all([...clone.querySelectorAll('img')].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = () => r(0); }))));
-      // The PDF tool draws SVG pictures (the UPI logo) as a grey shape: turn them into PNG first.
+    const { jsPDF } = await import('jspdf');
+    // Drawn in a hidden A4-wide frame, so the PDF looks the same on a phone and a computer.
+    // The PDF tool draws SVG pictures (the UPI logo) as a grey shape: turn them into PNG first.
+    const canvas = await renderA4(sheetEl, async (clone) => {
       await Promise.all([...clone.querySelectorAll<HTMLImageElement>('img[src$=".svg"]')].map((im) => svgToPng(im)));
-      const canvas = await html2canvas(clone, { scale: 3, backgroundColor: '#ffffff', useCORS: true, width: SHEET_W, windowWidth: SHEET_W });
-      const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-      const w = 210;
-      const h = (canvas.height * w) / canvas.width;
-      const img = canvas.toDataURL('image/jpeg', 0.95);
-      for (let y = 0, page = 0; y < h - 0.5; y += 297, page++) {
-        if (page) pdf.addPage();
-        pdf.addImage(img, 'JPEG', 0, -y, w, h);
-      }
-      return pdf.output('blob');
-    } finally {
-      holder.remove();
+    }, 3);
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+    const w = 210;
+    const h = (canvas.height * w) / canvas.width;
+    const img = canvas.toDataURL('image/jpeg', 0.95);
+    for (let y = 0, page = 0; y < h - 0.5; y += 297, page++) {
+      if (page) pdf.addPage();
+      pdf.addImage(img, 'JPEG', 0, -y, w, h);
     }
+    return pdf.output('blob');
   }
+
 
   // ---- where PDFs go: a folder chosen once (e.g. D:\invoice) on a computer, else Downloads ----
   let folder = $state('');

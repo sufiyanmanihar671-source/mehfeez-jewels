@@ -48,7 +48,6 @@
       `Bill total: ${rs(Number(b.total))}`,
       '',
       `Previous balance: ${rs(data.previous)}`,
-      `This bill: +${rs(Number(b.total))}`,
       ...data.returns.map((rt) => `Less: Goods returned ${formatDate(rt.date)} (${rt.lines.map((l) => `${qtyText(l)}${l.unit === 'kg' ? '' : ' pcs'} ${splitDescription(l.description).design ?? l.description}`).join(', ')}): −${rs(rt.amount)}`),
       ...data.paidAfter.map((l) => `Less: Payment received ${formatDate(l.date)} (${method(l.label)}): −${rs(l.amount)}`),
       ...data.otherReturnsAfter.map((l) => `Less: Goods returned ${formatDate(l.date)} (earlier bill): −${rs(l.amount)}`),
@@ -188,7 +187,6 @@
         <tbody>
           <!-- every bill: one line — what was still due before this bill (payments already taken off) -->
           <tr class="prev"><th>Previous balance</th><td>₹ {inr(data.previous)}</td></tr>
-          <tr class="plus"><th>Add: This bill</th><td>+ ₹ {inr(cancelled ? 0 : Number(b.total))}</td></tr>
           {#each data.returns as rt (rt.id)}
             <tr class="less">
               <th>
@@ -290,7 +288,6 @@
   .acc td { text-align: right; font-weight: 600; white-space: nowrap; }
   .acc .less td { color: #1d6b38; }
   .acc .prev th, .acc .prev td { font-weight: 600; }
-  .acc .plus td { color: var(--burgundy); }
   .acc .sub th { padding-top: 10px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #8a7676; background: #fbf6f1; }
   .back { display: grid; gap: 1px; margin-top: 3px; font-size: 0.78rem; color: #5c4a4a; }
   .back b { color: var(--burgundy); }
@@ -323,24 +320,69 @@
     .acc th, .acc td { padding: 6px 10px; }
     .due strong { font-size: 1.1rem; }
   }
+
+  /* Compact layout for the PDF copy (pdfShare adds .pdf) — about 20–25 items fit on one A4 page. */
+  .sheet:global(.pdf) { padding: 14px 18px; gap: 9px; font-size: 9.5pt; line-height: 1.3; }
+  .sheet:global(.pdf) .top { padding-bottom: 8px; gap: 12px; }
+  .sheet:global(.pdf) .brand { font-size: 8pt; }
+  .sheet:global(.pdf) .brand img { height: 36px; margin-bottom: 3px; }
+  .sheet:global(.pdf) .kind { font-size: 19pt; }
+  .sheet:global(.pdf) .doc { gap: 6px; }
+  .sheet:global(.pdf) .meta { font-size: 9pt; }
+  .sheet:global(.pdf) .meta th, .sheet:global(.pdf) .meta td { padding: 3px 9px; }
+  .sheet:global(.pdf) .to { font-size: 8.5pt; padding-left: 10px; }
+  .sheet:global(.pdf) .to .who { font-size: 11pt; }
+  .sheet:global(.pdf) .items { font-size: 9pt; }
+  .sheet:global(.pdf) .items th { font-size: 7pt; padding: 5px 7px; }
+  .sheet:global(.pdf) .items td { padding: 4px 7px; }
+  .sheet:global(.pdf) .sku { padding: 0 6px; font-size: 8pt; }
+  .sheet:global(.pdf) tfoot td { padding: 4px 7px; }
+  .sheet:global(.pdf) .tq td { font-size: 8.5pt; }
+  .sheet:global(.pdf) .grand td { font-size: 10.5pt; padding: 6px 7px; }
+  .sheet:global(.pdf) .bottom { gap: 14px; }
+  .sheet:global(.pdf) .left { gap: 8px; }
+  .sheet:global(.pdf) .words, .sheet:global(.pdf) .note { font-size: 8.5pt; }
+  .sheet:global(.pdf) .acc { font-size: 9pt; }
+  .sheet:global(.pdf) .acc th, .sheet:global(.pdf) .acc td { padding: 4px 10px; }
+  .sheet:global(.pdf) .due { padding: 7px 10px; }
+  .sheet:global(.pdf) .due strong { font-size: 12pt; }
+  .sheet:global(.pdf) footer { padding-top: 6px; }
+  .sheet:global(.pdf) .thanks { font-size: 11pt; }
+  .sheet:global(.pdf) .fine { font-size: 7.5pt; }
   @media print {
     :global(.appbar), :global(.side), :global(.tabs), :global(.pub-head), :global(.bk), :global(.toast), :global(.topbar), .no-print { display: none !important; }
     :global(.admin) { display: block !important; min-height: 0 !important; background: #fff !important; }
     :global(.content) { padding: 0 !important; }
-    .sheet { border: 0; border-radius: 0; padding: 0; max-width: none; gap: 14px; font-size: 10pt; line-height: 1.4; box-shadow: none; }
-    .top { padding-bottom: 12px; }
-    .brand { font-size: 8.5pt; }
-    .brand img { height: 44px; margin-bottom: 4px; }
-    .kind { font-size: 22pt; }
-    .meta { font-size: 9.5pt; }
-    .items { font-size: 9.5pt; }
-    .items th { font-size: 7.5pt; padding: 6px 8px; }
-    .items td { padding: 6px 8px; }
-    .bottom { grid-template-columns: minmax(0, 1fr) 85mm; gap: 8mm; }
+    .sheet { border: 0; border-radius: 0; max-width: none; box-shadow: none; }
+    .sheet { padding: 0; gap: 9px; font-size: 9.5pt; line-height: 1.3; }
+    .top { padding-bottom: 8px; gap: 12px; }
+    .brand { font-size: 8pt; }
+    .brand img { height: 36px; margin-bottom: 3px; }
+    .kind { font-size: 19pt; }
+    .doc { gap: 6px; }
+    .meta { font-size: 9pt; }
+    .meta th, .meta td { padding: 3px 9px; }
+    .to { font-size: 8.5pt; padding-left: 10px; }
+    .to .who { font-size: 11pt; }
+    .items { font-size: 9pt; }
+    .items th { font-size: 7pt; padding: 5px 7px; }
+    .items td { padding: 4px 7px; }
+    .sku { padding: 0 6px; font-size: 8pt; }
+    tfoot td { padding: 4px 7px; }
+    .tq td { font-size: 8.5pt; }
+    .grand td { font-size: 10.5pt; padding: 6px 7px; }
+    .bottom { gap: 14px; }
+    .left { gap: 8px; }
+    .words, .note { font-size: 8.5pt; }
+    .acc { font-size: 9pt; }
+    .acc th, .acc td { padding: 4px 10px; }
+    .due { padding: 7px 10px; }
+    .due strong { font-size: 12pt; }
+    footer { padding-top: 6px; }
+    .thanks { font-size: 11pt; }
+    .fine { font-size: 7.5pt; }
+    .bottom { grid-template-columns: minmax(0, 1fr) 85mm; }
     .left { order: 0; }
-    .acc { font-size: 9.5pt; }
-    .acc th, .acc td { padding: 5px 10px; }
-    .due strong { font-size: 13pt; }
     thead { display: table-header-group; }
     tr, .bottom, .to, footer, .top { break-inside: avoid; }
     .items th, .meta th, .due, .grand td, .sku, .acc .sub th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

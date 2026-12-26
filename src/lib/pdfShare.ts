@@ -36,6 +36,7 @@ async function renderFrame(sheet: HTMLElement, prepare?: (clone: HTMLElement) =>
     clone.style.borderRadius = '0';
     clone.style.boxShadow = 'none';
     clone.querySelectorAll('.no-print').forEach((n) => n.remove());
+    clone.classList.add('pdf'); // pages may use a compact layout for the PDF
     doc.body.appendChild(clone);
     // Wait for the stylesheets, fonts and pictures inside the frame.
     await Promise.all(

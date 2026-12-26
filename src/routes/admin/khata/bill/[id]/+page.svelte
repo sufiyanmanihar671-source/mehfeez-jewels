@@ -48,12 +48,7 @@
       `Bill total: ${rs(Number(b.total))}`,
       '',
       ...(data.unpaid
-        ? [
-            ...(data.unpaid.bills.length ? ['Unpaid from earlier bills:'] : []),
-            ...data.unpaid.bills.map((u) => `• ${u.label}${u.date ? ` (${formatDate(u.date)})` : ''}: ${rs(u.left)}${u.left < u.amount ? ` of ${rs(u.amount)}` : ''}`),
-            ...(data.unpaid.advance > 0 ? [`Advance paid: −${rs(data.unpaid.advance)}`] : []),
-            `Previous balance: ${rs(data.previous)}`
-          ]
+        ? [`Previous balance: ${rs(data.previous)}`]
         : [
             `Previous balance: ${rs(data.base)}`,
             ...data.since.map((l) => `Less: ${l.kind === 'pay' ? 'Payment received' : 'Goods returned'} ${formatDate(l.date)}${l.kind === 'pay' ? ` (${l.label.replace(/^Payment · /, '')})` : ''}: −${rs(l.amount)}`)
@@ -197,16 +192,7 @@
       <table class="acc">
         <tbody>
           {#if data.unpaid}
-            {#if data.unpaid.bills.length}
-              <tr class="sub"><th colspan="2">Unpaid from earlier bills</th></tr>
-              {#each data.unpaid.bills as u (u.id)}
-                <tr class="owed">
-                  <th>{u.label}{u.date ? ` · ${formatDate(u.date)}` : ''}<small>{u.left < u.amount ? `₹ ${inr(u.amount)} bill · ₹ ${inr(u.amount - u.left)} paid` : `₹ ${inr(u.amount)} bill · not paid yet`}</small></th>
-                  <td>₹ {inr(u.left)}</td>
-                </tr>
-              {/each}
-            {/if}
-            {#if data.unpaid.advance > 0}<tr class="less"><th>Advance paid</th><td>− ₹ {inr(data.unpaid.advance)}</td></tr>{/if}
+            <!-- latest bill: one line — everything still due from before (payments already taken off) -->
             <tr class="prev"><th>Previous balance</th><td>₹ {inr(data.previous)}</td></tr>
           {:else}
             <tr><th>Previous balance</th><td>₹ {inr(data.base)}</td></tr>
@@ -315,9 +301,7 @@
   .acc th small { display: block; font-size: 0.76rem; font-weight: 400; color: #8a7676; }
   .acc td { text-align: right; font-weight: 600; white-space: nowrap; }
   .acc .less td { color: #1d6b38; }
-  .acc .owed th { padding-left: 22px; }
-  .acc .owed td { color: #a3122b; }
-  .acc .prev th, .acc .prev td { font-weight: 700; border-top: 1px solid rgba(101, 13, 38, 0.25); }
+  .acc .prev th, .acc .prev td { font-weight: 600; }
   .acc .plus td { color: var(--burgundy); }
   .acc .sub th { padding-top: 10px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #8a7676; background: #fbf6f1; }
   .back { display: grid; gap: 1px; margin-top: 3px; font-size: 0.78rem; color: #5c4a4a; }

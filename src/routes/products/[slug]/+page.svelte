@@ -210,12 +210,13 @@
           {:else if s.show_prices === false}
             <span class="pl">Wholesale price</span>
             <a class="btn btn--sm loginbtn" href={chatLink} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={14} /> Price on WhatsApp</a>
-          {:else if loggedIn && status === 'approved'}
-            <span class="pl">Wholesale price</span>
-            <span class="pmsg">Price on request — chat with us on WhatsApp.</span>
-          {:else if loggedIn}
+          {:else if loggedIn && status === 'pending'}
             <span class="pl"><Icon name="lock" size={13} /> Wholesale price</span>
-            <span class="pmsg">Prices visible after account approval.</span>
+            <span class="pmsg">Price after account approval.</span>
+            <a class="btn btn--sm btn--outline loginbtn" href={chatLink} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={14} /> Price on WhatsApp</a>
+          {:else if loggedIn}
+            <span class="pl">Wholesale price</span>
+            <a class="btn btn--sm loginbtn" href={chatLink} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={14} /> Price on WhatsApp</a>
           {:else}
             <span class="pl"><Icon name="lock" size={13} /> Wholesale price</span>
             <a class="btn btn--sm loginbtn" href={`/login?next=${encodeURIComponent(page.url.pathname)}`}><Icon name="lock" size={14} /> Login to see price</a>

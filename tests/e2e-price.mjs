@@ -60,7 +60,8 @@ await check('guest product page shows login prompt', async () => {
 });
 await check('pending product page shows awaiting-approval message', async () => {
   const r = await get('/products/royal-kundan-bridal-set', 'pending-token');
-  assert.match(r.body, /Prices visible after account approval/);
+  assert.match(r.body, /Price after account approval/);
+  assert.match(r.body, /Price on WhatsApp/, 'pending buyers can still ask on WhatsApp');
 });
 await check('approved customer sees wholesale price (per colour)', async () => {
   const r = await get('/products/royal-kundan-bridal-set', 'approved-token');

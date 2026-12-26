@@ -44,23 +44,24 @@
 {:else if loggedIn && status === 'pending'}
   <div class="gate" class:compact>
     <Icon name="lock" size={16} />
-    <span>Prices visible after account approval</span>
+    <span>Price after account approval</span>
   </div>
-{:else if loggedIn && status === 'rejected'}
-  <div class="gate" class:compact>
-    <Icon name="lock" size={16} />
-    <span>Price access unavailable — please contact us</span>
-  </div>
-{:else if loggedIn && status === 'approved'}
-  <div class="gate" class:compact><span>Price on request</span></div>
+  {#if wa && !compact}<a class="gate gate--btn wa" href={wa} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={16} /><span>Price on WhatsApp</span></a>{/if}
+{:else if loggedIn}
+  <!-- not approved (or no price set): ask on WhatsApp -->
+  {#if wa}
+    <a class="gate gate--btn" class:compact href={wa} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" size={16} /><span>Price on WhatsApp</span></a>
+  {:else}
+    <div class="gate" class:compact><span>Price on WhatsApp</span></div>
+  {/if}
 {:else}
   <button type="button" class="gate gate--btn" class:compact onclick={() => (revealed = !revealed)} aria-expanded={revealed}>
     <Icon name="lock" size={16} />
-    <span>Login or Register to View Wholesale Prices</span>
+    <span>Login to see price</span>
   </button>
   {#if revealed}
     <div class="prompt" role="status">
-      <p>Wholesale prices are available to approved business customers.</p>
+      <p>Wholesale prices are shown to approved business buyers. Register once — we approve your account and the prices open.</p>
       <div class="row">
         <a class="btn btn--sm" href={`/login?next=${next}`}>Login</a>
         <a class="btn btn--sm btn--outline" href="/register">Register</a>
@@ -70,6 +71,7 @@
 {/if}
 
 <style>
+  .wa { margin-top: 6px; }
   .price {
     display: flex;
     flex-direction: column;

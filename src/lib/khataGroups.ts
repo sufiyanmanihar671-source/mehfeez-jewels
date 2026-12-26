@@ -83,3 +83,4 @@ export const discountPctText = <T extends Line>(g: Group<T>) => {
   const f = (n: number) => `${Number(n.toFixed(2))}%`;
   return lo === hi ? f(lo) : `${f(lo)} – ${f(hi)}`;
 };
+

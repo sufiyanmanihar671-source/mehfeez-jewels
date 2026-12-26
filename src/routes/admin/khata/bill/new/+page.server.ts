@@ -72,7 +72,7 @@ export const actions: Actions = {
     const discs = col('item_disc');
     const discTypes = col('item_disc_type');
     const noCosts = col('item_nocost');
-    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], product_id: pids[i] ?? '', unit: units[i] === 'kg' ? 'kg' : 'pcs', qty: qtys[i], rate: rates[i], disc: discs[i] ?? '', discType: discTypes[i] === 'pct' ? 'pct' : 'rs', noCost: noCosts[i] === '1' })) };
+    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], product_id: pids[i] ?? '', unit: units[i] === 'kg' ? 'kg' : 'pcs', qty: qtys[i], rate: rates[i], disc: discs[i] ?? '', discType: 'pct' as const, noCost: noCosts[i] === '1' })) };
 
     let message = '';
     if (!/^[0-9a-f-]{36}$/i.test(party_id)) message = 'Choose the customer.';

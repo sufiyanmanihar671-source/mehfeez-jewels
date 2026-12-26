@@ -169,7 +169,7 @@
   const netRate = (r: Row) => {
     const rate = Number(r.rate) || 0;
     const d = r.unit === 'kg' ? 0 : Number(r.disc) || 0;
-    return Math.max(0, Math.round((r.discType === 'pct' ? rate * (1 - d / 100) : rate - d) * 100) / 100);
+    return Math.max(0, Math.round(rate * (1 - d / 100) * 100) / 100); // discount is always a percent
   };
   const amount = (r: Row) => (Number(r.qty) || 0) * netRate(r);
   // One discount for every colour of a design.
@@ -191,7 +191,7 @@
       x.discType = allType;
     }
   }
-  const discText = (r: Row) => (Number(r.disc) > 0 ? (r.discType === 'pct' ? `${Number(r.disc)}% off` : `₹${Number(r.disc)} off`) + ` → ₹${netRate(r)}` : '');
+  const discText = (r: Row) => (Number(r.disc) > 0 ? `${Number(r.disc)}% off → ₹${netRate(r)}` : '');
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
   const partyName = $derived(data.parties.find((p) => p.id === party)?.name ?? '');
   const prevBal = $derived(Number(data.balances[party] ?? 0));
@@ -272,12 +272,9 @@
         </div>
         {#if openDisc[sp.design ?? ''] || Number(r.disc) > 0}
           <div class="discrow">
-            <label for={`dd${i}`}>Discount on this design</label>
+            <label for={`dd${i}`}>Discount on this design (%)</label>
             <input id={`dd${i}`} type="number" inputmode="decimal" min="0" step="0.01" value={r.disc ?? ''} placeholder="0" oninput={(e) => setDesignDisc(sp.design ?? '', e.currentTarget.value, r.discType ?? 'pct')} />
-            <select aria-label="Discount type" value={r.discType ?? 'pct'} onchange={(e) => setDesignDisc(sp.design ?? '', r.disc ?? '', e.currentTarget.value === 'pct' ? 'pct' : 'rs')}>
-              <option value="rs">₹ per pc</option>
-              <option value="pct">%</option>
-            </select>
+<span class="pctsign">%</span>
             {#if Number(r.disc) > 0}<button type="button" class="linkbtn" onclick={() => { setDesignDisc(sp.design ?? '', '', 'rs'); openDisc[sp.design ?? ''] = false; }}>Remove</button>{/if}
           </div>
         {/if}
@@ -318,7 +315,7 @@
           <input id={`r${i}`} name="item_rate" type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.rate} placeholder="0" />
           <input type="hidden" name="item_disc" value={r.unit === 'kg' ? '' : (r.disc ?? '')} />
           <input type="hidden" name="item_nocost" value={r.unit !== 'kg' && r.noCost ? '1' : ''} />
-          <input type="hidden" name="item_disc_type" value={r.discType ?? 'pct'} />
+          <input type="hidden" name="item_disc_type" value="pct" />
           {#if sp?.colour}
             {#if Number(r.disc) > 0}<span class="disc">{discText(r)}</span>{/if}
           {:else if r.unit === 'kg'}
@@ -326,7 +323,7 @@
           {:else if r.showDisc || Number(r.disc) > 0}
             <span class="discin">
               <input type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.disc} placeholder="Disc" aria-label={`Discount on item ${i + 1}`} />
-              <select bind:value={r.discType} aria-label="Discount type"><option value="pct">%</option><option value="rs">₹</option></select>
+              <span class="pctsign">%</span>
             </span>
             {#if Number(r.disc) > 0}<span class="disc">{discText(r)}</span>{/if}
           {:else}
@@ -351,9 +348,9 @@
 
   <div class="alldisc">
     {#if allOpen}
-      <label for="all-disc">Discount on all piece items</label>
+      <label for="all-disc">Discount on all piece items (%)</label>
       <input id="all-disc" type="number" inputmode="decimal" min="0" step="0.01" bind:value={allDisc} placeholder="0" />
-      <select aria-label="Discount type" bind:value={allType}><option value="pct">%</option><option value="rs">₹ per pc</option></select>
+      <span class="pctsign">%</span>
       <button type="button" class="btn btn--sm" onclick={applyAll}>Apply to all</button>
       <button type="button" class="linkbtn" onclick={() => { allDisc = ''; applyAll(); allOpen = false; }}>Remove all discounts</button>
     {:else}
@@ -429,7 +426,6 @@
   .alldisc { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px dashed rgba(101, 13, 38, 0.3); border-radius: 10px; background: #fbf7f2; }
   .alldisc label { font-weight: 600; color: var(--burgundy); font-size: 0.9rem; }
   .alldisc input { width: 100px; min-height: 38px; padding: 4px 8px; border-radius: 8px; }
-  .alldisc select { min-height: 38px; padding: 4px 8px; border-radius: 8px; }
   .dacts { display: inline-flex; align-items: center; gap: 12px; }
   .discbtn { border: 1px solid rgba(101, 13, 38, 0.35); background: #fff; color: var(--burgundy); font: inherit; font-size: 0.78rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
   .discbtn.on, .discbtn:hover { background: #fbf3f5; }
@@ -437,10 +433,9 @@
   .discrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 10px 8px 22px; background: #fbf7f2; font-size: 0.85rem; }
   .discrow label { font-weight: 600; color: var(--burgundy); }
   .discrow input { width: 90px; min-height: 36px; padding: 4px 8px; border-radius: 8px; }
-  .discrow select { min-height: 36px; padding: 4px 8px; border-radius: 8px; }
-  .discin { display: grid; grid-template-columns: minmax(64px, 1fr) 52px; gap: 4px; margin-top: 4px; }
+  .discin { display: grid; grid-template-columns: minmax(64px, 1fr) auto; align-items: center; gap: 4px; margin-top: 4px; }
+  .pctsign { font-weight: 700; color: var(--burgundy); }
   .discin input { min-width: 0; }
-  .item .discin select { min-height: 34px; padding: 2px 4px; }
   .nocost { display: flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 0.72rem; font-weight: 600; color: var(--muted, #756666); cursor: pointer; white-space: nowrap; }
   .nocost input { width: 14px; height: 14px; min-height: 0; padding: 0; accent-color: var(--burgundy); }
   .disc { display: block; margin-top: 3px; font-size: 0.74rem; font-weight: 600; color: #1f6b3a; }

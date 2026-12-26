@@ -47,12 +47,7 @@
       }),
       `Bill total: ${rs(Number(b.total))}`,
       '',
-      ...(data.unpaid
-        ? [`Previous balance: ${rs(data.previous)}`]
-        : [
-            `Previous balance: ${rs(data.base)}`,
-            ...data.since.map((l) => `Less: ${l.kind === 'pay' ? 'Payment received' : 'Goods returned'} ${formatDate(l.date)}${l.kind === 'pay' ? ` (${l.label.replace(/^Payment · /, '')})` : ''}: −${rs(l.amount)}`)
-          ]),
+      `Previous balance: ${rs(data.previous)}`,
       `This bill: +${rs(Number(b.total))}`,
       ...data.returns.map((rt) => `Less: Goods returned ${formatDate(rt.date)} (${rt.lines.map((l) => `${qtyText(l)}${l.unit === 'kg' ? '' : ' pcs'} ${splitDescription(l.description).design ?? l.description}`).join(', ')}): −${rs(rt.amount)}`),
       ...data.paidAfter.map((l) => `Less: Payment received ${formatDate(l.date)} (${method(l.label)}): −${rs(l.amount)}`),
@@ -191,15 +186,8 @@
     <section class="totals" aria-label="Account">
       <table class="acc">
         <tbody>
-          {#if data.unpaid}
-            <!-- latest bill: one line — everything still due from before (payments already taken off) -->
-            <tr class="prev"><th>Previous balance</th><td>₹ {inr(data.previous)}</td></tr>
-          {:else}
-            <tr><th>Previous balance</th><td>₹ {inr(data.base)}</td></tr>
-            {#each data.since as l (l.kind + l.id)}
-              <tr class="less"><th>Less: Payment received<small>{formatDate(l.date)} · {method(l.label)}</small></th><td>− ₹ {inr(l.amount)}</td></tr>
-            {/each}
-          {/if}
+          <!-- every bill: one line — what was still due before this bill (payments already taken off) -->
+          <tr class="prev"><th>Previous balance</th><td>₹ {inr(data.previous)}</td></tr>
           <tr class="plus"><th>Add: This bill</th><td>+ ₹ {inr(cancelled ? 0 : Number(b.total))}</td></tr>
           {#each data.returns as rt (rt.id)}
             <tr class="less">

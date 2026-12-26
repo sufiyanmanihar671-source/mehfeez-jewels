@@ -428,6 +428,22 @@ await check('bills by design: the new bill form has one pick per design (no colo
   assert.equal(w.variant_id, undefined);
 });
 
+await check('bill shortcuts: page for admins only; the bill form gets the codes; saving a code works', async () => {
+  const pg = await get('/admin/khata/shortcuts', 'admin-token');
+  assert.equal(pg.status, 200);
+  assert.match(pg.body, /Moissanite Kundan/);
+  for (const t of [undefined, 'approved-token']) assert.notEqual((await get('/admin/khata/shortcuts', t)).status, 200);
+  const nb = await get('/admin/khata/bill/new', 'admin-token');
+  assert.match(nb.body, /<b[^>]*>mk<\/b> = Moissanite Kundan/);
+  const fd = new FormData();
+  fd.set('code', 'KS');
+  fd.set('name', 'Kundan  Set');
+  const r = await fetch(BASE + '/admin/khata/shortcuts?/save', { method: 'POST', headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: fd }).then((x) => x.json());
+  assert.equal(r.type, 'success', JSON.stringify(r).slice(0, 200));
+  const w = (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((x) => x.table === 'bill_shortcuts').at(-1).rows[0];
+  assert.deepEqual([w.code, w.name], ['ks', 'Kundan Set'], 'code is lower-case, extra spaces removed');
+});
+
 await check('admin: sales report — month, year and customer-wise sales, received and baaki (admin only)', async () => {
   const dec = await get('/admin/khata/report?year=2026&month=12', 'admin-token');
   assert.equal(dec.status, 200);

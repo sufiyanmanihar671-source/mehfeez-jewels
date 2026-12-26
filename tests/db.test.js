@@ -594,3 +594,16 @@ test('bill line "cost not known": saved on piece lines only', async () => {
   const { rows } = await adm(`select no_cost from public.credit_bill_items where bill_id = $1 order by line_no`, [bill]);
   assert.deepEqual(rows.map((r) => r.no_cost), [true, false, false]);
 });
+
+test('bill shortcuts: admins read and edit, customers and guests cannot', async () => {
+  const adm = await as('authenticated', ADMIN, `select code, name from public.bill_shortcuts order by code`);
+  assert.ok(adm.rows.some((r) => r.code === 'mk' && r.name === 'Moissanite Kundan'));
+  assert.equal(adm.rows.length, 8);
+  for (const [role, uid] of [['anon', null], ['authenticated', APPROVED]]) {
+    const r = await as(role, uid, `select * from public.bill_shortcuts`).catch(() => ({ rows: [] }));
+    assert.equal(r.rows.length, 0);
+  }
+  await as('authenticated', ADMIN, `insert into public.bill_shortcuts (code, name) values ('ks', 'Kundan Set')`);
+  await assert.rejects(as('authenticated', ADMIN, `insert into public.bill_shortcuts (code, name) values ('K S', 'x')`), /check/);
+  await assert.rejects(as('authenticated', APPROVED, `insert into public.bill_shortcuts (code, name) values ('zz', 'x')`), /row-level|permission/);
+});

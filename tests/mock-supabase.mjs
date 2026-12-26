@@ -53,8 +53,8 @@ const creditBill2 = { id: 'b2222222-2222-4222-8222-222222222222', bill_no: '2', 
 // Sana (sale or return): bill 1 = 100 sets + 2.5 kg chain, paid 20,000, returned 40 sets -> 47,500 left
 const creditBill3 = { id: 'b3333333-3333-4333-8333-333333333333', bill_no: '1', n: 3, party_id: 'a2222222-2222-4222-8222-222222222222', bill_date: '2027-01-01', status: 'issued', subtotal: 107500, round_off: 0, total: 107500, notes: null, created_at: '2027-01-01T10:00:00Z' };
 const creditItems = [
-  { id: 'd1111111-1111-4111-8111-111111111111', bill_id: creditBill.id, variant_id: 'v1111111-1111-4111-8111-111111111111', line_no: 1, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Ruby Red', unit: 'pcs', qty: 100, rate: 5000, amount: 500000 },
-  { id: 'd5555555-5555-4555-8555-555555555555', bill_id: creditBill.id, list_rate: 5500, line_no: 2, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Emerald', unit: 'pcs', qty: 100, rate: 5000, amount: 500000 },
+  { id: 'd1111111-1111-4111-8111-111111111111', bill_id: creditBill.id, product_id: 'p1111111-1111-4111-8111-111111111111', variant_id: 'v1111111-1111-4111-8111-111111111111', line_no: 1, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Ruby Red', unit: 'pcs', qty: 100, rate: 5000, amount: 500000 },
+  { id: 'd5555555-5555-4555-8555-555555555555', bill_id: creditBill.id, product_id: 'p1111111-1111-4111-8111-111111111111', list_rate: 5500, line_no: 2, description: 'MJ-BR-001 · Royal Kundan Bridal Set · Emerald', unit: 'pcs', qty: 100, rate: 5000, amount: 500000 },
   { id: 'd2222222-2222-4222-8222-222222222222', bill_id: creditBill2.id, no_cost: true, line_no: 1, description: 'Loose jhumka', unit: 'pcs', qty: 1000, rate: 400, amount: 400000 },
   { id: 'd3333333-3333-4333-8333-333333333333', bill_id: creditBill3.id, line_no: 1, description: 'MJ-ER-014 · AD Jhumka Earrings', unit: 'pcs', qty: 100, rate: 1000, amount: 100000 },
   { id: 'd4444444-4444-4444-8444-444444444444', bill_id: creditBill3.id, line_no: 2, description: 'Silver-plated chain', unit: 'kg', qty: 2.5, rate: 3000, amount: 7500 }
@@ -118,7 +118,7 @@ createServer(async (req, res) => {
     return send(res, 200, ids.map((id) => ({ id })));
   }
   if (req.method === 'GET' && table === 'product_images' && q.id) return user?.role === 'admin' ? send(res, 200, { storage_path: 'products/x/y.webp' }) : send(res, 406, { code: 'PGRST116', message: 'no rows' });
-  if (req.method === 'POST' && ['products', 'product_variants', 'product_prices', 'product_costs', 'product_images', 'rpc/admin_adjust_stock', 'rpc/admin_create_credit_bill'].includes(table)) {
+  if (req.method === 'POST' && ['products', 'product_variants', 'product_prices', 'product_costs', 'product_images', 'rpc/admin_adjust_stock', 'rpc/admin_create_credit_bill', 'bill_shortcuts'].includes(table)) {
     if (user?.role !== 'admin') return send(res, 401, { code: '42501', message: 'permission denied' });
     const data = JSON.parse(body || 'null');
     const list = (Array.isArray(data) ? data : [data]).map((r, i) => ({ id: `${table.slice(0, 3)}${writes.length}-${i}-0000-4000-8000-000000000000`.slice(0, 36), ...r }));
@@ -158,7 +158,8 @@ createServer(async (req, res) => {
   else if (table === 'parties') rows = user?.role === 'admin' ? eqf([partyA, partyB], q, ['id']) : [];
   else if (table === 'party_balances') rows = user?.role === 'admin' ? partyBalances : [];
   else if (table === 'credit_bills') rows = user?.role === 'admin' ? eqf([creditBill, creditBill2, creditBill3], q, ['id', 'party_id']) : [];
-  else if (table === 'credit_bill_items') rows = user?.role === 'admin' ? creditItems.filter((r) => (!q.bill_id || (q.bill_id.startsWith('in.(') ? q.bill_id.slice(4, -1).split(',').includes(r.bill_id) : r.bill_id === q.bill_id.replace('eq.', ''))) && (!q.id || (q.id.startsWith('in.(') ? q.id.slice(4, -1).split(',').includes(r.id) : r.id === q.id.replace('eq.', '')))).map((r) => ({ ...r, bill: { bill_no: [creditBill, creditBill2, creditBill3].find((b) => b.id === r.bill_id)?.bill_no } })) : [];
+  else if (table === 'credit_bill_items') rows = user?.role === 'admin' ? creditItems.filter((r) => (q.product_id !== 'is.null' || !r.product_id) && (q.variant_id !== 'is.null' || !r.variant_id) && (!q.bill_id || (q.bill_id.startsWith('in.(') ? q.bill_id.slice(4, -1).split(',').includes(r.bill_id) : r.bill_id === q.bill_id.replace('eq.', ''))) && (!q.id || (q.id.startsWith('in.(') ? q.id.slice(4, -1).split(',').includes(r.id) : r.id === q.id.replace('eq.', '')))).map((r) => ({ ...r, bill: { bill_no: [creditBill, creditBill2, creditBill3].find((b) => b.id === r.bill_id)?.bill_no } })) : [];
+  else if (table === 'bill_shortcuts') rows = user?.role === 'admin' ? [{ code: 'mk', name: 'Moissanite Kundan' }, { code: 'ns', name: 'Necklace Set' }, { code: 'ad', name: 'American Diamond' }] : [];
   else if (table === 'credit_returns') rows = user?.role === 'admin' ? eqf([creditReturn], q, ['id', 'party_id']) : [];
   else if (table === 'credit_return_items') {
     const inList = (v, x) => (v.startsWith('in.(') ? v.slice(4, -1).split(',').includes(x) : x === v.replace('eq.', ''));

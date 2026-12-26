@@ -27,10 +27,32 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     stock: null as number | null,
     rate: rateOf.get(p.id) ?? null
   }));
+  // Shortcut: names typed by hand on earlier bills (not catalogue designs), newest first, with the
+  // last rate (price before any discount) and unit — picked from the suggestion list, they fill in.
+  const { data: past } = await supabase
+    .from('credit_bill_items')
+    .select('description, unit, rate, list_rate, bill:credit_bills(created_at)')
+    .is('product_id', null)
+    .is('variant_id', null)
+    .limit(3000);
+  type Past = { description: string; unit: string | null; rate: number; list_rate: number | null; bill: { created_at: string } | null };
+  const recent: { name: string; unit: 'pcs' | 'kg'; rate: number }[] = [];
+  const seen = new Set<string>();
+  for (const it of ((past ?? []) as unknown as Past[]).sort((x, y) => String(y.bill?.created_at ?? '').localeCompare(String(x.bill?.created_at ?? '')))) {
+    const k = it.description.trim().toLowerCase();
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    recent.push({ name: it.description.trim(), unit: it.unit === 'kg' ? 'kg' : 'pcs', rate: Number(it.list_rate ?? it.rate) });
+    if (recent.length >= 500) break;
+  }
+
+  // Shortcuts typed in the item box ("ns" → "Necklace Set"), edited in Admin > Udhaar khata > Shortcuts.
+  const { data: shortcuts } = await supabase.from('bill_shortcuts').select('code, name').limit(500);
+
   // Current balance per customer (old balance included) so the form can show "previous balance" and the new total.
   const bal = await balances(supabase);
   const balanceOf = Object.fromEntries([...bal].map(([id, b]) => [id, b.balance]));
-  return { parties: parties ?? [], picks, balances: balanceOf, party: url.searchParams.get('party') ?? '', today: new Date().toISOString().slice(0, 10) };
+  return { parties: parties ?? [], picks, recent, shortcuts: shortcuts ?? [], balances: balanceOf, party: url.searchParams.get('party') ?? '', today: new Date().toISOString().slice(0, 10) };
 };
 
 export const actions: Actions = {

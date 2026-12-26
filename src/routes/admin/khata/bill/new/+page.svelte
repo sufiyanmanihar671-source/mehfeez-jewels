@@ -75,6 +75,8 @@
   const pickOf = (r: Row) => data.picks.find((p) => p.key === r.pick);
   // The suggestion list shows each design once ("SKU · name"); choosing it brings all its colours.
   const designLabel = (p: Pick) => p.label.split(' · ').slice(0, 2).join(' · ');
+  // Names typed on earlier bills (shortcut list).
+  const recentByName = $derived(new Map(data.recent.map((x) => [x.name.toLowerCase(), x])));
   const designs = $derived([...new Map(data.picks.map((p) => [p.sku.toLowerCase(), designLabel(p)])).entries()]);
   const byDesign = $derived(new Map(designs.map(([sku, label]) => [label.toLowerCase(), sku])));
   const fromPick = (p: Pick, qty = ''): Row => ({
@@ -94,10 +96,29 @@
   }
   // Typing a SKU (e.g. MJ-BR-001) fills the design and price. A design with several colours
   // becomes one line per colour: just type the quantity of each colour (empty = not in the bill).
+  // Shortcuts: a code becomes words when a space follows it (or when leaving the box): "mk ns" → "Moissanite Kundan Necklace Set".
+  const codeMap = $derived(new Map(data.shortcuts.map((x) => [x.code.toLowerCase(), x.name])));
+  function expandCodes(text: string, all: boolean) {
+    const parts = text.split(' ');
+    const upto = all ? parts.length : parts.length - 1; // the word still being typed is left alone
+    let changed = false;
+    for (let k = 0; k < upto; k++) {
+      const hit = codeMap.get(parts[k].toLowerCase());
+      if (hit) {
+        parts[k] = hit;
+        changed = true;
+      }
+    }
+    return changed ? parts.join(' ') : text;
+  }
   function typed(i: number, done = false) {
     const r = rows[i];
     // A line that is already a chosen colour stays as it is.
     if (r.pick && pickOf(r)?.label === r.description) return;
+    if (!r.pick && codeMap.size && (done || r.description.endsWith(' '))) {
+      const ex = expandCodes(r.description, done);
+      if (ex !== r.description) r.description = done ? ex.trim() : ex;
+    }
     const t = r.description.trim().toLowerCase();
     const exact = byLabel.get(t); // a colour picked from an older list
     const designSku = byDesign.get(t); // a design picked from the list
@@ -108,6 +129,13 @@
     if (!found?.length) {
       r.pick = undefined;
       r.variant_id = '';
+      // A name used on an earlier bill: fill its last rate and unit (only if the rate is still empty).
+      const old = recentByName.get(t);
+      if (old && !String(r.rate ?? '').trim()) {
+        r.unit = old.unit;
+        r.rate = String(old.rate);
+        if (done || r.description.trim().length > 2) focusQty(i);
+      }
       return;
     }
     // Every colour of the design, one line each (colours already on the bill are not added twice).
@@ -224,6 +252,7 @@
   </div>
 
   <datalist id="picks">
+    {#each data.recent as x (x.name)}<option value={x.name}>{x.unit === 'kg' ? `₹${x.rate}/kg` : `₹${x.rate}`}</option>{/each}
     {#each designs as [sku, label] (sku)}<option value={label}></option>{/each}
   </datalist>
 
@@ -263,7 +292,7 @@
               <span class="hint">{pk?.stock === null ? '' : `${pk?.stock} in stock`}{pk?.rate === null ? ' · no price set' : ''}</span>
             </div>
           {:else}
-            <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(i)} onchange={() => typed(i, true)} placeholder="SKU (e.g. MJ-BR-001) or item name" autocomplete="off" />
+            <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(i)} onchange={() => typed(i, true)} placeholder="Item name (type 2 letters for earlier items) or SKU" autocomplete="off" />
             {#if pk}
               <span class="hint">{pk.stock === null ? 'Catalogue design' : `${pk.stock} pcs in stock`}{pk.rate === null ? ' · no price set' : ''}</span>
             {/if}
@@ -315,6 +344,10 @@
     {/each}
     <button type="button" class="addrow" onclick={() => rows.push(blank())}>+ Add item</button>
   </div>
+  <p class="hint codes">
+    Shortcuts: {#each data.shortcuts.slice(0, 12) as x, k (x.code)}{k ? ' · ' : ''}<b>{x.code}</b> = {x.name}{/each}{data.shortcuts.length > 12 ? ' …' : ''}
+    — <a href="/admin/khata/shortcuts">add or change</a>
+  </p>
 
   <div class="alldisc">
     {#if allOpen}
@@ -391,6 +424,8 @@
   .swc input { width: 18px; height: 18px; accent-color: var(--burgundy); }
   .save { display: grid; gap: 6px; justify-items: end; }
   .warn { margin: 0; color: #a3122b; font-weight: 600; font-size: 0.88rem; text-align: right; }
+  .codes { margin: -6px 2px 0; font-size: 0.8rem; color: var(--muted, #756666); }
+  .codes b { color: var(--burgundy); }
   .alldisc { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px dashed rgba(101, 13, 38, 0.3); border-radius: 10px; background: #fbf7f2; }
   .alldisc label { font-weight: 600; color: var(--burgundy); font-size: 0.9rem; }
   .alldisc input { width: 100px; min-height: 38px; padding: 4px 8px; border-radius: 8px; }

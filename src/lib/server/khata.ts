@@ -188,3 +188,27 @@ export async function goodsWithParty(supabase: SupabaseClient, partyId: string) 
     .filter((l) => l.left > 0)
     .sort((a, b) => a.bill_date.localeCompare(b.bill_date) || Number(a.bill_no) - Number(b.bill_no));
 }
+
+/**
+ * Earlier bills still not fully paid, as on the given bill. Money received (payments and goods
+ * returns) is counted against the OLDEST amount first: old balance, then Bill 1, Bill 2 …
+ * Returns the unpaid part of each (only those with something left), oldest first.
+ */
+export function unpaidBefore(all: Entry[], billId: string) {
+  const live = all.filter((e) => !e.cancelled);
+  const me = live.findIndex((e) => e.kind === 'bill' && e.id === billId);
+  const before = me === -1 ? live : live.slice(0, me);
+  const debts: { id: string; label: string; date: string; amount: number; left: number }[] = [];
+  let credit = 0;
+  for (const e of before) {
+    if (e.kind === 'bill' || (e.kind === 'opening' && e.amount > 0)) debts.push({ id: e.id, label: e.kind === 'opening' ? 'Old balance' : e.label, date: e.date, amount: e.amount, left: e.amount });
+    else if (e.kind === 'opening') credit += -e.amount; // an old advance
+    else credit += e.amount; // payment or goods return
+  }
+  for (const d of debts) {
+    const use = Math.min(d.left, credit);
+    d.left = Math.round((d.left - use) * 100) / 100;
+    credit -= use;
+  }
+  return { bills: debts.filter((d) => d.left > 0.009), advance: Math.round(credit * 100) / 100 };
+}

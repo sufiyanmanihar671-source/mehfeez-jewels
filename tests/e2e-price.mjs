@@ -343,8 +343,11 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   // bill 2 carries the old 6 lakh forward: previous balance + this bill = 10 lakh
   const b2 = await get('/admin/khata/bill/b2222222-2222-4222-8222-222222222222', 'admin-token');
   assert.match(b2.body, /Previous balance/);
-  assert.match(b2.body, /Payment received<small[^>]*>05 Dec 2026/, 'payments since the last bill are listed');
-  assert.match(b2.body, /Payment received<small[^>]*>12 Dec 2026/);
+  // latest bill: the previous balance is the earlier bills still unpaid (money counted against the oldest bill first)
+  assert.match(b2.body, /Unpaid from earlier bills/);
+  assert.match(b2.body, /Bill No\. 1 · 01 Dec 2026/);
+  assert.match(b2.body, /₹ 10,00,000\.00 bill · ₹ 4,00,000\.00 paid/);
+  assert.match(b2.body, /6,00,000\.00/, 'unpaid part of bill 1');
   assert.ok(!/Received after this bill/.test(b2.body), 'no payment after the latest bill yet');
   assert.match(b2.body, /10,00,000/);
   // Adding a customer with only the fields of the "+ Customer" form (no Note box) must save.

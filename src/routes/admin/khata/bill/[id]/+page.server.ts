@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { dbFail, requireAdmin } from '$lib/server/admin';
 import { getSettings } from '$lib/server/settings';
-import { accountEntries, summaryAround } from '$lib/server/khata';
+import { accountEntries, summaryAround, unpaidBefore } from '$lib/server/khata';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -40,8 +40,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const ownReturnIds = new Set(returns.map((r) => r.id));
   const paidAfter = latest ? sum.after.filter((e) => e.kind === 'pay') : [];
   const otherReturnsAfter = latest ? sum.after.filter((e) => e.kind === 'return' && !ownReturnIds.has(e.id)) : [];
+  // On the latest bill, the previous balance is shown as the earlier bills still unpaid.
+  const unpaid = latest ? unpaidBefore(all, bill.id) : null;
   return {
     latest,
+    unpaid,
     paidAfter,
     otherReturnsAfter,
     returns,

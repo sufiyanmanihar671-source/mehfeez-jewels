@@ -48,6 +48,7 @@
       `Bill total: ${rs(Number(b.total))}`,
       '',
       `Previous balance: ${rs(data.previous)}`,
+      ...(data.returns.length || data.paidAfter.length || data.otherReturnsAfter.length ? [`This bill: +${rs(Number(b.total))}`] : []),
       ...data.returns.map((rt) => `Less: Goods returned ${formatDate(rt.date)} (${rt.lines.map((l) => `${qtyText(l)}${l.unit === 'kg' ? '' : ' pcs'} ${splitDescription(l.description).design ?? l.description}`).join(', ')}): −${rs(rt.amount)}`),
       ...data.paidAfter.map((l) => `Less: Payment received ${formatDate(l.date)} (${method(l.label)}): −${rs(l.amount)}`),
       ...data.otherReturnsAfter.map((l) => `Less: Goods returned ${formatDate(l.date)} (earlier bill): −${rs(l.amount)}`),
@@ -187,6 +188,10 @@
         <tbody>
           <!-- every bill: one line — what was still due before this bill (payments already taken off) -->
           <tr class="prev"><th>Previous balance</th><td>₹ {inr(data.previous)}</td></tr>
+          <!-- "This bill" only when money comes off below (returns / payments), so the sum is easy to follow -->
+          {#if data.returns.length || data.paidAfter.length || data.otherReturnsAfter.length}
+            <tr class="plus"><th>Add: This bill</th><td>+ ₹ {inr(cancelled ? 0 : Number(b.total))}</td></tr>
+          {/if}
           {#each data.returns as rt (rt.id)}
             <tr class="less">
               <th>
@@ -287,6 +292,7 @@
   .acc th small { display: block; font-size: 0.76rem; font-weight: 400; color: #8a7676; }
   .acc td { text-align: right; font-weight: 600; white-space: nowrap; }
   .acc .less td { color: #1d6b38; }
+  .acc .plus td { color: var(--burgundy); }
   .acc .prev th, .acc .prev td { font-weight: 600; }
   .acc .sub th { padding-top: 10px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #8a7676; background: #fbf6f1; }
   .back { display: grid; gap: 1px; margin-top: 3px; font-size: 0.78rem; color: #5c4a4a; }

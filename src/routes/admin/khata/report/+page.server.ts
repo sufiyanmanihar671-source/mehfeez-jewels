@@ -32,7 +32,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     all<{ id: string; party_id: string; bill_date: string; total: number }>((f, t) => supabase.from('credit_bills').select('id, party_id, bill_date, total').eq('status', 'issued').order('id').range(f, t)),
     all<{ party_id: string; pay_date: string; amount: number }>((f, t) => supabase.from('party_payments').select('party_id, pay_date, amount').eq('status', 'received').order('id').range(f, t)),
     all<{ id: string; party_id: string; return_date: string; total: number }>((f, t) => supabase.from('credit_returns').select('id, party_id, return_date, total').eq('status', 'received').order('id').range(f, t)),
-    all<{ id: string; bill_id: string; product_id: string | null; variant_id: string | null; description: string; unit: string | null; qty: number; rate: number; list_rate: number | null; amount: number; no_cost: boolean | null }>((f, t) => supabase.from('credit_bill_items').select('id, bill_id, product_id, variant_id, description, unit, qty, rate, list_rate, amount, no_cost').order('id').range(f, t)),
+    all<{ id: string; bill_id: string; product_id: string | null; variant_id: string | null; description: string; unit: string | null; qty: number; rate: number; list_rate: number | null; amount: number; no_cost: boolean | null; profit: boolean | null }>((f, t) => supabase.from('credit_bill_items').select('id, bill_id, product_id, variant_id, description, unit, qty, rate, list_rate, amount, no_cost, profit').order('id').range(f, t)),
     all<{ return_id: string; bill_item_id: string; unit: string | null; qty: number; amount: number }>((f, t) => supabase.from('credit_return_items').select('return_id, bill_item_id, unit, qty, amount').order('return_id').range(f, t)),
     // Cost price per colour (admin-only) — used only to work out profit, never shown.
     all<{ variant_id: string; product_id: string; cost_price: number }>((f, t) => supabase.from('product_costs').select('variant_id, product_id, cost_price').order('variant_id').range(f, t))
@@ -74,7 +74,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       billKg.set(i.bill_id, k);
       continue;
     }
-    if (i.no_cost || !counts(String(i.description ?? ''))) {
+    // The bill's Profit tick decides; older lines (no tick saved) follow the profit words / "cost not known".
+    const salesOnly = i.profit === false || ((i.profit === null || i.profit === undefined) && (i.no_cost || !counts(String(i.description ?? ''))));
+    if (salesOnly) {
       // "Cost not known": the sale counts, profit does not.
       lineProfit.set(i.id, { perPc: null, kg: false, noCost: true, price: qty > 0 ? Number(i.amount) / qty : 0 });
       billNoCost.set(i.bill_id, (billNoCost.get(i.bill_id) ?? 0) + Number(i.amount));

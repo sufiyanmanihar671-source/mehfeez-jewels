@@ -47,12 +47,15 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   }
 
   // Shortcuts typed in the item box ("ns" → "Necklace Set"), edited in Admin > Udhaar khata > Shortcuts.
-  const { data: shortcuts } = await supabase.from('bill_shortcuts').select('code, name').limit(500);
+  const [{ data: shortcuts }, { data: inv }] = await Promise.all([
+    supabase.from('bill_shortcuts').select('code, name').limit(500),
+    supabase.from('invoice_settings').select('profit_words').eq('id', 1).maybeSingle()
+  ]);
 
   // Current balance per customer (old balance included) so the form can show "previous balance" and the new total.
   const bal = await balances(supabase);
   const balanceOf = Object.fromEntries([...bal].map(([id, b]) => [id, b.balance]));
-  return { parties: parties ?? [], picks, recent, shortcuts: shortcuts ?? [], balances: balanceOf, party: url.searchParams.get('party') ?? '', today: new Date().toISOString().slice(0, 10) };
+  return { parties: parties ?? [], picks, recent, shortcuts: shortcuts ?? [], profitWords: String(inv?.profit_words ?? 'necklace'), balances: balanceOf, party: url.searchParams.get('party') ?? '', today: new Date().toISOString().slice(0, 10) };
 };
 
 export const actions: Actions = {
@@ -71,15 +74,15 @@ export const actions: Actions = {
     const rates = col('item_rate');
     const discs = col('item_disc');
     const discTypes = col('item_disc_type');
-    const noCosts = col('item_nocost');
-    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], product_id: pids[i] ?? '', unit: units[i] === 'kg' ? 'kg' : 'pcs', qty: qtys[i], rate: rates[i], disc: discs[i] ?? '', discType: 'pct' as const, noCost: noCosts[i] === '1' })) };
+    const profits = col('item_profit');
+    const values = { party_id, bill_date, notes, items: desc.map((d, i) => ({ description: d, variant_id: vids[i], product_id: pids[i] ?? '', unit: units[i] === 'kg' ? 'kg' : 'pcs', qty: qtys[i], rate: rates[i], disc: discs[i] ?? '', discType: 'pct' as const, profit: profits[i] === '1' ? true : profits[i] === '0' ? false : undefined })) };
 
     let message = '';
     if (!/^[0-9a-f-]{36}$/i.test(party_id)) message = 'Choose the customer.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(bill_date)) message ||= 'Choose the bill date.';
-    const items: { variant_id?: string; product_id?: string; description: string; unit: string; qty: number; rate: number; list_rate?: number; no_cost?: boolean }[] = [];
+    const items: { variant_id?: string; product_id?: string; description: string; unit: string; qty: number; rate: number; list_rate?: number; profit?: boolean }[] = [];
     values.items.forEach((r, i) => {
-      if (!r.description.trim() && !r.qty.trim() && !r.rate.trim()) return; // empty row
+      if (!r.qty.trim() && !r.rate.trim()) return; // empty row (a new row already says "Necklace Set")
       if (r.variant_id && !r.qty.trim()) return; // a colour of the design with no quantity typed = not in the bill
       const qty = Number(r.qty);
       const rate = Number(r.rate);
@@ -94,7 +97,7 @@ export const actions: Actions = {
         const net = Math.round((r.discType === 'pct' ? rate * (1 - d / 100) : rate - d) * 100) / 100;
         if (!Number.isFinite(d) || d < 0) message ||= `Line ${i + 1}: enter a valid discount.`;
         else if (net < 0 || (r.discType === 'pct' && d > 100)) message ||= `Line ${i + 1}: discount is more than the rate.`;
-        else items.push({ ...(/^[0-9a-z-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : /^[0-9a-z-]{36}$/i.test(r.product_id ?? '') ? { product_id: r.product_id } : {}), description: r.description.trim().slice(0, 200), unit: r.unit, qty, rate: d > 0 ? net : rate, ...(d > 0 ? { list_rate: rate } : {}), ...(r.noCost && r.unit !== 'kg' ? { no_cost: true } : {}) });
+        else items.push({ ...(/^[0-9a-z-]{36}$/i.test(r.variant_id ?? '') ? { variant_id: r.variant_id } : /^[0-9a-z-]{36}$/i.test(r.product_id ?? '') ? { product_id: r.product_id } : {}), description: r.description.trim().slice(0, 200), unit: r.unit, qty, rate: d > 0 ? net : rate, ...(d > 0 ? { list_rate: rate } : {}), ...(r.profit !== undefined ? { profit: r.unit === 'kg' ? false : r.profit } : {}) });
       }
     });
     if (!items.length) message ||= 'Add at least one item.';

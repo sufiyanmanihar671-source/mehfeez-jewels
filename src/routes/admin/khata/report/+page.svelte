@@ -141,7 +141,7 @@
   <div class="kpi">
     <span class="l">Sales without profit</span>
     <span class="v">{formatPrice(s.noCostSales)}</span>
-    <span class="h">other items · “Cost not known” · no profit counted</span>
+    <span class="h">items without the Profit tick</span>
   </div>
   <div class="kpi gain">
     <span class="l">Profit</span>
@@ -156,12 +156,12 @@
 </section>
 <p class="formula muted">Opening baaki + Sales − Returns − Received = Closing baaki. Profit is counted as soon as a bill is made (goods returned take it off). Piece items use the cost price in Products, or the margin below; kg items and “Cost not known” items count no profit.</p>
 <form class="margin no-print" method="POST" action="?/margin" use:enhance={() => async ({ update }) => update({ reset: false })}>
-  <label for="pw">Profit only for items named</label>
+  <label for="pw">Profit tick starts on for items named</label>
   <input id="pw" class="words" name="words" maxlength="300" value={data.profitWords} placeholder="necklace" />
   <label for="mg">at</label>
   <span class="mgin"><input id="mg" name="margin" type="number" inputmode="decimal" min="0" max="95" step="0.5" value={data.margin} /> % margin</span>
   <button class="btn btn--sm btn--outline" type="submit">Save</button>
-  <span class="muted small">Items whose name has one of these words (comma separated) count profit — the cost price in Products, or this margin. All other items count in sales only.</span>
+  <span class="muted small">Each bill item has a <b>Profit</b> tick — ticked items count profit (cost price in Products, or this margin), the rest is sales only. Items with these words (comma separated) start ticked on a new bill; older bills without ticks follow these words.</span>
   {#if form?.marginSaved}<span class="ok">Saved</span>{/if}
   {#if form?.marginError}<span class="err">{form.marginError}</span>{/if}
 </form>

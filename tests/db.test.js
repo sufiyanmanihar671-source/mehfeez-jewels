@@ -614,3 +614,11 @@ test('profit words setting: admin-only, defaults to necklace', async () => {
   const c = await as('authenticated', APPROVED, `select profit_words from public.invoice_settings`).catch(() => ({ rows: [] }));
   assert.equal(c.rows.length, 0);
 });
+
+test('bill line profit tick: saved for piece lines, kg is never profit', async () => {
+  const adm = (sql, params) => as('authenticated', ADMIN, sql, params);
+  const { rows: [party] } = await adm(`insert into public.parties (name) values ('Profit Tick Traders') returning id`);
+  const { rows: [{ id: bill }] } = await adm(`select public.admin_create_credit_bill($1::jsonb) id`, [JSON.stringify({ party_id: party.id, items: [{ description: 'Mhendi Bracelet', unit: 'pcs', qty: 10, rate: 100, profit: true }, { description: 'Necklace Set', unit: 'pcs', qty: 2, rate: 500, profit: false }, { description: 'Chain', unit: 'kg', qty: 1, rate: 3000, profit: true }, { description: 'Old style', unit: 'pcs', qty: 1, rate: 10 }] })]);
+  const { rows } = await adm(`select profit from public.credit_bill_items where bill_id = $1 order by line_no`, [bill]);
+  assert.deepEqual(rows.map((r) => r.profit), [true, false, false, null]);
+});

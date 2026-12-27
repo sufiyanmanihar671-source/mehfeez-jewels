@@ -6,11 +6,13 @@
   import { splitDescription } from '$lib/khataGroups';
   let { data, form } = $props();
 
-  type Row = { description: string; variant_id: string; product_id?: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string; disc?: string; discType?: 'rs' | 'pct'; showDisc?: boolean; noCost?: boolean };
-  const blank = (): Row => ({ description: '', variant_id: '', unit: 'pcs', qty: '', rate: '', disc: '', discType: 'pct' });
+  type Row = { description: string; variant_id: string; product_id?: string; unit: 'pcs' | 'kg'; qty: string; rate: string; pick?: string; disc?: string; discType?: 'rs' | 'pct'; showDisc?: boolean; noCost?: boolean; profit?: boolean };
+  // A new item starts as "Necklace Set" (the most common item) — click the box to type another name.
+  const DEFAULT_ITEM = 'Necklace Set';
+  const blank = (): Row => ({ description: DEFAULT_ITEM, variant_id: '', unit: 'pcs', qty: '', rate: '', disc: '', discType: 'pct' });
   // Start values (after a failed save, keep what was typed).
   const start = untrack(() => ({
-    rows: (form?.values?.items as Row[] | undefined)?.length ? (form!.values!.items as Row[]) : [blank(), blank()],
+    rows: (form?.values?.items as Row[] | undefined)?.length ? (form!.values!.items as Row[]) : [blank()],
     party: String(form?.values?.party_id ?? data.party ?? '')
   }));
   let rows = $state<Row[]>(start.rows.map((r) => ({ ...r })));
@@ -23,7 +25,7 @@
   // It is brought back next time "New bill" is opened, and removed once the bill is saved.
   type Draft = { party: string; rows: Row[]; billDate: string; notes: string };
   const DRAFT_KEY = 'mehfeez-credit-bill-draft';
-  const hasItems = (rs: Row[]) => rs.some((r) => r.description.trim() || String(r.qty ?? '').trim());
+  const hasItems = (rs: Row[]) => rs.some((r) => String(r.qty ?? '').trim() || String(r.rate ?? '').trim() || (r.description.trim() && r.description.trim() !== DEFAULT_ITEM));
   let ready = $state(false);
   let restored = $state(false);
   let otherDraft = $state<Draft | null>(null);
@@ -38,7 +40,7 @@
   function useDraft(d: Draft) {
     party = d.party || party;
     rows = d.rows.map((r) => ({ ...r }));
-    if (!rows.some((x) => !x.description.trim())) rows.push(blank());
+    if (!rows.some((x) => !String(x.qty ?? '').trim() && !String(x.rate ?? '').trim())) rows.push(blank());
     billDate = d.billDate || billDate;
     notes = d.notes ?? '';
     restored = true;
@@ -46,7 +48,7 @@
   }
   function startFresh() {
     localStorage.removeItem(DRAFT_KEY);
-    rows = [blank(), blank()];
+    rows = [blank()];
     notes = '';
     billDate = data.today;
     restored = false;
@@ -75,6 +77,9 @@
   const pickOf = (r: Row) => data.picks.find((p) => p.key === r.pick);
   // The suggestion list shows each design once ("SKU · name"); choosing it brings all its colours.
   const designLabel = (p: Pick) => p.label.split(' · ').slice(0, 2).join(' · ');
+  // Profit tick: until you change it, items whose name has a profit word (e.g. "necklace") start ticked.
+  const profitWords = $derived(String(data.profitWords ?? 'necklace').split(',').map((w) => w.trim().toLowerCase()).filter(Boolean));
+  const profitOn = (r: Row) => (r.profit !== undefined ? r.profit : profitWords.some((w) => r.description.toLowerCase().includes(w)));
   // Names typed on earlier bills (shortcut list).
   const recentByName = $derived(new Map(data.recent.map((x) => [x.name.toLowerCase(), x])));
   const designs = $derived([...new Map(data.picks.map((p) => [p.sku.toLowerCase(), designLabel(p)])).entries()]);
@@ -145,13 +150,13 @@
       return;
     }
     rows.splice(i, 1, ...fresh.map((p) => fromPick(p, exact && p.key === exact.key ? r.qty : '')));
-    if (!rows.some((x) => !x.description.trim())) rows.push(blank());
+    if (!rows.some((x) => !String(x.qty ?? '').trim() && !String(x.rate ?? '').trim())) rows.push(blank());
     const first = exact ? Math.max(0, fresh.findIndex((p) => p.key === exact.key)) : 0;
     focusQty(i + first);
   }
   function removeDesign(design: string) {
     rows = rows.filter((x) => !(x.pick && splitDescription(x.description).design === design));
-    if (!rows.some((x) => !x.description.trim())) rows.push(blank());
+    if (!rows.some((x) => !String(x.qty ?? '').trim() && !String(x.rate ?? '').trim())) rows.push(blank());
   }
   // A colour can't be sold beyond its stock: show it on the line and keep Save off.
   const over = (r: Row) => {
@@ -290,7 +295,7 @@
               <span class="hint">{pk?.stock === null ? '' : `${pk?.stock} in stock`}{pk?.rate === null ? ' · no price set' : ''}</span>
             </div>
           {:else}
-            <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(i)} onchange={() => typed(i, true)} placeholder="Item name (type 2 letters for earlier items) or SKU" autocomplete="off" />
+            <input id={`d${i}`} name="item_description" list="picks" bind:value={r.description} oninput={() => typed(i)} onchange={() => typed(i, true)} onfocus={(e) => { if (r.description === DEFAULT_ITEM) e.currentTarget.select(); }} placeholder="Item name (type 2 letters for earlier items) or SKU" autocomplete="off" />
             {#if pk}
               <span class="hint">{pk.stock === null ? 'Catalogue design' : `${pk.stock} pcs in stock`}{pk.rate === null ? ' · no price set' : ''}</span>
             {/if}
@@ -315,7 +320,7 @@
           <label class="mini" for={`r${i}`}>Rate ₹{r.unit === 'kg' ? '/kg' : ''}</label>
           <input id={`r${i}`} name="item_rate" type="number" inputmode="decimal" min="0" step="0.01" bind:value={r.rate} placeholder="0" />
           <input type="hidden" name="item_disc" value={r.unit === 'kg' ? '' : (r.disc ?? '')} />
-          <input type="hidden" name="item_nocost" value={r.unit !== 'kg' && r.noCost ? '1' : ''} />
+          <input type="hidden" name="item_profit" value={r.unit === 'kg' ? '0' : profitOn(r) ? '1' : '0'} />
           <input type="hidden" name="item_disc_type" value="pct" />
           {#if sp?.colour}
             {#if Number(r.disc) > 0}<span class="disc">{discText(r)}</span>{/if}
@@ -331,7 +336,7 @@
             <button type="button" class="discbtn sm" onclick={() => (r.showDisc = true)}>% Discount</button>
           {/if}
           {#if r.unit !== 'kg' && r.description.trim()}
-            <label class="nocost" title="Sale is recorded; no profit is counted for it in the sales report"><input type="checkbox" bind:checked={r.noCost} /> Cost not known</label>
+            <label class="nocost" class:on={profitOn(r)} title="Ticked: the sales report counts this item's profit. Not ticked: sales only. Never shown on the bill."><input type="checkbox" checked={profitOn(r)} onchange={(e) => (r.profit = e.currentTarget.checked)} /> Profit</label>
           {/if}
         </div>
         <div class="c amt"><strong>{formatPrice(amount(r))}</strong></div>
@@ -440,6 +445,7 @@
   .pctsign { font-weight: 700; color: var(--burgundy); }
   .discin input { min-width: 0; }
   .nocost { display: flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 0.72rem; font-weight: 600; color: var(--muted, #756666); cursor: pointer; white-space: nowrap; }
+  .nocost.on { color: #1f6b3a; }
   .nocost input { width: 14px; height: 14px; min-height: 0; padding: 0; accent-color: var(--burgundy); }
   .disc { display: block; margin-top: 3px; font-size: 0.74rem; font-weight: 600; color: #1f6b3a; }
   .linkbtn { background: none; border: 0; padding: 0; color: #a3122b; text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.8rem; }

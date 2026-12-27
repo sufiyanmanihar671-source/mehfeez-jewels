@@ -47,11 +47,10 @@
       }),
       `Bill total: ${rs(Number(b.total))}`,
       '',
-      `Previous balance: ${rs(data.previous)}`,
-      ...(data.returns.length || data.paidAfter.length || data.otherReturnsAfter.length ? [`This bill: +${rs(Number(b.total))}`] : []),
-      ...data.returns.map((rt) => `Less: Goods returned ${formatDate(rt.date)} (${rt.lines.map((l) => `${qtyText(l)}${l.unit === 'kg' ? '' : ' pcs'} ${splitDescription(l.description).design ?? l.description}`).join(', ')}): −${rs(rt.amount)}`),
+      ...(Math.abs(data.previous) >= 0.01 ? [`Previous balance: ${rs(data.previous)}`] : []),
+      ...data.returns.map((rt) => `Less: Returned items ${formatDate(rt.date)} (${rt.lines.map((l) => `${qtyText(l)}${l.unit === 'kg' ? '' : ' pcs'} ${splitDescription(l.description).design ?? l.description}`).join(', ')}): −${rs(rt.amount)}`),
       ...data.paidAfter.map((l) => `Less: Payment received ${formatDate(l.date)} (${method(l.label)}): −${rs(l.amount)}`),
-      ...data.otherReturnsAfter.map((l) => `Less: Goods returned ${formatDate(l.date)} (earlier bill): −${rs(l.amount)}`),
+      ...data.otherReturnsAfter.map((l) => `Less: Returned items ${formatDate(l.date)} (earlier bill): −${rs(l.amount)}`),
       `${data.paidAfter.length || data.otherReturnsAfter.length ? `Balance due as on ${formatDate(today)}` : 'Total balance due'}: ${rs(dueHere)}`,
       `(${amountInWords(Math.max(0, dueHere))})`,
       '',
@@ -187,15 +186,11 @@
       <table class="acc">
         <tbody>
           <!-- every bill: one line — what was still due before this bill (payments already taken off) -->
-          <tr class="prev"><th>Previous balance</th><td>₹ {inr(data.previous)}</td></tr>
-          <!-- "This bill" only when money comes off below (returns / payments), so the sum is easy to follow -->
-          {#if data.returns.length || data.paidAfter.length || data.otherReturnsAfter.length}
-            <tr class="plus"><th>Add: This bill</th><td>+ ₹ {inr(cancelled ? 0 : Number(b.total))}</td></tr>
-          {/if}
+          {#if Math.abs(data.previous) >= 0.01}<tr class="prev"><th>{data.previous < 0 ? 'Advance paid earlier' : 'Previous balance'}</th><td>₹ {inr(data.previous)}</td></tr>{/if}
           {#each data.returns as rt (rt.id)}
             <tr class="less">
               <th>
-                Less: Goods returned<small>{formatDate(rt.date)}</small>
+                Less: Returned items<small>{formatDate(rt.date)}</small>
                 <span class="back">
                   {#each rt.lines as l (l.line_no)}
                     {@const sp = splitDescription(l.description)}
@@ -212,7 +207,7 @@
               <tr class="less"><th>Less: Payment received<small>{formatDate(l.date)} · {method(l.label)}</small></th><td>− ₹ {inr(l.amount)}</td></tr>
             {/each}
             {#each data.otherReturnsAfter as l (l.id)}
-              <tr class="less"><th>Less: Goods returned (earlier bill)<small>{formatDate(l.date)}</small></th><td>− ₹ {inr(l.amount)}</td></tr>
+              <tr class="less"><th>Less: Returned items (earlier bill)<small>{formatDate(l.date)}</small></th><td>− ₹ {inr(l.amount)}</td></tr>
             {/each}
           {/if}
         </tbody>
@@ -292,7 +287,6 @@
   .acc th small { display: block; font-size: 0.76rem; font-weight: 400; color: #8a7676; }
   .acc td { text-align: right; font-weight: 600; white-space: nowrap; }
   .acc .less td { color: #1d6b38; }
-  .acc .plus td { color: var(--burgundy); }
   .acc .prev th, .acc .prev td { font-weight: 600; }
   .acc .sub th { padding-top: 10px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #8a7676; background: #fbf6f1; }
   .back { display: grid; gap: 1px; margin-top: 3px; font-size: 0.78rem; color: #5c4a4a; }

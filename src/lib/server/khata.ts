@@ -105,7 +105,7 @@ export async function accountEntries(supabase: SupabaseClient, partyId: string):
       amount: Number(p.amount),
       cancelled: p.status !== 'received'
     })),
-    ...(rets ?? []).map((r) => ({ kind: 'return' as const, id: r.id, date: r.return_date, at: r.created_at, label: `Goods return No. ${r.return_no}`, amount: Number(r.total), cancelled: r.status !== 'received' }))
+    ...(rets ?? []).map((r) => ({ kind: 'return' as const, id: r.id, date: r.return_date, at: r.created_at, label: `Return No. ${r.return_no}`, amount: Number(r.total), cancelled: r.status !== 'received' }))
   ];
   // The opening balance always comes first, whatever its date.
   return list

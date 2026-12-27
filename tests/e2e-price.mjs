@@ -333,7 +333,7 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b.body, /<th[^>]*>Bill No\.<\/th>\s*<td[^>]*>1<\/td>/);
   assert.match(b.body, /not a GST invoice/);
   assert.match(b.body, /Indian Rupees Ten Lakh Only/, 'amount in words');
-  assert.match(b.body, /Previous balance/, 'the bill shows the previous balance');
+  assert.ok(!/Previous balance<\/th>/.test(b.body), 'no previous-balance line when there was nothing due before');
   assert.ok(!/Ruby Red|Emerald/.test(b.body.replace(/<script[\s\S]*?<\/script>/g, '')), 'colours are not shown on the bill');
   assert.match(b.body, /Royal Kundan Bridal Set<\/span><\/td>\s*<td[^>]*>200<\/td>/, 'one line per design with the total quantity');
   assert.match(b.body, /Disc %/, 'discount column (percent) when a line has a discount');
@@ -378,7 +378,7 @@ await check('Udhaar khata: admin sees balances, statement and bills; guests and 
   assert.match(b3.body, /40 pcs<\/b> MJ-ER-014/, 'returned quantity is written first');
   assert.ok(!/\/kg/.test(b3.body), 'no /kg after the rate');
   assert.ok(!/Authorised signatory/.test(b3.body), 'no signature on a khata bill');
-  assert.match(b3.body, /Goods returned<small[^>]*>25 Jan 2027/, 'the return shows on the bill the goods came from');
+  assert.match(b3.body, /Returned items<small[^>]*>25 Jan 2027/, 'the return shows on the bill the goods came from');
   assert.match(b3.body, /Received after this bill/, 'the latest bill lists payments received after it');
   assert.match(b3.body, /Payment received<small[^>]*>10 Jan 2027/);
   assert.match(b3.body, /Balance due as on/);

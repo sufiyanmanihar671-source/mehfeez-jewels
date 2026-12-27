@@ -142,7 +142,7 @@
           <span class="d">{l.kind === 'opening' ? 'Old account' : formatDate(l.date)}</span>
           <span class="what">
             {#if href}
-              <a class="stretch" {href}>{l.kind === 'return' ? 'Goods returned' : l.label}</a>
+              <a class="stretch" {href}>{l.kind === 'return' ? 'Returned items' : l.label}</a>
             {:else if l.kind === 'opening'}
               Old balance
             {:else}

@@ -45,11 +45,11 @@
       line('Customer', whoName),
       line('Made on', data.today),
       '',
-      line('Opening baaki', 'Sales', 'Bills', 'Kg sales', 'Kg sold', 'Sales without cost', 'Returns', 'Received', 'Profit', 'Profit margin %', 'Closing baaki'),
+      line('Opening baaki', 'Sales', 'Bills', 'Kg sales', 'Kg sold', 'Sales without profit', 'Returns', 'Received', 'Profit', 'Profit margin %', 'Closing baaki'),
       line(s.opening, s.sales, s.bills, s.kgSales, s.kgQty, s.noCostSales, s.returns, s.received, Math.round(s.profit), s.margin, s.closing),
       '',
       line(`Month by month ${data.year}`),
-      line('Month', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Sales without cost', 'Returns', 'Received', 'Profit', 'Baaki at month end'),
+      line('Month', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Sales without profit', 'Returns', 'Received', 'Profit', 'Baaki at month end'),
       ...data.months.map((m) => line(m.name, m.bills, m.sales, m.kgSales, m.kgQty, m.noCostSales, m.returns, m.received, Math.round(m.profit), m.closing)),
       line('Total', sum(data.months, 'bills'), sum(data.months, 'sales'), sum(data.months, 'returns'), sum(data.months, 'received'), Math.round(sum(data.months, 'profit')), data.months[11].closing),
       '',
@@ -58,7 +58,7 @@
       ...data.customers.map((c) => line(c.name, c.city, c.opening, c.bills, c.sales, c.returns, c.received, c.margin, Math.round(c.profit), c.closing)),
       '',
       line('Year by year'),
-      line('Year', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Sales without cost', 'Returns', 'Received', 'Profit', 'Baaki at year end'),
+      line('Year', 'Bills', 'Sales', 'Kg sales', 'Kg sold', 'Sales without profit', 'Returns', 'Received', 'Profit', 'Baaki at year end'),
       ...data.years.map((y) => line(y.year, y.bills, y.sales, y.kgSales, y.kgQty, y.noCostSales, y.returns, y.received, Math.round(y.profit), y.closing))
     ];
     const blob = new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -139,9 +139,9 @@
     <span class="h">{s.kgQty ? `${kg(s.kgQty)} · ` : ''}in sales · no profit counted</span>
   </div>
   <div class="kpi">
-    <span class="l">Sales without cost</span>
+    <span class="l">Sales without profit</span>
     <span class="v">{formatPrice(s.noCostSales)}</span>
-    <span class="h">“Cost not known” items · no profit counted</span>
+    <span class="h">other items · “Cost not known” · no profit counted</span>
   </div>
   <div class="kpi gain">
     <span class="l">Profit</span>
@@ -156,10 +156,12 @@
 </section>
 <p class="formula muted">Opening baaki + Sales − Returns − Received = Closing baaki. Profit is counted as soon as a bill is made (goods returned take it off). Piece items use the cost price in Products, or the margin below; kg items and “Cost not known” items count no profit.</p>
 <form class="margin no-print" method="POST" action="?/margin" use:enhance={() => async ({ update }) => update({ reset: false })}>
-  <label for="mg">Profit margin for piece items without a cost price</label>
-  <span class="mgin"><input id="mg" name="margin" type="number" inputmode="decimal" min="0" max="95" step="0.5" value={data.margin} /> %</span>
+  <label for="pw">Profit only for items named</label>
+  <input id="pw" class="words" name="words" maxlength="300" value={data.profitWords} placeholder="necklace" />
+  <label for="mg">at</label>
+  <span class="mgin"><input id="mg" name="margin" type="number" inputmode="decimal" min="0" max="95" step="0.5" value={data.margin} /> % margin</span>
   <button class="btn btn--sm btn--outline" type="submit">Save</button>
-  <span class="muted small">e.g. 40% → price ₹1,200, cost ₹720, profit ₹480</span>
+  <span class="muted small">Items whose name has one of these words (comma separated) count profit — the cost price in Products, or this margin. All other items count in sales only.</span>
   {#if form?.marginSaved}<span class="ok">Saved</span>{/if}
   {#if form?.marginError}<span class="err">{form.marginError}</span>{/if}
 </form>
@@ -172,7 +174,7 @@
   <div class="scroll">
     <table class="rep">
       <thead>
-        <tr><th>Month</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Without cost</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at month end</th></tr>
+        <tr><th>Month</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">No-profit sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at month end</th></tr>
       </thead>
       <tbody>
         {#each data.months as m (m.month)}
@@ -246,7 +248,7 @@
   <div class="scroll">
     <table class="rep">
       <thead>
-        <tr><th>Year</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">Without cost</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at year end</th></tr>
+        <tr><th>Year</th><th class="n">Bills</th><th class="n">Sales</th><th class="n">Kg sales</th><th class="n">No-profit sales</th><th class="n">Returns</th><th class="n">Received</th><th class="n">Profit</th><th class="n">Baaki at year end</th></tr>
       </thead>
       <tbody>
         {#each data.years as y (y.year)}
@@ -287,6 +289,7 @@
   .margin { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: -8px 2px 18px; padding: 10px 12px; border: 1px dashed rgba(101, 13, 38, 0.3); border-radius: 10px; background: #fbf7f2; font-size: 0.88rem; }
   .margin label { font-weight: 600; color: var(--burgundy); }
   .mgin { display: inline-flex; align-items: center; gap: 4px; }
+  .margin .words { width: 200px; min-height: 36px; padding: 4px 8px; border-radius: 8px; }
   .mgin input { width: 80px; min-height: 36px; padding: 4px 8px; border-radius: 8px; }
   .margin .ok { color: #1f6b3a; font-weight: 600; }
   .margin .err { color: #a3122b; font-weight: 600; }

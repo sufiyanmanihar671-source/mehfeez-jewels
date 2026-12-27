@@ -461,8 +461,11 @@ await check('admin: sales report — month, year and customer-wise sales, receiv
   assert.ok(!/money received/.test(dec.body));
   assert.match(dec.body, /4,70,000/, 'profit of the December bills');
   assert.match(dec.body, /33\.6%/, 'profit margin');
-  assert.match(dec.body, /Sales without cost/);
-  assert.match(dec.body, /Profit margin for piece items without a cost price/);
+  assert.match(dec.body, /Sales without profit/);
+  // profit only for items named with the profit words (mock: "kundan"); the setting is on the page
+  assert.match(dec.body, /Profit only for items named/);
+  assert.match(dec.body, /value="kundan"/);
+  assert.match(dec.body, /% margin/);
   assert.ok(!/₹2,000\b/.test(dec.body), 'cost price is never shown');
   const y27 = await get('/admin/khata/report?year=2027', 'admin-token');
   assert.match(y27.body, /Year 2027/);

@@ -257,7 +257,7 @@
   </datalist>
 
   <div class="items">
-    <div class="ihead" aria-hidden="true"><span>Item</span><span>Unit</span><span>Qty</span><span>Rate ₹</span><span class="r">Amount</span><span></span></div>
+    <div class="ihead" aria-hidden="true"><span class="sr">Sr.</span><span>Item</span><span>Unit</span><span>Qty</span><span>Rate ₹</span><span class="r">Amount</span><span></span></div>
     {#each rows as r, i (i)}
       {@const pk = pickOf(r)}
       {@const sp = pk ? splitDescription(r.description) : null}
@@ -280,6 +280,7 @@
         {/if}
       {/if}
       <div class="item" class:colrow={!!sp?.colour}>
+        <div class="c srn" aria-label={`Sr. No. ${i + 1}`}>{i + 1}</div>
         <div class="c desc">
           <label class="mini" for={`d${i}`}>Item {i + 1}</label>
           {#if sp?.colour}
@@ -400,8 +401,10 @@
   .sub { margin: -6px 0 14px; }
   .bill { display: grid; gap: 14px; }
   .items { display: grid; gap: 0; border: 1px solid var(--charcoal-08); border-radius: 12px; overflow: hidden; background: var(--white); }
-  .ihead, .item { display: grid; grid-template-columns: minmax(0, 1fr) 78px 86px 110px 120px 34px; gap: 8px; align-items: start; padding: 8px 10px; }
+  .ihead, .item { display: grid; grid-template-columns: 30px minmax(0, 1fr) 78px 86px 110px 120px 34px; gap: 8px; align-items: start; padding: 8px 10px; }
   .ihead { background: var(--cream, #f8f1e9); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted, #756666); }
+  .ihead .sr { text-align: center; }
+  .srn { padding-top: 10px; text-align: center; font-weight: 700; color: var(--burgundy); font-variant-numeric: tabular-nums; }
   .ihead .r { text-align: right; }
   .item { border-top: 1px solid var(--charcoal-08); }
   .dhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 10px 4px; border-top: 1px solid var(--charcoal-08); background: #fbf7f2; }
@@ -457,6 +460,8 @@
     .ihead { display: none; }
     .item { grid-template-columns: 70px 1fr 1fr 34px; gap: 6px 8px; padding: 10px; }
     .desc { grid-column: 1 / -1; }
+    .srn { grid-column: 1 / -1; padding-top: 0; text-align: left; }
+    .srn::before { content: 'Item '; font-weight: 600; }
     .mini { display: block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted, #756666); margin-bottom: 2px; }
     .desc .mini { display: none; }
     .amt { grid-column: 1 / -2; grid-row: 3; padding-top: 0; text-align: left; font-size: 0.9rem; }

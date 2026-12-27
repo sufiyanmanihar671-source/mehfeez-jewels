@@ -607,3 +607,10 @@ test('bill shortcuts: admins read and edit, customers and guests cannot', async 
   await assert.rejects(as('authenticated', ADMIN, `insert into public.bill_shortcuts (code, name) values ('K S', 'x')`), /check/);
   await assert.rejects(as('authenticated', APPROVED, `insert into public.bill_shortcuts (code, name) values ('zz', 'x')`), /row-level|permission/);
 });
+
+test('profit words setting: admin-only, defaults to necklace', async () => {
+  const r = await as('authenticated', ADMIN, `select profit_words from public.invoice_settings where id = 1`);
+  assert.equal(r.rows[0].profit_words, 'necklace');
+  const c = await as('authenticated', APPROVED, `select profit_words from public.invoice_settings`).catch(() => ({ rows: [] }));
+  assert.equal(c.rows.length, 0);
+});

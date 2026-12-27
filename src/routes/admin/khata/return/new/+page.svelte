@@ -69,10 +69,10 @@
             <span class="bt"><strong>Bill No. {b.no}</strong><span class="bd">{formatDate(b.date)}</span></span>
             <span class="bc">{b.count} item{b.count === 1 ? '' : 's'}</span>
           </summary>
-          <div class="thead" aria-hidden="true"><span>Colour</span><span>With customer</span><span>Came back</span></div>
-          {#each b.designs as d (d.design)}
+          <div class="thead" aria-hidden="true"><span>Sr. · Colour</span><span>With customer</span><span>Came back</span></div>
+          {#each b.designs as d, di (d.design)}
             <div class="design">
-              <div class="dname">{d.design}</div>
+              <div class="dname"><span class="sr">{di + 1}</span>{d.design}</div>
               {#each d.lines as l (l.id)}
                 <div class="row" class:on={Number(qty[l.id]) > 0} class:bad={over(l)}>
                   <span class="cname">{l.colour ?? (l.unit === 'kg' ? 'Weight' : 'Pieces')}</span>
@@ -144,6 +144,7 @@
   .row.on { background: #fbf3f5; }
   .row.bad { background: #fff3f3; }
   .cname { font-size: 0.95rem; color: var(--ink, #302323); padding-left: 10px; }
+  .sr { display: inline-block; min-width: 26px; margin-right: 6px; color: var(--burgundy); font-weight: 700; }
   .left { text-align: right; font-size: 0.92rem; color: var(--ink, #302323); white-space: nowrap; }
   .left b { font-size: 1rem; }
   .wc { display: none; }

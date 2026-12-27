@@ -11,14 +11,22 @@
   const DEFAULT_ITEM = 'Necklace Set';
   const blank = (): Row => ({ description: DEFAULT_ITEM, variant_id: '', unit: 'pcs', qty: '', rate: '', disc: '', discType: 'pct' });
   // Start values (after a failed save, keep what was typed).
+  // Editing a saved bill: its lines come back (discount shown as % of the price before it).
+  const fromEdit = (): Row[] =>
+    (data.edit?.items ?? []).map((x) => {
+      const list = x.list_rate ?? x.rate;
+      const pct = x.list_rate && x.list_rate > 0 ? Math.round(((x.list_rate - x.rate) / x.list_rate) * 10000) / 100 : 0;
+      return { description: x.description, variant_id: '', unit: x.unit as 'pcs' | 'kg', qty: String(x.qty), rate: String(list), disc: pct ? String(pct) : '', discType: 'pct', profit: x.profit === null ? undefined : x.profit };
+    });
   const start = untrack(() => ({
-    rows: (form?.values?.items as Row[] | undefined)?.length ? (form!.values!.items as Row[]) : [blank()],
-    party: String(form?.values?.party_id ?? data.party ?? '')
+    rows: (form?.values?.items as Row[] | undefined)?.length ? (form!.values!.items as Row[]) : data.edit ? [...fromEdit(), blank()] : [blank()],
+    party: String(form?.values?.party_id ?? data.edit?.party_id ?? data.party ?? '')
   }));
+  const editing = untrack(() => data.edit);
   let rows = $state<Row[]>(start.rows.map((r) => ({ ...r })));
   let party = $state(start.party);
-  let billDate = $state(String(untrack(() => form?.values?.bill_date ?? data.today)));
-  let notes = $state(String(untrack(() => form?.values?.notes ?? '')));
+  let billDate = $state(String(untrack(() => form?.values?.bill_date ?? data.edit?.bill_date ?? data.today)));
+  let notes = $state(String(untrack(() => form?.values?.notes ?? data.edit?.notes ?? '')));
   let busy = $state(false);
 
   // Unsaved bill = a draft in this browser, so going back by mistake loses nothing.
@@ -55,7 +63,7 @@
     otherDraft = null;
   }
   onMount(() => {
-    const d = untrack(() => (form?.values ? null : readDraft()));
+    const d = untrack(() => (form?.values || editing ? null : readDraft()));
     if (d) {
       if (!data.party || !d.party || d.party === data.party) useDraft(d);
       else otherDraft = d;
@@ -63,7 +71,7 @@
     ready = true;
   });
   $effect(() => {
-    if (!ready) return;
+    if (!ready || editing) return; // an edited bill is not kept as a new-bill draft
     const d: Draft = { party, rows: $state.snapshot(rows) as Row[], billDate, notes };
     if (hasItems(d.rows)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
     else if (!otherDraft) localStorage.removeItem(DRAFT_KEY);
@@ -199,13 +207,14 @@
   const discText = (r: Row) => (Number(r.disc) > 0 ? `${Number(r.disc)}% off → ₹${netRate(r)}` : '');
   const total = $derived(Math.round(rows.reduce((a, r) => a + amount(r), 0)));
   const partyName = $derived(data.parties.find((p) => p.id === party)?.name ?? '');
-  const prevBal = $derived(Number(data.balances[party] ?? 0));
+  // When editing, the customer's balance already includes this bill — take it out to show what was due before.
+  const prevBal = $derived(Number(data.balances[party] ?? 0) - (editing && party === editing.party_id ? editing.total : 0));
 </script>
 
 <Seo title="New credit bill" noindex />
 
 <p class="back"><a class="backbtn" href={party ? `/admin/khata/${party}` : '/admin/khata'}><span class="arr">←</span> Back</a></p>
-<h1>New credit bill</h1>
+<h1>{editing ? `Edit Bill No. ${editing.bill_no}` : 'New credit bill'}</h1>
 <p class="muted sub">No GST. The bill number (1, 2, 3 … for this customer) is given when you save. Discount only on piece items.</p>
 
 {#if form?.message}<div class="alert alert--error">{form.message}</div>{/if}
@@ -244,7 +253,8 @@
   <div class="form-grid form-grid--2">
     <div class="field">
       <label for="b-party">Customer *</label>
-      <select id="b-party" name="party_id" bind:value={party} required>
+      {#if editing}<input type="hidden" name="edit_id" value={editing.id} /><input type="hidden" name="party_id" value={party} />{/if}
+      <select id="b-party" name={editing ? undefined : 'party_id'} bind:value={party} required disabled={!!editing}>
         <option value="">— Choose customer —</option>
         {#each data.parties as p (p.id)}<option value={p.id}>{p.name}{p.city ? ` · ${p.city}` : ''}</option>{/each}
       </select>
@@ -394,7 +404,7 @@
     <div class="save">
       {#if overCount && !addStock}<p class="warn">Check the stock above to save.</p>{/if}
       {#if form?.message}<p class="warn">{form.message}</p>{/if}
-      <button class="btn" type="submit" disabled={busy || (overCount > 0 && !addStock)}>{busy ? 'Saving…' : 'Save bill'}</button>
+      <button class="btn" type="submit" disabled={busy || (overCount > 0 && !addStock)}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Save bill'}</button>
     </div>
   </div>
 </form>

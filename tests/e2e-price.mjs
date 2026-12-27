@@ -447,6 +447,23 @@ await check('bill shortcuts: page for admins only; the bill form gets the codes;
   assert.deepEqual([w.code, w.name], ['ks', 'Kundan Set'], 'code is lower-case, extra spaces removed');
 });
 
+await check('edit a credit bill: button on the bill, form comes back filled, save calls the edit (same bill)', async () => {
+  const bill = await get('/admin/khata/bill/b1111111-1111-4111-8111-111111111111', 'admin-token');
+  assert.match(bill.body, /Edit bill/);
+  const ed = await get('/admin/khata/bill/new?edit=b1111111-1111-4111-8111-111111111111', 'admin-token');
+  assert.equal(ed.status, 200);
+  assert.match(ed.body, /Edit Bill No\. 1/);
+  assert.match(ed.body, /Save changes/);
+  const fd = new FormData();
+  for (const [k, v] of [['edit_id', 'b1111111-1111-4111-8111-111111111111'], ['party_id', 'a1111111-1111-4111-8111-111111111111'], ['bill_date', '2026-12-01'], ['item_description', 'Necklace Set'], ['item_variant', ''], ['item_product', ''], ['item_unit', 'pcs'], ['item_qty', '10'], ['item_rate', '1000'], ['item_disc', '10'], ['item_disc_type', 'pct'], ['item_profit', '1']]) fd.append(k, v);
+  const r = await fetch(BASE + '/admin/khata/bill/new?/create', { method: 'POST', headers: { cookie: sessionCookie('admin-token'), 'x-sveltekit-action': 'true', origin: BASE }, body: fd }).then((x) => x.json());
+  assert.equal(r.type, 'redirect', JSON.stringify(r).slice(0, 200));
+  assert.match(r.location, /b1111111-1111-4111-8111-111111111111/);
+  const w = (await (await fetch('http://127.0.0.1:54321/__writes')).json()).filter((x) => x.table === 'rpc/admin_edit_credit_bill').at(-1).rows[0].p;
+  assert.equal(w.bill_id, 'b1111111-1111-4111-8111-111111111111');
+  assert.deepEqual([w.items[0].rate, w.items[0].list_rate], [900, 1000]);
+});
+
 await check('admin: sales report — month, year and customer-wise sales, received and baaki (admin only)', async () => {
   const dec = await get('/admin/khata/report?year=2026&month=12', 'admin-token');
   assert.equal(dec.status, 200);

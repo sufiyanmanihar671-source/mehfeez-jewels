@@ -52,10 +52,31 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     supabase.from('invoice_settings').select('profit_words').eq('id', 1).maybeSingle()
   ]);
 
+  // Edit mode (?edit=<bill id>): the bill's lines come back into the form; the same bill number is kept.
+  const editId = url.searchParams.get('edit') ?? '';
+  let edit: { id: string; bill_no: string; party_id: string; bill_date: string; notes: string; total: number; items: { description: string; unit: string; qty: number; rate: number; list_rate: number | null; profit: boolean | null }[] } | null = null;
+  if (/^[0-9a-z-]{36}$/i.test(editId)) {
+    const [{ data: eb }, { data: ei }] = await Promise.all([
+      supabase.from('credit_bills').select('id, bill_no, party_id, bill_date, notes, status, total').eq('id', editId).maybeSingle(),
+      supabase.from('credit_bill_items').select('description, unit, qty, rate, list_rate, profit, line_no').eq('bill_id', editId).order('line_no')
+    ]);
+    if (eb && eb.status === 'issued') {
+      edit = {
+        id: eb.id,
+        bill_no: String(eb.bill_no),
+        party_id: eb.party_id,
+        bill_date: String(eb.bill_date),
+        notes: eb.notes ?? '',
+        total: Number(eb.total),
+        items: (ei ?? []).map((x) => ({ description: x.description, unit: x.unit === 'kg' ? 'kg' : 'pcs', qty: Number(x.qty), rate: Number(x.rate), list_rate: x.list_rate == null ? null : Number(x.list_rate), profit: x.profit ?? null }))
+      };
+    }
+  }
+
   // Current balance per customer (old balance included) so the form can show "previous balance" and the new total.
   const bal = await balances(supabase);
   const balanceOf = Object.fromEntries([...bal].map(([id, b]) => [id, b.balance]));
-  return { parties: parties ?? [], picks, recent, shortcuts: shortcuts ?? [], profitWords: String(inv?.profit_words ?? 'necklace'), balances: balanceOf, party: url.searchParams.get('party') ?? '', today: new Date().toISOString().slice(0, 10) };
+  return { edit, parties: parties ?? [], picks, recent, shortcuts: shortcuts ?? [], profitWords: String(inv?.profit_words ?? 'necklace'), balances: balanceOf, party: url.searchParams.get('party') ?? '', today: new Date().toISOString().slice(0, 10) };
 };
 
 export const actions: Actions = {
@@ -122,6 +143,16 @@ export const actions: Actions = {
       }
     }
 
+    const editId = String(form.get('edit_id') ?? '');
+    if (/^[0-9a-z-]{36}$/i.test(editId)) {
+      const { error: ee } = await supabase.rpc('admin_edit_credit_bill', { p: { bill_id: editId, bill_date, notes, items } });
+      if (ee) {
+        console.error('edit credit bill', ee.code, ee.message);
+        const known = /returned items|cancelled bill|catalogue stock|colour lines/i.test(ee.message);
+        return fail(400, { values, message: known ? ee.message + '.' : 'The bill could not be saved. Please check the items.' });
+      }
+      redirect(303, `/admin/khata/bill/${editId}`);
+    }
     const { data: id, error } = await supabase.rpc('admin_create_credit_bill', { p: { party_id, bill_date, notes, items } });
     if (error) {
       console.error('credit bill', error.code, error.message);

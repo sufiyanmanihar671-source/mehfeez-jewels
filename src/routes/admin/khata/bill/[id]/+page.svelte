@@ -120,6 +120,7 @@
   <button class="btn btn--outline" type="button" disabled={sharing} onclick={downloadPdf}>Download PDF</button>
   <button class="btn btn--outline" type="button" onclick={() => window.print()}>Print (A4)</button>
   {#if wa && !cancelled}<a class="btn btn--outline" href={waLink(wa, message)} target="_blank" rel="noopener">WhatsApp text</a>{/if}
+  {#if !cancelled && !data.returns.length}<a class="btn btn--outline" href={`/admin/khata/bill/new?edit=${b.id}`}>✎ Edit bill</a>{/if}
   <a class="btn btn--outline" href={`/admin/khata/bill/new?party=${b.party_id}`}>+ Another bill</a>
 </div>
 {#if shareNote}<div class="alert alert--success no-print">{shareNote} {#if pendingFile}<button class="btn btn--sm" type="button" onclick={shareAgain}>Share PDF now</button>{/if}</div>{/if}

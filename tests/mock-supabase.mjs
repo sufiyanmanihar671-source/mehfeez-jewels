@@ -118,7 +118,7 @@ createServer(async (req, res) => {
     return send(res, 200, ids.map((id) => ({ id })));
   }
   if (req.method === 'GET' && table === 'product_images' && q.id) return user?.role === 'admin' ? send(res, 200, { storage_path: 'products/x/y.webp' }) : send(res, 406, { code: 'PGRST116', message: 'no rows' });
-  if (req.method === 'POST' && ['products', 'product_variants', 'product_prices', 'product_costs', 'product_images', 'rpc/admin_adjust_stock', 'rpc/admin_create_credit_bill', 'bill_shortcuts'].includes(table)) {
+  if (req.method === 'POST' && ['products', 'product_variants', 'product_prices', 'product_costs', 'product_images', 'rpc/admin_adjust_stock', 'rpc/admin_create_credit_bill', 'rpc/admin_edit_credit_bill', 'bill_shortcuts'].includes(table)) {
     if (user?.role !== 'admin') return send(res, 401, { code: '42501', message: 'permission denied' });
     const data = JSON.parse(body || 'null');
     const list = (Array.isArray(data) ? data : [data]).map((r, i) => ({ id: `${table.slice(0, 3)}${writes.length}-${i}-0000-4000-8000-000000000000`.slice(0, 36), ...r }));

@@ -622,3 +622,23 @@ test('bill line profit tick: saved for piece lines, kg is never profit', async (
   const { rows } = await adm(`select profit from public.credit_bill_items where bill_id = $1 order by line_no`, [bill]);
   assert.deepEqual(rows.map((r) => r.profit), [true, false, false, null]);
 });
+
+test('edit credit bill: same number, new lines and total, balance follows; customers cannot; not with returns', async () => {
+  const adm = (sql, params) => as('authenticated', ADMIN, sql, params);
+  const { rows: [party] } = await adm(`insert into public.parties (name) values ('Edit Bill Traders') returning id`);
+  const { rows: [{ id: bill }] } = await adm(`select public.admin_create_credit_bill($1::jsonb) id`, [JSON.stringify({ party_id: party.id, items: [{ description: 'Necklace Set', unit: 'pcs', qty: 10, rate: 1000 }] })]);
+  const bal = async () => Number((await adm(`select balance from public.party_balances where party_id = $1`, [party.id])).rows[0].balance);
+  assert.equal(await bal(), 10000);
+  await adm(`select public.admin_edit_credit_bill($1::jsonb)`, [JSON.stringify({ bill_id: bill, items: [{ description: 'Necklace Set', unit: 'pcs', qty: 10, rate: 900, list_rate: 1000, profit: true }, { description: 'Chain', unit: 'kg', qty: 1, rate: 500 }] })]);
+  const { rows: [b] } = await adm(`select bill_no, total, status from public.credit_bills where id = $1`, [bill]);
+  assert.deepEqual([b.bill_no, Number(b.total), b.status], ['1', 9500, 'issued']);
+  assert.equal(await bal(), 9500);
+  const { rows: items } = await adm(`select description, rate, list_rate, profit from public.credit_bill_items where bill_id = $1 order by line_no`, [bill]);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].profit, true);
+  await assert.rejects(as('authenticated', APPROVED, `select public.admin_edit_credit_bill($1::jsonb)`, [JSON.stringify({ bill_id: bill, items: [{ description: 'x', unit: 'pcs', qty: 1, rate: 1 }] })]), /Admins only|permission/);
+  // with a return it cannot be edited
+  const { rows: [it] } = await adm(`select id from public.credit_bill_items where bill_id = $1 and unit = 'pcs'`, [bill]);
+  await adm(`select public.admin_create_credit_return($1::jsonb)`, [JSON.stringify({ party_id: party.id, items: [{ bill_item_id: it.id, qty: 1 }] })]);
+  await assert.rejects(adm(`select public.admin_edit_credit_bill($1::jsonb)`, [JSON.stringify({ bill_id: bill, items: [{ description: 'x', unit: 'pcs', qty: 1, rate: 1 }] })]), /returned items/);
+});
